@@ -211,6 +211,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ondine-proto"
+version = "0.1.0"
+
+[[package]]
 name = "ondine-vm"
 version = "0.1.0"
 dependencies = [
