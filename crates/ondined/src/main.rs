@@ -2,11 +2,14 @@ use clap::Parser;
 use ondine_lang::ir::Program;
 use ondine_lang::{check, parse};
 use ondined::config::{default_config_path, Config};
+use ondined::serve::{serve_http, serve_unix, State};
 use ondined::signals::Sampler;
 use ondined::ticker::Ticker;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tokio::sync::{broadcast, watch};
 
 #[derive(Parser)]
 #[command(name = "ondined", version, about = "Ondine signal daemon")]
@@ -25,13 +28,22 @@ struct Args {
     print: bool,
 }
 
-fn load_program(path: Option<&PathBuf>) -> Result<Program, String> {
+struct Loaded {
+    program: Program,
+    scene_name: Option<String>,
+}
+
+fn load_program(path: Option<&PathBuf>) -> Result<Loaded, String> {
     let Some(path) = path else {
-        return Ok(Program::default());
+        return Ok(Loaded {
+            program: Program::default(),
+            scene_name: None,
+        });
     };
     let source =
         std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let scene = parse(&source).map_err(|error| format!("{}:{error}", path.display()))?;
+    let name = scene.name.clone();
     let checked = check(&scene).map_err(|errors| {
         errors
             .iter()
@@ -39,7 +51,10 @@ fn load_program(path: Option<&PathBuf>) -> Result<Program, String> {
             .collect::<Vec<_>>()
             .join("\n")
     })?;
-    Ok(checked.program)
+    Ok(Loaded {
+        program: checked.program,
+        scene_name: Some(name),
+    })
 }
 
 async fn run(args: Args) -> Result<(), String> {
@@ -53,11 +68,32 @@ async fn run(args: Args) -> Result<(), String> {
     }
     config.normalise();
 
-    let program = load_program(config.scene_path.as_ref())?;
-    let mut ticker = Ticker::new(program);
+    let loaded = load_program(config.scene_path.as_ref())?;
+    let mut ticker = Ticker::new(loaded.program);
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
     let mut sampler = Sampler::new();
+
+    let (frames_tx, frames_rx) = broadcast::channel(16);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let state = Arc::new(Mutex::new(State {
+        rate_hz: config.rate_hz,
+        scene: loaded.scene_name,
+        ..State::default()
+    }));
+
+    let socket_path = config.socket_path.clone();
+    let socket_server = tokio::spawn({
+        let shutdown = shutdown_rx.clone();
+        async move { serve_unix(&socket_path, frames_rx, shutdown).await }
+    });
+
+    let http_server = tokio::spawn({
+        let state = Arc::clone(&state);
+        let shutdown = shutdown_rx.clone();
+        let port = config.http_port;
+        async move { serve_http(port, state, shutdown).await }
+    });
 
     let mut interval = tokio::time::interval(config.interval());
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -69,8 +105,10 @@ async fn run(args: Args) -> Result<(), String> {
             _ = tokio::signal::ctrl_c() => break,
         }
         let now = start.elapsed().as_secs_f64();
-        let signals = sampler.poll();
-        let frame = ticker.tick(&signals, now);
+        let frame = ticker.tick(&sampler.poll(), now);
+        let _ = frames_tx.send(frame);
+        state.lock().expect("state lock").absorb(&frame);
+
         if args.print {
             use std::io::Write;
             let mut stdout = std::io::stdout().lock();
@@ -89,6 +127,16 @@ async fn run(args: Args) -> Result<(), String> {
             }
         }
     }
+
+    let _ = shutdown_tx.send(true);
+    for server in [socket_server, http_server] {
+        match server.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("ondined: server stopped: {error}"),
+            Err(error) => eprintln!("ondined: server panicked: {error}"),
+        }
+    }
+    let _ = std::fs::remove_file(&config.socket_path);
     Ok(())
 }
 

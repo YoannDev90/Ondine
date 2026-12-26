@@ -42,6 +42,7 @@ impl Ticker {
         for (target, source) in values.iter_mut().zip(snapshot.iter()) {
             *target = *source as f32;
         }
+        values[ondine_lang::ir::Channel::Phase.index()] = self.vm.phase() as f32;
         Frame {
             time: now,
             values,

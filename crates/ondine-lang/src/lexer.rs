@@ -77,7 +77,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 i += 1;
                 col += 1;
             }
-            if chars.get(i) == Some(&'.') && chars.get(i + 1).map_or(false, |d| d.is_ascii_digit())
+            if chars.get(i) == Some(&'.') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())
             {
                 text.push('.');
                 i += 1;
@@ -92,7 +92,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 Diagnostic::new(start_line, start_col, format!("invalid number '{text}'"))
             })?;
 
-            if chars.get(i).map_or(false, |d| d.is_alphabetic()) {
+            if chars.get(i).is_some_and(|d| d.is_alphabetic()) {
                 let mut unit = String::new();
                 while i < chars.len() && chars[i].is_alphanumeric() {
                     unit.push(chars[i]);

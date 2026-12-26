@@ -38,8 +38,10 @@ fn config_round_trips() {
 
 #[test]
 fn config_clamps_rate_to_documented_range() {
-    let mut config = Config::default();
-    config.rate_hz = 500.0;
+    let mut config = Config {
+        rate_hz: 500.0,
+        ..Config::default()
+    };
     config.normalise();
     assert!((config.rate_hz - 90.0).abs() < 1e-9);
     config.rate_hz = 0.1;
@@ -97,4 +99,20 @@ fn tick_publishes_frames_at_configured_rate() {
     assert_eq!(frames[89].values.len(), 6);
     assert!((frames[89].values[0] - 0.75).abs() < 1e-6);
     assert!((frames[89].time - 89.0 / 30.0).abs() < 1e-9);
+}
+
+#[test]
+fn ticker_publishes_spin_phase() {
+    let mut ticker = Ticker::new(Program::default());
+    ticker.set_spin_hz(1.0);
+    let signals = SignalValues::default();
+
+    ticker.tick(&signals, 0.0);
+    let frame = ticker.tick(&signals, 0.25);
+    let expected = std::f32::consts::FRAC_PI_2;
+    assert!(
+        (frame.values[2] - expected).abs() < 1e-5,
+        "phase channel should carry the spin: {:?}",
+        frame.values
+    );
 }
