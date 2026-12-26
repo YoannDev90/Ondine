@@ -120,3 +120,28 @@ fn preview_mp4_created_when_ffmpeg_present() {
     assert!(mp4.is_file(), "missing {}", mp4.display());
     assert!(std::fs::metadata(&mp4).unwrap().len() > 0);
 }
+
+#[test]
+fn preview_accepts_a_relative_output_directory() {
+    if !tooling_ready() {
+        return;
+    }
+    let dir = temp_dir("relative");
+    write_scene(&dir);
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ondine"))
+        .current_dir(&dir)
+        .args([
+            "preview", "scene.ond", "--frames", "2", "--fps", "10", "--size", "160x90", "--out",
+            "frames",
+        ])
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "relative out dir failed: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
+    assert!(dir.join("frames/frame-001.png").is_file());
+}

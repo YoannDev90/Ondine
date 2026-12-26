@@ -6,3 +6,8 @@
 # generated test fixtures and grabs
 /tests/plasma/.fixture/
 *.grab.png
+
+# python caches
+__pycache__/
+/demo/
+/tests/render/.swirl/

@@ -21,6 +21,19 @@ Item {
         animateTime: false
     }
 
+    // A stalled render must fail loudly instead of hanging the CLI forever.
+    Timer {
+        id: watchdog
+        interval: 30000
+        repeat: false
+        running: true
+        onTriggered: {
+            console.log("PREVIEW_TIMEOUT frame=" + root.frame + " layer=" + (host.layerItem !== null)
+                        + " status=" + host.status);
+            Qt.exit(3);
+        }
+    }
+
     Timer {
         interval: 100
         repeat: true
@@ -64,6 +77,7 @@ Item {
     function capture() {
         grabToImage(function (result) {
             const name = "frame-" + ("00" + root.frame).slice(-3) + ".png";
+            watchdog.restart();
             if (!result.saveToFile("__OUT_DIR__/" + name)) {
                 console.log("PREVIEW_FAIL " + name);
                 Qt.exit(1);

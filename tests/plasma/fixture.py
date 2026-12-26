@@ -6,7 +6,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CACHE = ROOT / "tests" / "plasma" / ".fixture"
-SCENE = ROOT / "examples" / "swirl.ond"
+SCENE = ROOT / "scenes" / "swirl.ond"
 
 
 def ensure() -> pathlib.Path:

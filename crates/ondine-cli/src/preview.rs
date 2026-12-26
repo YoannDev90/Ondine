@@ -144,10 +144,12 @@ pub fn run_preview(
     let qml = find_qml().ok_or(PreviewError::QmlMissing)?;
     let root = import_root().ok_or(PreviewError::ImportRootMissing)?;
 
+    // The scene directory is handed to QML as a `file://` URL, so it must be
+    // absolute before it is substituted.
+    let out_dir = absolute(out_dir)?;
     let build_dir = out_dir.join("build");
     build_scene(scene, &build_dir, 0)?;
-    std::fs::create_dir_all(out_dir)?;
-    remove_stale_frames(out_dir)?;
+    remove_stale_frames(&out_dir)?;
 
     let rendered = out_dir.join("preview.qml");
     let source = PREVIEW_TEMPLATE
@@ -180,14 +182,14 @@ pub fn run_preview(
         });
     }
 
-    let written = count_frames(out_dir)?;
+    let written = count_frames(&out_dir)?;
     if written != frames {
-        return Err(PreviewError::NoFrames(out_dir.to_path_buf()));
+        return Err(PreviewError::NoFrames(out_dir));
     }
 
     let first_png = out_dir.join("frame-000.png");
     let mp4 = if to_mp4 {
-        Some(encode_mp4(out_dir, fps)?)
+        Some(encode_mp4(&out_dir, fps)?)
     } else {
         None
     };
@@ -197,6 +199,16 @@ pub fn run_preview(
         first_png,
         mp4,
     })
+}
+
+fn absolute(path: &Path) -> Result<PathBuf, std::io::Error> {
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(path)
+    };
+    std::fs::create_dir_all(&joined)?;
+    Ok(joined.canonicalize()?)
 }
 
 fn frame_path(out_dir: &Path, index: u32) -> PathBuf {
