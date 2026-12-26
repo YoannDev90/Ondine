@@ -1,0 +1,135 @@
+use ondine_lang::check;
+use ondine_lang::parse;
+
+const BASE: &str = r##"
+scene "t" {
+  background: #0a0d12
+  palette: [ #ffffff, #00c8a0 ]
+  center: (0.5, 0.5)
+  strands 4 as s {
+    radius: 0.06 + i * 0.004
+    sweep: 1.0 + i * 0.1
+    reach: 0.3 + i * 0.05
+    width: 0.004
+    color: palette[0.5]
+    dot: 1
+  }
+}
+"##;
+
+fn checked(extra: &str) -> Result<ondine_lang::ir::CheckedScene, String> {
+    let src = format!("{BASE}{extra}");
+    let scene = parse(&src).map_err(|e| e.to_string())?;
+    check(&scene).map_err(|errors| {
+        errors
+            .iter()
+            .map(|e| e.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+fn expect_error(extra: &str, needle: &str) {
+    let err = checked(extra).expect_err("should be rejected");
+    assert!(
+        err.contains(needle),
+        "expected message containing {needle:?}, got:\n{err}"
+    );
+}
+
+#[test]
+fn bakes_per_instance_series() {
+    let scene = checked("").expect("valid scene");
+    assert_eq!(scene.family.count, 4);
+    assert!((scene.family.radius_a - 0.06).abs() < 1e-12);
+    assert!((scene.family.radius_b - 0.004).abs() < 1e-12);
+    assert_eq!(scene.family.sweep.len(), 4);
+    assert!(scene.family.sweep[3] > scene.family.sweep[0]);
+    assert_eq!(scene.family.reach.len(), 4);
+    assert_eq!(scene.family.colors.len(), 4);
+    assert_eq!(scene.family.alias, "s");
+}
+
+#[test]
+fn compiles_pulse_rule_to_spread_channel() {
+    let scene = checked("\non cpu.load > 0.8 { s.pulse(0.15, over: 480ms, ease: out_cubic) }")
+        .expect("valid scene");
+    assert_eq!(scene.program.rules.len(), 1);
+    let rule = &scene.program.rules[0];
+    assert_eq!(rule.actions[0].channel, ondine_lang::ir::Channel::Energy);
+    match rule.actions[0].kind {
+        ondine_lang::ir::ActionKind::Push { value, decay_s, .. } => {
+            assert!((value - 0.15).abs() < 1e-12);
+            assert!((decay_s - 0.48).abs() < 1e-12);
+        }
+        ref other => panic!("expected push, got {other:?}"),
+    }
+}
+
+#[test]
+fn tighten_targets_spread_channel() {
+    let scene = checked("\non cpu.load > 0.8 { s.tighten(0.02, over: 2s) }").expect("valid");
+    assert_eq!(
+        scene.program.rules[0].actions[0].channel,
+        ondine_lang::ir::Channel::Spread
+    );
+}
+
+#[test]
+fn rejects_non_affine_radius() {
+    let src = BASE.replace("radius: 0.06 + i * 0.004", "radius: 0.06 + i * i * 0.001");
+    let scene = parse(&src).unwrap();
+    let errors = check(&scene).expect_err("non affine radius");
+    assert!(errors.iter().any(|e| e.message.contains("radius must be linear in i")));
+}
+
+#[test]
+fn rejects_unknown_signal() {
+    expect_error("\non gpu.load > 1 { s.pulse(0.1) }", "unknown signal");
+}
+
+#[test]
+fn rejects_unknown_channel() {
+    expect_error("\non cpu.load > 0.5 { s.wobble(1) }", "unknown channel");
+}
+
+#[test]
+fn rejects_index_outside_family() {
+    expect_error("\non cpu.load > 0.5 { s.pulse(i) }", "only valid inside a family");
+}
+
+#[test]
+fn rejects_wrong_arity() {
+    expect_error("\non cpu.load > 0.5 { s.pulse() }", "pulse expects");
+}
+
+#[test]
+fn rejects_undeclared_family_target() {
+    expect_error("\non cpu.load > 0.5 { t.pulse(1) }", "unknown family");
+}
+
+#[test]
+fn rejects_second_family_for_now() {
+    let extra = r##"
+  strands 2 as t {
+    radius: 0.2
+    sweep: 1.0
+    reach: 0.2
+    width: 0.004
+    color: palette[0.5]
+  }
+"##;
+    let src = BASE.replacen("}\n", &format!("}}{extra}"), 1);
+    let scene = parse(&src).unwrap();
+    let errors = check(&scene).expect_err("two families");
+    assert!(errors
+        .iter()
+        .any(|e| e.message.contains("only one family")));
+}
+
+#[test]
+fn rejects_invalid_colour_at_parse_time() {
+    let src = BASE.replace("background: #0a0d12", "background: #ff00");
+    let err = parse(&src).expect_err("bad colour");
+    assert!(err.message.contains("invalid colour"), "got: {err}");
+}

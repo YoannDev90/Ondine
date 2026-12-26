@@ -203,6 +203,7 @@ impl Parser {
     }
 
     fn parse_family(&mut self) -> Result<Family, Diagnostic> {
+        let (line, col) = self.here();
         self.expect_ident("strands")?;
         let count_value = self.take_number()?;
         if count_value.fract() != 0.0 || count_value <= 0.0 || count_value > 4096.0 {
@@ -233,10 +234,13 @@ impl Parser {
             count: count_value as u32,
             alias,
             params,
+            line,
+            col,
         })
     }
 
     fn parse_rule(&mut self) -> Result<Rule, Diagnostic> {
+        let (line, col) = self.here();
         self.expect_ident("on")?;
         let mut source = self.take_ident()?;
         while self.eat_punct('.') {
@@ -273,10 +277,13 @@ impl Parser {
             source,
             condition,
             actions,
+            line,
+            col,
         })
     }
 
     fn parse_action(&mut self) -> Result<Action, Diagnostic> {
+        let (line, col) = self.here();
         let target = self.take_ident()?;
         self.expect_punct('.')?;
         let name = self.take_ident()?;
@@ -308,6 +315,8 @@ impl Parser {
             target,
             name,
             args,
+            line,
+            col,
         })
     }
 

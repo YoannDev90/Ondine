@@ -62,6 +62,8 @@ pub struct Family {
     pub count: u32,
     pub alias: String,
     pub params: Vec<(String, Expr)>,
+    pub line: u32,
+    pub col: u32,
 }
 
 impl Family {
@@ -78,6 +80,8 @@ pub struct Action {
     pub target: String,
     pub name: String,
     pub args: Vec<(Option<String>, Expr)>,
+    pub line: u32,
+    pub col: u32,
 }
 
 impl Action {
@@ -102,6 +106,8 @@ pub struct Rule {
     pub source: String,
     pub condition: Option<(CmpOp, f64)>,
     pub actions: Vec<Action>,
+    pub line: u32,
+    pub col: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
