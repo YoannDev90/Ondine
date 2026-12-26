@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "generation": 7,
+  "hash": "deadbeefdeadbeef",
+  "background": "#0a0d12",
+  "palette": [
+    "#ffffff",
+    "#3ef0a0",
+    "#00c8a0",
+    "#00a0d0",
+    "#0a2a5a"
+  ],
+  "channel_order": [
+    "energy",
+    "reach",
+    "phase",
+    "spread",
+    "tint",
+    "glow"
+  ],
+  "layers": [
+    {
+      "qml": "layer.deadbeefdeadbeef.qml",
+      "shader": "field.deadbeefdeadbeef.frag.qsb"
+    }
+  ]
+}
