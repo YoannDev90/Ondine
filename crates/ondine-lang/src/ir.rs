@@ -100,6 +100,46 @@ impl Ease {
     }
 }
 
+impl Ease {
+    pub fn apply(self, x: f64) -> f64 {
+        let x = x.clamp(0.0, 1.0);
+        match self {
+            Ease::Linear => x,
+            Ease::InQuad => x * x,
+            Ease::OutQuad => 1.0 - (1.0 - x) * (1.0 - x),
+            Ease::InOutQuad => {
+                if x < 0.5 {
+                    2.0 * x * x
+                } else {
+                    1.0 - (-2.0 * x + 2.0).powi(2) / 2.0
+                }
+            }
+            Ease::InCubic => x * x * x,
+            Ease::OutCubic => 1.0 - (1.0 - x).powi(3),
+            Ease::InOutCubic => {
+                if x < 0.5 {
+                    4.0 * x * x * x
+                } else {
+                    1.0 - (-2.0 * x + 2.0).powi(3) / 2.0
+                }
+            }
+            Ease::InSine => 1.0 - (x * std::f64::consts::FRAC_PI_2).cos(),
+            Ease::OutSine => (x * std::f64::consts::FRAC_PI_2).sin(),
+            Ease::InOutSine => -((std::f64::consts::PI * x).cos() - 1.0) / 2.0,
+            Ease::InBack => {
+                let c1 = 1.70158;
+                let c3 = c1 + 1.0;
+                c3 * x * x * x - c1 * x * x
+            }
+            Ease::OutBack => {
+                let c1 = 1.70158;
+                let c3 = c1 + 1.0;
+                1.0 + c3 * (x - 1.0).powi(3) + c1 * (x - 1.0).powi(2)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ActionKind {
     Push {
