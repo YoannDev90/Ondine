@@ -120,3 +120,40 @@ fn no_partial_artifact_on_failure() {
         .unwrap_or_default();
     assert!(leftovers.is_empty(), "left behind: {leftovers:?}");
 }
+
+#[test]
+fn writes_stable_manifest_pointer() {
+    let dir = temp_dir("pointer");
+    let src = write_scene(&dir, SCENE);
+    let out = dir.join("build");
+
+    let artifacts = build_scene(&src, &out, 4).expect("build should succeed");
+
+    let pointer = out.join("manifest.json");
+    assert!(pointer.exists(), "no stable pointer at {}", pointer.display());
+    assert_eq!(
+        std::fs::read_to_string(&pointer).unwrap(),
+        std::fs::read_to_string(&artifacts.manifest_json).unwrap()
+    );
+}
+
+#[test]
+fn failed_build_keeps_previous_pointer() {
+    let dir = temp_dir("pointerkeep");
+    let src = write_scene(&dir, SCENE);
+    let out = dir.join("build");
+
+    let good = build_scene(&src, &out, 1).expect("first build");
+    let before = std::fs::read_to_string(out.join("manifest.json")).unwrap();
+    assert!(before.contains("\"generation\": 1"), "{before}");
+
+    let stub = dir.join("qsb-fail.sh");
+    std::fs::write(&stub, "#!/bin/sh\nexit 1\n").unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    build_scene_with_qsb(&src, &out, 2, Some(&stub)).expect_err("stub fails");
+
+    let after = std::fs::read_to_string(out.join("manifest.json")).unwrap();
+    assert_eq!(before, after, "failed build replaced the pointer");
+    assert!(good.manifest_json.exists());
+}

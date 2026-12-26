@@ -122,10 +122,14 @@ pub fn build_scene_with_qsb(
     std::fs::write(&layer_qml, &generated.layer_qml)?;
 
     let manifest_json = out_dir.join(format!("manifest.{hash}.json"));
-    std::fs::write(
-        &manifest_json,
-        generated.manifest.generation(generation).to_json(),
-    )?;
+    let manifest_text = generated.manifest.generation(generation).to_json();
+    std::fs::write(&manifest_json, &manifest_text)?;
+
+    // Stable pointer for hosts: a rename is atomic, so a reader either sees the
+    // old generation or the new one, and a failed build never touches it.
+    let pointer_tmp = out_dir.join(".manifest.json.tmp");
+    std::fs::write(&pointer_tmp, &manifest_text)?;
+    std::fs::rename(&pointer_tmp, out_dir.join("manifest.json"))?;
 
     Ok(Artifacts {
         hash,

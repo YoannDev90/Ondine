@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "org.ondine.wallpaper",
+        "Name": "Ondine",
+        "Description": "Scriptable reactive wallpaper",
+        "Icon": "preferences-desktop-wallpaper",
+        "License": "MIT",
+        "Category": "",
+        "MimeTypes": []
+    }
+}

@@ -1,0 +1,19 @@
+scene "swirl" {
+  background: #070b10
+  palette: [ #d8fff4, #3ef0a0, #00c8a0, #00a0d0, #123a7a ]
+  center: (0.60, 0.50)
+
+  strands 60 as s {
+    radius: -0.92 + i * 0.031
+    sweep:  1.62 + noise(i) * 0.28
+    reach:  0.18 + random(i) * 0.58
+    width:  0.0032
+    color:  palette[clamp(0.10 + i / 66, 0, 1)]
+    dot:    1
+  }
+}
+
+on cpu.load > 0.75 { s.tighten(0.05, over: 2s) }
+on cpu.load > 0.90 { s.pulse(0.60, over: 0.40s) }
+on ram.used > 0.85 { s.hold(0.50) }
+on ram.used < 0.80 { s.release() }

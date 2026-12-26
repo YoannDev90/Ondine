@@ -2,3 +2,7 @@
 
 # CMake build tree
 /build-cpp/
+
+# generated test fixtures and grabs
+/tests/plasma/.fixture/
+*.grab.png

@@ -1,6 +1,10 @@
 add_library(ondine_bridge SHARED
     bridge.cpp
     bridge.h
+    defaults.cpp
+    defaults.h
+    scene_index.cpp
+    scene_index.h
 )
 
 target_link_libraries(ondine_bridge PUBLIC
@@ -16,4 +20,10 @@ qt_add_qml_module(ondine_bridge
     SOURCES
         bridge.h
         bridge.cpp
+        defaults.h
+        defaults.cpp
+        scene_index.h
+        scene_index.cpp
+    QML_FILES
+        Host.qml
 )
