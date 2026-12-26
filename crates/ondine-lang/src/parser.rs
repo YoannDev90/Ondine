@@ -1,0 +1,418 @@
+use crate::ast::{Action, CmpOp, Expr, Family, Op, Rgba, Rule, Scene};
+use crate::error::Diagnostic;
+use crate::lexer::{tokenize, Spanned, Token};
+
+pub fn parse(src: &str) -> Result<Scene, Diagnostic> {
+    let tokens = tokenize(src)?;
+    Parser { toks: tokens, pos: 0 }.parse_file()
+}
+
+struct Parser {
+    toks: Vec<Spanned>,
+    pos: usize,
+}
+
+impl Parser {
+    fn peek(&self) -> Option<&Spanned> {
+        self.toks.get(self.pos)
+    }
+
+    fn peek_ident(&self) -> Option<&str> {
+        match self.peek().map(|s| &s.token) {
+            Some(Token::Ident(name)) => Some(name.as_str()),
+            _ => None,
+        }
+    }
+
+    fn here(&self) -> (u32, u32) {
+        self.peek()
+            .map(|s| (s.line, s.col))
+            .unwrap_or_else(|| self.toks.last().map(|s| (s.line, s.col)).unwrap_or((1, 1)))
+    }
+
+    fn error(&self, message: impl Into<String>) -> Diagnostic {
+        let (line, col) = self.here();
+        Diagnostic::new(line, col, message)
+    }
+
+    fn bump(&mut self) -> Option<Spanned> {
+        let token = self.toks.get(self.pos).cloned();
+        if token.is_some() {
+            self.pos += 1;
+        }
+        token
+    }
+
+    fn eat_punct(&mut self, c: char) -> bool {
+        if matches!(self.peek().map(|s| &s.token), Some(Token::Punct(p)) if *p == c) {
+            self.pos += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect_punct(&mut self, c: char) -> Result<(), Diagnostic> {
+        if self.eat_punct(c) {
+            Ok(())
+        } else {
+            Err(self.error(format!("expected '{c}'")))
+        }
+    }
+
+    fn expect_ident(&mut self, expected: &str) -> Result<(), Diagnostic> {
+        match self.peek() {
+            Some(Spanned {
+                token: Token::Ident(name),
+                ..
+            }) if name == expected => {
+                self.pos += 1;
+                Ok(())
+            }
+            _ => Err(self.error(format!("expected '{expected}'"))),
+        }
+    }
+
+    fn take_ident(&mut self) -> Result<String, Diagnostic> {
+        match self.bump() {
+            Some(Spanned {
+                token: Token::Ident(name),
+                ..
+            }) => Ok(name),
+            _ => Err(self.error("expected an identifier")),
+        }
+    }
+
+    fn take_number(&mut self) -> Result<f64, Diagnostic> {
+        match self.bump() {
+            Some(Spanned {
+                token: Token::Number(value),
+                ..
+            }) => Ok(value),
+            _ => Err(self.error("expected a number")),
+        }
+    }
+
+    fn take_string(&mut self) -> Result<String, Diagnostic> {
+        match self.bump() {
+            Some(Spanned {
+                token: Token::Str(text),
+                ..
+            }) => Ok(text),
+            _ => Err(self.error("expected a string")),
+        }
+    }
+
+    fn take_color(&mut self) -> Result<Rgba, Diagnostic> {
+        match self.bump() {
+            Some(Spanned {
+                token: Token::Color(color),
+                ..
+            }) => Ok(color),
+            _ => Err(self.error("expected a colour like #0a0d12")),
+        }
+    }
+
+    fn parse_file(&mut self) -> Result<Scene, Diagnostic> {
+        self.expect_ident("scene")?;
+        let name = self.take_string()?;
+        self.expect_punct('{')?;
+
+        let mut background = None;
+        let mut palette = Vec::new();
+        let mut center = None;
+        let mut families = Vec::new();
+
+        loop {
+            if self.eat_punct('}') {
+                break;
+            }
+            match self.peek_ident().map(|s| s.to_string()) {
+                None => return Err(self.error("unexpected end of file inside the scene block")),
+                Some(name) => match name.as_str() {
+                    "background" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        background = Some(self.take_color()?);
+                    }
+                    "palette" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        self.expect_punct('[')?;
+                        loop {
+                            if self.eat_punct(']') {
+                                break;
+                            }
+                            palette.push(self.take_color()?);
+                            if !self.eat_punct(',') && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(']'))) {
+                                return Err(self.error("expected ',' or ']' in palette"));
+                            }
+                        }
+                    }
+                    "center" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        self.expect_punct('(')?;
+                        let x = self.take_number()?;
+                        self.expect_punct(',')?;
+                        let y = self.take_number()?;
+                        self.expect_punct(')')?;
+                        center = Some((x, y));
+                    }
+                    "strands" => {
+                        families.push(self.parse_family()?);
+                    }
+                    "text" => return Err(self.error("text layers are not supported yet")),
+                    other => {
+                        return Err(self.error(format!("unexpected '{other}' in the scene body")))
+                    }
+                },
+            }
+        }
+
+        let mut rules = Vec::new();
+        loop {
+            match self.peek_ident().map(|s| s.to_string()) {
+                None => break,
+                Some(name) if name == "on" => rules.push(self.parse_rule()?),
+                Some(name) if name == "text" => {
+                    return Err(self.error("text layers are not supported yet"))
+                }
+                Some(name) if name == "scene" => {
+                    return Err(self.error("only one scene per file is supported"))
+                }
+                Some(other) => {
+                    return Err(self.error(format!("unexpected '{other}' after the scene block")))
+                }
+            }
+        }
+
+        if palette.is_empty() {
+            return Err(Diagnostic::new(1, 1, "scene needs a palette"));
+        }
+
+        Ok(Scene {
+            name,
+            background: background
+                .ok_or_else(|| Diagnostic::new(1, 1, "scene needs a background colour"))?,
+            palette,
+            center: center.ok_or_else(|| Diagnostic::new(1, 1, "scene needs a center"))?,
+            families,
+            rules,
+        })
+    }
+
+    fn parse_family(&mut self) -> Result<Family, Diagnostic> {
+        self.expect_ident("strands")?;
+        let count_value = self.take_number()?;
+        if count_value.fract() != 0.0 || count_value <= 0.0 || count_value > 4096.0 {
+            return Err(self.error("strand count must be a whole number between 1 and 4096"));
+        }
+        self.expect_ident("as")?;
+        let alias = self.take_ident()?;
+        self.expect_punct('{')?;
+
+        let mut params = Vec::new();
+        loop {
+            if self.eat_punct('}') {
+                break;
+            }
+            match self.peek_ident().map(|s| s.to_string()) {
+                None => return Err(self.error("unexpected end of file inside the family block")),
+                Some(name) => {
+                    self.pos += 1;
+                    self.expect_punct(':')?;
+                    let value = self.parse_expr()?;
+                    self.eat_punct(',');
+                    params.push((name, value));
+                }
+            }
+        }
+
+        Ok(Family {
+            count: count_value as u32,
+            alias,
+            params,
+        })
+    }
+
+    fn parse_rule(&mut self) -> Result<Rule, Diagnostic> {
+        self.expect_ident("on")?;
+        let mut source = self.take_ident()?;
+        while self.eat_punct('.') {
+            source.push('.');
+            source.push_str(&self.take_ident()?);
+        }
+
+        let condition = match self.peek().map(|s| &s.token) {
+            Some(Token::Punct('>')) => {
+                self.pos += 1;
+                Some((CmpOp::Gt, self.take_number()?))
+            }
+            Some(Token::Punct('<')) => {
+                self.pos += 1;
+                Some((CmpOp::Lt, self.take_number()?))
+            }
+            _ => None,
+        };
+
+        self.expect_punct('{')?;
+        let mut actions = Vec::new();
+        loop {
+            if self.eat_punct('}') {
+                break;
+            }
+            if self.peek().is_none() {
+                return Err(self.error("unexpected end of file inside the rule block"));
+            }
+            actions.push(self.parse_action()?);
+            self.eat_punct(',');
+        }
+
+        Ok(Rule {
+            source,
+            condition,
+            actions,
+        })
+    }
+
+    fn parse_action(&mut self) -> Result<Action, Diagnostic> {
+        let target = self.take_ident()?;
+        self.expect_punct('.')?;
+        let name = self.take_ident()?;
+        self.expect_punct('(')?;
+
+        let mut args = Vec::new();
+        loop {
+            if self.eat_punct(')') {
+                break;
+            }
+            let named = match (self.peek_ident().map(|s| s.to_string()), self.toks.get(self.pos + 1).map(|s| &s.token)) {
+                (Some(label), Some(Token::Punct(':'))) => Some(label),
+                _ => None,
+            };
+            match named {
+                Some(label) => {
+                    self.pos += 2;
+                    args.push((Some(label), self.parse_expr()?));
+                }
+                None => args.push((None, self.parse_expr()?)),
+            }
+            if !self.eat_punct(',') && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(')')))
+            {
+                return Err(self.error("expected ',' or ')' in the argument list"));
+            }
+        }
+
+        Ok(Action {
+            target,
+            name,
+            args,
+        })
+    }
+
+    fn parse_expr(&mut self) -> Result<Expr, Diagnostic> {
+        self.parse_sum()
+    }
+
+    fn parse_sum(&mut self) -> Result<Expr, Diagnostic> {
+        let mut left = self.parse_product()?;
+        loop {
+            let op = match self.peek().map(|s| &s.token) {
+                Some(Token::Punct('+')) => Op::Add,
+                Some(Token::Punct('-')) => Op::Sub,
+                _ => break,
+            };
+            self.pos += 1;
+            let right = self.parse_product()?;
+            left = Expr::Binary(op, Box::new(left), Box::new(right));
+        }
+        Ok(left)
+    }
+
+    fn parse_product(&mut self) -> Result<Expr, Diagnostic> {
+        let mut left = self.parse_unary()?;
+        loop {
+            let op = match self.peek().map(|s| &s.token) {
+                Some(Token::Punct('*')) => Op::Mul,
+                Some(Token::Punct('/')) => Op::Div,
+                _ => break,
+            };
+            self.pos += 1;
+            let right = self.parse_unary()?;
+            left = Expr::Binary(op, Box::new(left), Box::new(right));
+        }
+        Ok(left)
+    }
+
+    fn parse_unary(&mut self) -> Result<Expr, Diagnostic> {
+        if self.eat_punct('-') {
+            return Ok(Expr::Neg(Box::new(self.parse_unary()?)));
+        }
+        self.parse_postfix()
+    }
+
+    fn parse_postfix(&mut self) -> Result<Expr, Diagnostic> {
+        let mut expr = self.parse_primary()?;
+        while self.eat_punct('[') {
+            let index = self.parse_expr()?;
+            self.expect_punct(']')?;
+            expr = match expr {
+                Expr::Name(name) if name == "palette" => Expr::PaletteIndex(Box::new(index)),
+                other => Expr::Binary(Op::Add, Box::new(other), Box::new(index)),
+            };
+        }
+        Ok(expr)
+    }
+
+    fn parse_primary(&mut self) -> Result<Expr, Diagnostic> {
+        match self.bump() {
+            Some(Spanned {
+                token: Token::Number(value),
+                ..
+            }) => Ok(Expr::Number(value)),
+            Some(Spanned {
+                token: Token::Duration(seconds),
+                ..
+            }) => Ok(Expr::Number(seconds)),
+            Some(Spanned {
+                token: Token::Punct('('),
+                ..
+            }) => {
+                let first = self.parse_expr()?;
+                if self.eat_punct(',') {
+                    let second = self.parse_expr()?;
+                    self.expect_punct(')')?;
+                    return Ok(Expr::Call("vec2".to_string(), vec![first, second]));
+                }
+                self.expect_punct(')')?;
+                Ok(first)
+            }
+            Some(Spanned {
+                token: Token::Ident(name),
+                ..
+            }) => {
+                if self.eat_punct('(') {
+                    let mut args = Vec::new();
+                    loop {
+                        if self.eat_punct(')') {
+                            break;
+                        }
+                        args.push(self.parse_expr()?);
+                        if !self.eat_punct(',')
+                            && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(')')))
+                        {
+                            return Err(self.error("expected ',' or ')' in the call arguments"));
+                        }
+                    }
+                    return Ok(Expr::Call(name, args));
+                }
+                if name == "i" {
+                    return Ok(Expr::Index);
+                }
+                Ok(Expr::Name(name))
+            }
+            _ => Err(self.error("expected an expression")),
+        }
+    }
+}

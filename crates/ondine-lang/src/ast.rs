@@ -1,0 +1,115 @@
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rgba {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
+}
+
+impl Rgba {
+    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
+        Self { r, g, b, a }
+    }
+
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let h = text.strip_prefix('#')?;
+        let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+        match h.len() {
+            6 => Some(Self::new(
+                byte(0)? as f32 / 255.0,
+                byte(2)? as f32 / 255.0,
+                byte(4)? as f32 / 255.0,
+                1.0,
+            )),
+            8 => Some(Self::new(
+                byte(0)? as f32 / 255.0,
+                byte(2)? as f32 / 255.0,
+                byte(4)? as f32 / 255.0,
+                byte(6)? as f32 / 255.0,
+            )),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Op {
+    Add,
+    Sub,
+    Mul,
+    Div,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CmpOp {
+    Gt,
+    Lt,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Expr {
+    Number(f64),
+    Index,
+    Name(String),
+    Call(String, Vec<Expr>),
+    Binary(Op, Box<Expr>, Box<Expr>),
+    Neg(Box<Expr>),
+    PaletteIndex(Box<Expr>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Family {
+    pub count: u32,
+    pub alias: String,
+    pub params: Vec<(String, Expr)>,
+}
+
+impl Family {
+    pub fn param(&self, name: &str) -> Option<&Expr> {
+        self.params
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, e)| e)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Action {
+    pub target: String,
+    pub name: String,
+    pub args: Vec<(Option<String>, Expr)>,
+}
+
+impl Action {
+    pub fn positional(&self) -> Vec<&Expr> {
+        self.args
+            .iter()
+            .filter(|(n, _)| n.is_none())
+            .map(|(_, e)| e)
+            .collect()
+    }
+
+    pub fn named(&self, name: &str) -> Option<&Expr> {
+        self.args
+            .iter()
+            .find(|(n, _)| n.as_deref() == Some(name))
+            .map(|(_, e)| e)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rule {
+    pub source: String,
+    pub condition: Option<(CmpOp, f64)>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scene {
+    pub name: String,
+    pub background: Rgba,
+    pub palette: Vec<Rgba>,
+    pub center: (f64, f64),
+    pub families: Vec<Family>,
+    pub rules: Vec<Rule>,
+}
