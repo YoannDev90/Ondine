@@ -1,0 +1,70 @@
+"""Checks that an installed prefix is enough to render a scene."""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCENE = ROOT / "scenes" / "swirl.ond"
+
+
+def have(name, extra=()):
+    if shutil.which(name) is not None:
+        return True
+    return any(pathlib.Path(path).is_file() for path in extra)
+
+
+QML_FALLBACKS = ("/usr/lib/qt6/bin/qml", "/usr/bin/qml")
+
+
+def main() -> int:
+    if not have("cmake") or not have("qml", QML_FALLBACKS):
+        print("skipping: cmake or qml missing")
+        return 0
+
+    with tempfile.TemporaryDirectory() as workspace:
+        workspace = pathlib.Path(workspace)
+        build = workspace / "build"
+        prefix = workspace / "prefix"
+
+        subprocess.run(
+            ["cmake", "-S", str(ROOT), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release",
+             "-DBUILD_TESTING=OFF", "-Wno-dev"],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        subprocess.run(["cmake", "--build", str(build), "--parallel"], check=True,
+                       stdout=subprocess.DEVNULL)
+        subprocess.run(["cmake", "--install", str(build), "--prefix", str(prefix)],
+                       check=True, stdout=subprocess.DEVNULL)
+
+        qmldir = prefix / "lib" / "qt6" / "qml" / "org" / "ondine" / "bridge" / "qmldir"
+        assert qmldir.is_file(), f"missing {qmldir}"
+        metadata = prefix / "share" / "plasma" / "wallpapers" / "org.ondine.wallpaper" / "metadata.json"
+        assert metadata.is_file(), f"missing {metadata}"
+        assert json.loads(metadata.read_text(encoding="utf-8"))["KPlugin"]["Id"] == "org.ondine.wallpaper"
+        assert (prefix / "lib" / "systemd" / "user" / "ondined.service").is_file()
+
+        frames = workspace / "frames"
+        environment = dict(os.environ)
+        environment["ONDINE_QML_IMPORT_ROOT"] = str(prefix / "lib" / "qt6" / "qml")
+        subprocess.run(
+            ["cargo", "run", "--quiet", "-p", "ondine-cli", "--bin", "ondine", "--",
+             "preview", str(SCENE), "--frames", "2", "--fps", "10", "--size", "320x180",
+             "--out", str(frames)],
+            cwd=ROOT,
+            env=environment,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        assert (frames / "frame-001.png").is_file(), "the installed module rendered nothing"
+        print(f"installed prefix renders: {frames / 'frame-001.png'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

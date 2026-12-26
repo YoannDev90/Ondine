@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use ondine_cli::activate::activate;
 use ondine_cli::build::build_scene;
 use ondine_cli::preview::run_preview;
 use ondine_lang::{check, parse};
@@ -25,6 +26,13 @@ enum Command {
         /// Output directory (defaults to `build/` next to the scene)
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Build a scene into the directory the wallpaper reads, and make it current
+    Activate {
+        scene: PathBuf,
+        /// Directory name under the data dir (defaults to the scene file name)
+        #[arg(long)]
+        name: Option<String>,
     },
     /// Render a scene offscreen into PNG frames, and optionally an MP4
     Preview {
@@ -109,6 +117,20 @@ fn main() -> ExitCode {
                     println!("{}", artifacts.frag_qsb.display());
                     println!("{}", artifacts.layer_qml.display());
                     println!("{}", artifacts.manifest_json.display());
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("{}: {error}", scene.display());
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Activate { scene, name } => {
+            match activate(&scene, name.as_deref()) {
+                Ok(activation) => {
+                    println!("{}", activation.scene_dir.display());
+                    println!("{}", activation.link.display());
+                    println!("generation {}", activation.generation);
                     ExitCode::SUCCESS
                 }
                 Err(error) => {

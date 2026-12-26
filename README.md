@@ -1,0 +1,164 @@
+# Ondine
+
+A scriptable, reactive wallpaper engine for KDE Plasma 6. You describe a scene in a small
+language, a daemon watches the machine, and the wallpaper moves with it. No video files: the
+wallpaper is generated live by a shader, so it reacts to signals instead of looping.
+
+```ond
+scene "swirl" {
+  background: #070b10
+  palette: [ #d8fff4, #3ef0a0, #00c8a0, #00a0d0, #123a7a ]
+  center: (0.60, 0.50)
+
+  strands 60 as s {
+    radius: -0.92 + i * 0.031        // ring position, from -1 to 1
+    sweep:  1.62 + noise(i) * 0.28   // how far each arc wraps
+    reach:  0.18 + random(i) * 0.58  // length of the straight part
+    width:  0.0032
+    color:  palette[clamp(0.10 + i / 66, 0, 1)]
+    dot:    1
+  }
+}
+
+on cpu.load > 0.8 { s.tighten(0.03, over: 2s) }
+on ram.used > 0.9 { s.pulse(0.10, over: 600ms, ease: out_cubic) }
+```
+
+## Status
+
+Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and QSB, the daemon
+streams channels over a Unix socket, and a Plasma 6 wallpaper package renders it offscreen and
+on the desktop.
+
+Two signals are wired today: `cpu.load` and `ram.used`. The language, the daemon and the host
+are built so that adding a signal is a small, local change (see [Adding a signal](#adding-a-signal)).
+
+## Install on Arch and CachyOS
+
+```sh
+git clone <this repository> && cd ondine
+cd packaging && makepkg -si
+
+systemctl --user enable --now ondined     # start the signal daemon
+ondine activate scenes/swirl.ond          # build the scene where the wallpaper reads it
+```
+
+Then: right click the desktop, *Configure Desktop and Wallpaper*, pick **Ondine**.
+
+`ondine activate` writes to `${XDG_DATA_HOME:-~/.local/share}/ondine`:
+
+```
+ondine/
+  scenes/swirl/build/   compiled artifacts and manifest.json
+  current -> scenes/swirl
+```
+
+The wallpaper reads `current/build/manifest.json`, so activating another scene switches the
+wallpaper without restarting plasmashell.
+
+## Build and test from source
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo build --release                       # ondine, ondined
+cmake -S . -B build-cpp && cmake --build build-cpp   # org.ondine.bridge QML module
+./scripts/test-all.sh                       # every suite
+```
+
+Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+. Optional:
+`ffmpeg` to encode preview clips, `xvfb-run` to render previews without a display.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
+| `ondine activate <scene> [--name N]` | build into the data dir and repoint `current` at it |
+| `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
+| `ondined` | sample signals, run the rules, stream channels over `$XDG_RUNTIME_DIR/ondine.sock` |
+
+## The language
+
+A scene file is one `scene` block followed by rules.
+
+Scene keys:
+
+| Key | Meaning |
+| --- | --- |
+| `background` | colour behind everything, `#rrggbb` |
+| `palette` | list of colours; scenes index it |
+| `center` | `(x, y)` in 0..1, where the arcs bend |
+| `strands <n> as <alias> { ... }` | a family of `n` strokes |
+
+Family parameters (all are expressions over `i`, from `0` to `n-1`):
+
+| Parameter | Meaning |
+| --- | --- |
+| `radius` | ring radius, `-1`..`1` of the short side |
+| `sweep` | radians of arc past the horizontal seam, `0`..`2π` |
+| `reach` | length of the straight part, `0`..`1` |
+| `width` | stroke width, in units of the short side |
+| `color` | a colour from the palette |
+| `dot` | `1` draws a dot at the outer tip |
+
+Expressions: numbers, `i`, `noise(i)`, `random(i)`, `palette[k]`, `clamp(x, lo, hi)`, and the
+usual arithmetic.
+
+Rules react to signals:
+
+```ond
+on <signal> [> value | < value] { <alias>.<action>(...) }
+```
+
+| Action | Channel | Meaning |
+| --- | --- | --- |
+| `pulse(v, over: 600ms, ease: out_cubic)` | `energy` | a spike that decays over `over` |
+| `tighten(v, over: 2s)` | `spread` | a pull that decays over `over` |
+| `hold(v)` | `energy` | pin the channel at `v` |
+| `set channel: reach, value: 0.7, over: 1s` | any channel | move a channel smoothly |
+
+Channels available to scenes: `energy`, `reach`, `phase`, `spread`, `tint`, `glow`.
+
+## How it works
+
+```
+scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
+                                    │
+/proc, /sys ──ondined──▶ rules ──▶ channels ──▶ Unix socket frames (60/s)
+                                    │
+                        org.ondine.bridge (Qt QML module)
+                                    │
+              Host.qml ──▶ ShaderEffect (Plasma wallpaper or preview)
+```
+
+- `crates/ondine-lang` — lexer, parser, checker, GLSL and QML codegen.
+- `crates/ondine-vm` — the rule engine that turns signals into channel values with decay.
+- `crates/ondine-proto` — the wire format for frames.
+- `crates/ondined` — signal sampler and socket server.
+- `crates/ondine-cli` — `ondine build`, `activate`, `preview`.
+- `qml/host/Host.qml` — the renderer host, shared by the wallpaper and the preview.
+- `plasma/org.ondine.wallpaper` — the Plasma 6 wallpaper package.
+
+## Tests
+
+```sh
+./scripts/test-all.sh
+```
+
+- Rust unit and integration tests, including renders that assert frames are not blank and that
+  frames move (`crates/ondine-cli/tests/`).
+- The QML bridge test (`scripts/test-plugin.sh`, `tests/plugin/`).
+- The wallpaper package plus a host render under Xvfb (`tests/plasma/`).
+- Scene geometry and palette checks (`tests/render/test_swirl.py`).
+- An installed prefix must be able to render (`tests/packaging/test_install.py`).
+
+## Adding a signal
+
+1. Add a variant to `SignalId` in `crates/ondine-lang/src/ir.rs` and its name.
+2. Fill it in the sampler (`crates/ondined/src/signals.rs`).
+3. Use it in a scene: `on battery.level < 0.2 { s.pulse(0.4, over: 3s) }`.
+
+## Limitations
+
+- Linux only: the host uses a Unix socket and Plasma 6 APIs.
+- One strand family per scene, no text layers yet.

@@ -1,0 +1,3 @@
+/workspace/project/build-test/src/plugin/ondine_bridge_autogen/include/../EWIEGA46WW/moc_bridge.cpp.json
+/workspace/project/build-test/src/plugin/ondine_bridge_autogen/include/../EWIEGA46WW/moc_defaults.cpp.json
+/workspace/project/build-test/src/plugin/ondine_bridge_autogen/include/../EWIEGA46WW/moc_scene_index.cpp.json

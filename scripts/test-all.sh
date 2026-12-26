@@ -8,3 +8,4 @@ cargo test --manifest-path "$ROOT/Cargo.toml" --workspace
 "$ROOT/tests/plasma/run.sh"
 "$ROOT/tests/render/run.sh"
 python3 "$ROOT/tests/render/test_swirl.py"
+python3 "$ROOT/tests/packaging/test_install.py"

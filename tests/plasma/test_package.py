@@ -1,6 +1,7 @@
 """Structural checks for the Plasma wallpaper package."""
 
 import json
+import os
 import pathlib
 import sys
 
@@ -52,6 +53,28 @@ def test_manifest_convention_files_exist():
         assert (directory / layer["qml"]).is_file(), layer["qml"]
         assert (directory / layer["shader"]).is_file(), layer["shader"]
     assert (directory / f"manifest.{manifest['hash']}.json").is_file()
+
+
+def test_activate_publishes_where_defaults_look():
+    """`ondine activate` must land exactly on Defaults.sceneDir."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as data:
+        environment = dict(os.environ, XDG_DATA_HOME=data)
+        environment.pop("ONDINE_DATA_DIR", None)
+        subprocess.run(
+            ["cargo", "run", "--quiet", "-p", "ondine-cli", "--bin", "ondine", "--",
+             "activate", str(fixture.SCENE)],
+            cwd=ROOT,
+            env=environment,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        scene_dir = pathlib.Path(data) / "ondine" / "current" / "build"
+        manifest = json.loads((scene_dir / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["layers"], "activation produced no layers"
+        assert (scene_dir / manifest["layers"][0]["shader"]).is_file()
 
 
 def main() -> int:

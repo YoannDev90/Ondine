@@ -1,0 +1,15 @@
+[Unit]
+Description=Ondine wallpaper signal daemon
+Documentation=https://github.com/undefined/ondine
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ondined
+Restart=on-failure
+RestartSec=2s
+Environment=RUST_BACKTRACE=1
+
+[Install]
+WantedBy=graphical-session.target

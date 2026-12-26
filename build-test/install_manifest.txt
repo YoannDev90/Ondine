@@ -1,0 +1,9 @@
+/tmp/prefix/lib/libondine_bridge.so
+/tmp/prefix/lib/qt6/qml/org/ondine/bridge/qmldir
+/tmp/prefix/lib/qt6/qml/org/ondine/bridge/libondine_bridgeplugin.so
+/tmp/prefix/lib/qt6/qml/org/ondine/bridge/Host.qml
+/tmp/prefix/lib/qt6/qml/org/ondine/bridge/ondine_bridge.qmltypes
+/tmp/prefix/lib/qt6/qml/org/ondine/bridge/ondine_bridge_qml_module_dir_map.qrc
+/tmp/prefix/share/plasma/wallpapers/org.ondine.wallpaper/contents/ui/main.qml
+/tmp/prefix/share/plasma/wallpapers/org.ondine.wallpaper/metadata.json
+/tmp/prefix/lib/systemd/user/ondined.service

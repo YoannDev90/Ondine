@@ -1,0 +1,42 @@
+file(REMOVE_RECURSE
+  ".qt/rcc/qrc_ondine_bridge_raw_qml_0.cpp"
+  ".qt/rcc/qrc_qmake_org_ondine_bridge.cpp"
+  ".rcc/qmlcache/ondine_bridge_Host_qml.cpp"
+  ".rcc/qmlcache/ondine_bridge_Host_qml.cpp.aotstats"
+  ".rcc/qmlcache/ondine_bridge_qmlcache_loader.cpp"
+  "CMakeFiles/ondine_bridge.dir/link.d"
+  "CMakeFiles/ondine_bridge_autogen.dir/AutogenUsed.txt"
+  "CMakeFiles/ondine_bridge_autogen.dir/ParseCache.txt"
+  "ondine_bridge_autogen"
+  "CMakeFiles/ondine_bridge.dir/.qt/rcc/qrc_ondine_bridge_raw_qml_0.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/.qt/rcc/qrc_ondine_bridge_raw_qml_0.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/.qt/rcc/qrc_qmake_org_ondine_bridge.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/.qt/rcc/qrc_qmake_org_ondine_bridge.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/.rcc/qmlcache/ondine_bridge_Host_qml.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/.rcc/qmlcache/ondine_bridge_Host_qml.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/.rcc/qmlcache/ondine_bridge_qmlcache_loader.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/.rcc/qmlcache/ondine_bridge_qmlcache_loader.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/bridge.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/bridge.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/defaults.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/defaults.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/ondine_bridge_autogen/mocs_compilation.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/ondine_bridge_autogen/mocs_compilation.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/ondine_bridge_qmltyperegistrations.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/ondine_bridge_qmltyperegistrations.cpp.o.d"
+  "CMakeFiles/ondine_bridge.dir/scene_index.cpp.o"
+  "CMakeFiles/ondine_bridge.dir/scene_index.cpp.o.d"
+  "libondine_bridge.pdb"
+  "libondine_bridge.so"
+  "meta_types/ondine_bridge_json_file_list.txt"
+  "meta_types/ondine_bridge_json_file_list.txt.timestamp"
+  "meta_types/qt6ondine_bridge_release_metatypes.json"
+  "meta_types/qt6ondine_bridge_release_metatypes.json.gen"
+  "ondine_bridge_qmltyperegistrations.cpp"
+  "org/ondine/bridge/ondine_bridge.qmltypes"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/ondine_bridge.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

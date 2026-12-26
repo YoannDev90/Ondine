@@ -27,3 +27,10 @@ qt_add_qml_module(ondine_bridge
     QML_FILES
         Host.qml
 )
+
+include(GNUInstallDirs)
+install(TARGETS ondine_bridge LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/org
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/qt6/qml
+)
+set_target_properties(ondine_bridge PROPERTIES BUILD_WITH_INSTALL_RPATH ON)

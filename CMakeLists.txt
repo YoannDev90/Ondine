@@ -10,6 +10,14 @@ qt_standard_project_setup(REQUIRES 6.4)
 
 add_subdirectory(src/plugin)
 
+include(GNUInstallDirs)
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/plasma/org.ondine.wallpaper
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/plasma/wallpapers
+)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/packaging/ondined.service
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/user
+)
+
 include(CTest)
 if(BUILD_TESTING)
     add_test(

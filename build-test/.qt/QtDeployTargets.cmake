@@ -1,0 +1,4 @@
+set(__QT_DEPLOY_TARGET_ondine_bridge_FILE /workspace/project/build-test/src/plugin/libondine_bridge.so)
+set(__QT_DEPLOY_TARGET_ondine_bridge_TYPE SHARED_LIBRARY)
+set(__QT_DEPLOY_TARGET_ondine_bridgeplugin_FILE /workspace/project/build-test/src/plugin/org/ondine/bridge/libondine_bridgeplugin.so)
+set(__QT_DEPLOY_TARGET_ondine_bridgeplugin_TYPE MODULE_LIBRARY)
