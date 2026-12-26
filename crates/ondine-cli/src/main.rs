@@ -1,5 +1,6 @@
 use clap::{Parser, Subcommand};
 use ondine_cli::build::build_scene;
+use ondine_cli::preview::run_preview;
 use ondine_lang::{check, parse};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -25,6 +26,40 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Render a scene offscreen into PNG frames, and optionally an MP4
+    Preview {
+        scene: PathBuf,
+        /// Number of frames to write (at most 999)
+        #[arg(long, default_value_t = 120)]
+        frames: u32,
+        /// Frames per second, also the rate of the synthetic signals
+        #[arg(long, default_value_t = 30)]
+        fps: u32,
+        /// Render size, for example 1920x1080
+        #[arg(long, default_value = "1920x1080")]
+        size: String,
+        /// Output directory (defaults to `preview/` next to the scene)
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Also encode an MP4 (`--to mp4`)
+        #[arg(long, value_name = "KIND")]
+        to: Option<String>,
+    },
+}
+
+fn parse_size(value: &str) -> Result<(u32, u32), String> {
+    let (width, height) = value
+        .split_once(['x', 'X'])
+        .ok_or_else(|| format!("expected WIDTHxHEIGHT, got `{value}`"))?;
+    let width = width
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("invalid width in `{value}`"))?;
+    let height = height
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("invalid height in `{value}`"))?;
+    Ok((width, height))
 }
 
 fn main() -> ExitCode {
@@ -74,6 +109,50 @@ fn main() -> ExitCode {
                     println!("{}", artifacts.frag_qsb.display());
                     println!("{}", artifacts.layer_qml.display());
                     println!("{}", artifacts.manifest_json.display());
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("{}: {error}", scene.display());
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Preview {
+            scene,
+            frames,
+            fps,
+            size,
+            out,
+            to,
+        } => {
+            let out_dir = out.unwrap_or_else(|| {
+                scene
+                    .parent()
+                    .unwrap_or_else(|| std::path::Path::new("."))
+                    .join("preview")
+            });
+            let (width, height) = match parse_size(&size) {
+                Ok(size) => size,
+                Err(message) => {
+                    eprintln!("{message}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let to_mp4 = match to.as_deref() {
+                None => false,
+                Some("mp4") => true,
+                Some(other) => {
+                    eprintln!("unknown `--to {other}`: only `mp4` is supported");
+                    return ExitCode::FAILURE;
+                }
+            };
+            match run_preview(&scene, &out_dir, frames, fps, (width, height), to_mp4) {
+                Ok(report) => {
+                    println!("{}", report.first_png.display());
+                    println!("{} frames", report.frames_written);
+                    if let Some(mp4) = report.mp4 {
+                        println!("{}", mp4.display());
+                    }
                     ExitCode::SUCCESS
                 }
                 Err(error) => {

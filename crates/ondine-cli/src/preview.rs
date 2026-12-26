@@ -1,0 +1,259 @@
+use crate::build::{build_scene, BuildError};
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Renders a scene offscreen into numbered PNG frames and, optionally, an MP4.
+pub struct PreviewReport {
+    pub frames_written: u32,
+    pub first_png: PathBuf,
+    pub mp4: Option<PathBuf>,
+}
+
+#[derive(Debug)]
+pub enum PreviewError {
+    Build(BuildError),
+    QmlMissing,
+    ImportRootMissing,
+    InvalidRequest(String),
+    Failed { status: i32, stderr: String },
+    NoFrames(PathBuf),
+    Ffmpeg(String),
+    Io(std::io::Error),
+}
+
+impl fmt::Display for PreviewError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PreviewError::Build(error) => write!(f, "{error}"),
+            PreviewError::QmlMissing => write!(
+                f,
+                "qml not found: install qt6-declarative (Arch: pacman -S qt6-declarative) or set $QML"
+            ),
+            PreviewError::ImportRootMissing => write!(
+                f,
+                "the org.ondine.bridge QML module was not found: build it with cmake, \
+                 install it, or set $ONDINE_QML_IMPORT_ROOT"
+            ),
+            PreviewError::InvalidRequest(message) => write!(f, "{message}"),
+            PreviewError::Failed { status, stderr } => {
+                write!(f, "offscreen render failed with status {status}: {stderr}")
+            }
+            PreviewError::NoFrames(directory) => {
+                write!(f, "the renderer wrote no frames to {}", directory.display())
+            }
+            PreviewError::Ffmpeg(message) => write!(f, "ffmpeg failed: {message}"),
+            PreviewError::Io(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for PreviewError {}
+
+impl From<std::io::Error> for PreviewError {
+    fn from(error: std::io::Error) -> Self {
+        PreviewError::Io(error)
+    }
+}
+
+impl From<BuildError> for PreviewError {
+    fn from(error: BuildError) -> Self {
+        PreviewError::Build(error)
+    }
+}
+
+const PREVIEW_TEMPLATE: &str = include_str!("../../../qml/preview/preview.qml");
+const MAX_FRAMES: u32 = 999;
+
+pub fn find_qml() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("QML") {
+        let candidate = PathBuf::from(value);
+        return candidate.is_file().then_some(candidate);
+    }
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            let candidate = dir.join("qml");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    [PathBuf::from("/usr/lib/qt6/bin/qml"), PathBuf::from("/usr/bin/qml")]
+        .into_iter()
+        .find(|candidate| candidate.is_file())
+}
+
+/// Directory that contains `org/ondine/bridge/qmldir`.
+pub fn import_root() -> Option<PathBuf> {
+    let candidates = std::env::var_os("ONDINE_QML_IMPORT_ROOT")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain([
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build-cpp/src/plugin"),
+            PathBuf::from("/usr/lib/x86_64-linux-gnu/qt6/qml"),
+            PathBuf::from("/usr/lib/qt6/qml"),
+            PathBuf::from("/usr/lib64/qt6/qml"),
+        ]);
+    candidates
+        .into_iter()
+        .map(|root| root.canonicalize().unwrap_or(root))
+        .find(|root| root.join("org/ondine/bridge/qmldir").is_file())
+}
+
+fn xvfb() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("XVFB_RUN") {
+        let candidate = PathBuf::from(value);
+        return candidate.is_file().then_some(candidate);
+    }
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths)
+        .map(|dir| dir.join("xvfb-run"))
+        .find(|candidate| candidate.is_file())
+}
+
+pub fn run_preview(
+    scene: &Path,
+    out_dir: &Path,
+    frames: u32,
+    fps: u32,
+    size: (u32, u32),
+    to_mp4: bool,
+) -> Result<PreviewReport, PreviewError> {
+    if frames == 0 {
+        return Err(PreviewError::InvalidRequest(
+            "at least one frame is required".to_string(),
+        ));
+    }
+    if frames > MAX_FRAMES {
+        return Err(PreviewError::InvalidRequest(format!(
+            "at most {MAX_FRAMES} frames can be rendered (frame names use three digits)"
+        )));
+    }
+    if fps == 0 {
+        return Err(PreviewError::InvalidRequest(
+            "fps must be at least 1".to_string(),
+        ));
+    }
+    if size.0 < 16 || size.1 < 16 {
+        return Err(PreviewError::InvalidRequest(format!(
+            "size {}x{} is too small, use at least 16x16",
+            size.0, size.1
+        )));
+    }
+
+    let qml = find_qml().ok_or(PreviewError::QmlMissing)?;
+    let root = import_root().ok_or(PreviewError::ImportRootMissing)?;
+
+    let build_dir = out_dir.join("build");
+    build_scene(scene, &build_dir, 0)?;
+    std::fs::create_dir_all(out_dir)?;
+    remove_stale_frames(out_dir)?;
+
+    let rendered = out_dir.join("preview.qml");
+    let source = PREVIEW_TEMPLATE
+        .replace("__SCENE_DIR__", &build_dir.display().to_string())
+        .replace("__OUT_DIR__", &out_dir.display().to_string())
+        .replace("__FRAMES__", &frames.to_string())
+        .replace("__FPS__", &fps.to_string())
+        .replace("__WIDTH__", &size.0.to_string())
+        .replace("__HEIGHT__", &size.1.to_string());
+    std::fs::write(&rendered, source)?;
+
+    let mut command = match xvfb() {
+        Some(xvfb) => {
+            let mut command = Command::new(xvfb);
+            command.arg("-a").arg(&qml);
+            command
+        }
+        None => Command::new(&qml),
+    };
+    let output = command
+        .arg("-I")
+        .arg(&root)
+        .arg(&rendered)
+        .output()?;
+
+    if !output.status.success() {
+        return Err(PreviewError::Failed {
+            status: output.status.code().unwrap_or(-1),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
+    }
+
+    let written = count_frames(out_dir)?;
+    if written != frames {
+        return Err(PreviewError::NoFrames(out_dir.to_path_buf()));
+    }
+
+    let first_png = out_dir.join("frame-000.png");
+    let mp4 = if to_mp4 {
+        Some(encode_mp4(out_dir, fps)?)
+    } else {
+        None
+    };
+
+    Ok(PreviewReport {
+        frames_written: written,
+        first_png,
+        mp4,
+    })
+}
+
+fn frame_path(out_dir: &Path, index: u32) -> PathBuf {
+    out_dir.join(format!("frame-{index:03}.png"))
+}
+
+fn remove_stale_frames(out_dir: &Path) -> Result<(), std::io::Error> {
+    let Ok(entries) = std::fs::read_dir(out_dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with("frame-") && name.ends_with(".png") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    Ok(())
+}
+
+fn count_frames(out_dir: &Path) -> Result<u32, std::io::Error> {
+    let mut count = 0;
+    while frame_path(out_dir, count).is_file() {
+        count += 1;
+    }
+    Ok(count)
+}
+
+fn encode_mp4(out_dir: &Path, fps: u32) -> Result<PathBuf, PreviewError> {
+    let output = out_dir.join("preview.mp4");
+    let pattern = out_dir.join("frame-%03d.png");
+    let result = Command::new("ffmpeg")
+        .arg("-y")
+        .arg("-loglevel")
+        .arg("error")
+        .arg("-framerate")
+        .arg(fps.to_string())
+        .arg("-i")
+        .arg(&pattern)
+        .arg("-pix_fmt")
+        .arg("yuv420p")
+        .arg("-movflags")
+        .arg("+faststart")
+        .arg(&output)
+        .output();
+
+    match result {
+        Ok(output) if output.status.success() => Ok(output_path(&output, out_dir)),
+        Ok(output) => Err(PreviewError::Ffmpeg(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(PreviewError::Ffmpeg(
+            "ffmpeg not found: install it (Arch: pacman -S ffmpeg)".to_string(),
+        )),
+        Err(error) => Err(PreviewError::Io(error)),
+    }
+}
+
+fn output_path(_output: &std::process::Output, out_dir: &Path) -> PathBuf {
+    out_dir.join("preview.mp4")
+}

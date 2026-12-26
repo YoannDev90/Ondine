@@ -15,6 +15,7 @@ Item {
     readonly property var layerItem: layerLoader.item
     readonly property string status: internal.status
     property string background: "#070b10"
+    property bool animateTime: true
 
     property real energy: 0
     property real reach: 0
@@ -53,7 +54,7 @@ Item {
         to: 100000
         duration: 100000000
         loops: Animation.Infinite
-        running: true
+        running: root.animateTime
     }
 
     Timer {
