@@ -1,0 +1,18 @@
+[package]
+name = "ondine-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "ondine_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ondine"
+path = "src/main.rs"
+
+[dependencies]
+ondine-lang = { path = "../ondine-lang" }
+clap = { version = "4", features = ["derive"] }

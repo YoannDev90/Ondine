@@ -1,4 +1,3 @@
-use crate::error::Diagnostic;
 
 pub mod ast;
 pub mod check;
