@@ -1,0 +1,54 @@
+use ondine_lang::ir::Program;
+use ondine_proto::Frame;
+use ondine_vm::{SignalValues, Vm};
+
+use crate::config::{MAX_RATE_HZ, MIN_RATE_HZ};
+
+/// Turns signals and time into wire frames. Kept free of I/O so the daemon
+/// loop can be exercised with a manual clock.
+pub struct Ticker {
+    vm: Vm,
+    rate_hz: f64,
+}
+
+impl Ticker {
+    pub fn new(program: Program) -> Self {
+        Self {
+            vm: Vm::new(program),
+            rate_hz: 30.0,
+        }
+    }
+
+    pub fn set_rate_hz(&mut self, rate_hz: f64) {
+        self.rate_hz = rate_hz.clamp(MIN_RATE_HZ, MAX_RATE_HZ);
+    }
+
+    pub fn rate_hz(&self) -> f64 {
+        self.rate_hz
+    }
+
+    pub fn set_spin_hz(&mut self, spin_hz: f64) {
+        self.vm.set_spin(spin_hz);
+    }
+
+    pub fn interval_seconds(&self) -> f64 {
+        1.0 / self.rate_hz
+    }
+
+    pub fn tick(&mut self, signals: &SignalValues, now: f64) -> Frame {
+        self.vm.step(signals, now);
+        let snapshot = self.vm.snapshot();
+        let mut values = [0.0f32; 6];
+        for (target, source) in values.iter_mut().zip(snapshot.iter()) {
+            *target = *source as f32;
+        }
+        Frame {
+            time: now,
+            values,
+        }
+    }
+
+    pub fn vm(&self) -> &Vm {
+        &self.vm
+    }
+}

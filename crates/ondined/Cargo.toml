@@ -1,0 +1,23 @@
+[package]
+name = "ondined"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "ondined"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ondined"
+path = "src/main.rs"
+
+[dependencies]
+ondine-lang = { path = "../ondine-lang" }
+ondine-vm = { path = "../ondine-vm" }
+ondine-proto = { path = "../ondine-proto" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "fs", "io-util"] }

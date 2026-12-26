@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ondine-lang", "crates/ondine-cli", "crates/ondine-vm", "crates/ondine-proto"]
+members = ["crates/ondine-lang", "crates/ondine-cli", "crates/ondine-vm", "crates/ondine-proto", "crates/ondined"]
 
 [workspace.package]
 version = "0.1.0"
