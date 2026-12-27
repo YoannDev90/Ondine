@@ -22,8 +22,9 @@ QML_FALLBACKS = ("/usr/lib/qt6/bin/qml", "/usr/bin/qml")
 
 
 def main() -> int:
-    if not have("cmake") or not have("qml", QML_FALLBACKS):
-        print("skipping: cmake or qml missing")
+    runner = ROOT / "build-cpp" / "bin" / "qmlrun"
+    if not have("cmake") or not (have("qml", QML_FALLBACKS) or runner.is_file()):
+        print("skipping: cmake or a QML runtime is missing")
         return 0
 
     with tempfile.TemporaryDirectory() as workspace:
@@ -52,6 +53,8 @@ def main() -> int:
         frames = workspace / "frames"
         environment = dict(os.environ)
         environment["ONDINE_QML_IMPORT_ROOT"] = str(prefix / "lib" / "qt6" / "qml")
+        if not have("qml", QML_FALLBACKS):
+            environment["QML"] = str(runner)
         subprocess.run(
             ["cargo", "run", "--quiet", "-p", "ondine-cli", "--bin", "ondine", "--",
              "preview", str(SCENE), "--frames", "2", "--fps", "10", "--size", "320x180",

@@ -78,9 +78,20 @@ pub fn find_qml() -> Option<PathBuf> {
             }
         }
     }
-    [PathBuf::from("/usr/lib/qt6/bin/qml"), PathBuf::from("/usr/bin/qml")]
-        .into_iter()
-        .find(|candidate| candidate.is_file())
+    // `qml` is not shipped by every distribution, so the runner built from
+    // `tools/qmlrun` is accepted too.
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("qmlrun"));
+        }
+    }
+    candidates.extend([
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build-cpp/bin/qmlrun"),
+        PathBuf::from("/usr/lib/qt6/bin/qml"),
+        PathBuf::from("/usr/bin/qml"),
+    ]);
+    candidates.into_iter().find(|candidate| candidate.is_file())
 }
 
 /// Directory that contains `org/ondine/bridge/qmldir`.
@@ -169,11 +180,7 @@ pub fn run_preview(
         }
         None => Command::new(&qml),
     };
-    let output = command
-        .arg("-I")
-        .arg(&root)
-        .arg(&rendered)
-        .output()?;
+    let output = command.arg("-I").arg(&root).arg(&rendered).output()?;
 
     if !output.status.success() {
         return Err(PreviewError::Failed {
@@ -208,7 +215,7 @@ fn absolute(path: &Path) -> Result<PathBuf, std::io::Error> {
         std::env::current_dir()?.join(path)
     };
     std::fs::create_dir_all(&joined)?;
-    Ok(joined.canonicalize()?)
+    joined.canonicalize()
 }
 
 fn frame_path(out_dir: &Path, index: u32) -> PathBuf {

@@ -9,6 +9,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Qml Quick Network)
 qt_standard_project_setup(REQUIRES 6.4)
 
 add_subdirectory(src/plugin)
+add_subdirectory(tools/qmlrun)
 
 include(GNUInstallDirs)
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/plasma/org.ondine.wallpaper

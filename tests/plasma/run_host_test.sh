@@ -3,7 +3,10 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
-QML_BIN=${QML_BIN:-/usr/lib/qt6/bin/qml}
+QML_BIN=${QML_BIN:-${QML:-/usr/lib/qt6/bin/qml}}
+if [ ! -x "$QML_BIN" ]; then
+    QML_BIN="$(cd "$(dirname "$0")/../.." && pwd)/build-cpp/bin/qmlrun"
+fi
 IMPORT_ROOT=${ONDINE_QML_IMPORT_ROOT:-$ROOT/build-cpp/src/plugin}
 
 SCENE_DIR=$(python3 "$ROOT/tests/plasma/fixture.py")

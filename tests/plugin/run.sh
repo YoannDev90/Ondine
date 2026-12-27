@@ -6,7 +6,10 @@ set -u
 IMPORT_ROOT="$1"
 TEST_QML="$2"
 HERE=$(dirname "$0")
-QML_BIN=${QML_BIN:-/usr/lib/qt6/bin/qml}
+QML_BIN=${QML_BIN:-${QML:-/usr/lib/qt6/bin/qml}}
+if [ ! -x "$QML_BIN" ]; then
+    QML_BIN="$(cd "$(dirname "$0")/../.." && pwd)/build-cpp/bin/qmlrun"
+fi
 SOCKET=$(mktemp -u "${TMPDIR:-/tmp}/ondine-test-XXXXXX.sock")
 
 python3 "$HERE/fake_frames.py" "$SOCKET" &
