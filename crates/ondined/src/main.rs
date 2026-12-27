@@ -1,9 +1,9 @@
 use clap::Parser;
 use ondine_lang::ir::Program;
 use ondine_lang::{check, parse};
+use ondine_signals::Sampler;
 use ondined::config::{default_config_path, Config};
 use ondined::serve::{serve_http, serve_unix, State};
-use ondined::signals::Sampler;
 use ondined::ticker::Ticker;
 use std::path::PathBuf;
 use std::process::ExitCode;

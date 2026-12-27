@@ -1,0 +1,11 @@
+[package]
+name = "ondine-signals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ondine-lang = { path = "../ondine-lang" }
+ondine-vm = { path = "../ondine-vm" }
+libc = "0.2"

@@ -80,7 +80,9 @@ fn rejects_non_affine_radius() {
     let src = BASE.replace("radius: 0.06 + i * 0.004", "radius: 0.06 + i * i * 0.001");
     let scene = parse(&src).unwrap();
     let errors = check(&scene).expect_err("non affine radius");
-    assert!(errors.iter().any(|e| e.message.contains("radius must be linear in i")));
+    assert!(errors
+        .iter()
+        .any(|e| e.message.contains("radius must be linear in i")));
 }
 
 #[test]
@@ -95,7 +97,10 @@ fn rejects_unknown_channel() {
 
 #[test]
 fn rejects_index_outside_family() {
-    expect_error("\non cpu.load > 0.5 { s.pulse(i) }", "only valid inside a family");
+    expect_error(
+        "\non cpu.load > 0.5 { s.pulse(i) }",
+        "only valid inside a family",
+    );
 }
 
 #[test]
@@ -122,9 +127,7 @@ fn rejects_second_family_for_now() {
     let src = BASE.replacen("}\n", &format!("}}{extra}"), 1);
     let scene = parse(&src).unwrap();
     let errors = check(&scene).expect_err("two families");
-    assert!(errors
-        .iter()
-        .any(|e| e.message.contains("only one family")));
+    assert!(errors.iter().any(|e| e.message.contains("only one family")));
 }
 
 #[test]
@@ -132,4 +135,34 @@ fn rejects_invalid_colour_at_parse_time() {
     let src = BASE.replace("background: #0a0d12", "background: #ff00");
     let err = parse(&src).expect_err("bad colour");
     assert!(err.message.contains("invalid colour"), "got: {err}");
+}
+
+#[test]
+fn every_signal_can_drive_a_rule() {
+    let rules: String = ondine_lang::ir::SignalId::ALL
+        .iter()
+        .map(|signal| format!("on {} > 0.5 {{ s.pulse(0.1) }}\n", signal.name()))
+        .collect();
+    let source = format!(
+        r##"
+scene "all" {{
+  background: #000000
+  palette: [ #ffffff ]
+  center: (0.5, 0.5)
+  strands 4 as s {{
+    radius: -0.5 + i * 0.3
+    sweep: 1.6
+    reach: 0.3
+    width: 0.004
+    color: palette[0]
+  }}
+}}
+{rules}"##
+    );
+    let scene = ondine_lang::parse(&source).expect("parses");
+    let checked = ondine_lang::check(&scene).expect("every signal is known");
+    assert_eq!(
+        checked.program.rules.len(),
+        ondine_lang::ir::SignalId::COUNT
+    );
 }

@@ -15,4 +15,6 @@ path = "src/main.rs"
 
 [dependencies]
 ondine-lang = { path = "../ondine-lang" }
+ondine-vm = { path = "../ondine-vm" }
+ondine-signals = { path = "../ondine-signals" }
 clap = { version = "4", features = ["derive"] }

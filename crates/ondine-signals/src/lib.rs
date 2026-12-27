@@ -1,0 +1,329 @@
+//! Reads the machine's state and turns it into [`SignalValues`].
+//!
+//! Every source is a pure function over the text it reads, so a scene author can
+//! see exactly what a signal means (`SignalId::describe`) and the tests can feed
+//! synthetic samples. All continuous signals are normalised to `0..1`.
+
+use ondine_lang::ir::SignalId;
+use ondine_vm::SignalValues;
+use std::path::Path;
+use std::time::Instant;
+
+/// Bytes per second that maps to `1.0` on `net.rx` and `net.tx`.
+pub const NET_FULL_SCALE: f64 = 12_500_000.0;
+/// Temperature mapped to `0.0`.
+pub const TEMP_COLD_C: f64 = 20.0;
+/// Temperature mapped to `1.0`.
+pub const TEMP_HOT_C: f64 = 100.0;
+
+fn clamp_unit(value: f64) -> f64 {
+    if value.is_nan() {
+        0.0
+    } else {
+        value.clamp(0.0, 1.0)
+    }
+}
+
+/// Busy fraction of the aggregate CPU line between two `/proc/stat` snapshots.
+pub fn cpu_used_fraction(previous: &str, current: &str) -> Option<f64> {
+    let (previous_total, previous_idle) = cpu_totals(previous)?;
+    let (current_total, current_idle) = cpu_totals(current)?;
+    let total_delta = current_total.checked_sub(previous_total)? as f64;
+    let idle_delta = current_idle.checked_sub(previous_idle)? as f64;
+    if total_delta <= 0.0 {
+        return None;
+    }
+    Some(clamp_unit(1.0 - idle_delta / total_delta))
+}
+
+fn cpu_totals(text: &str) -> Option<(u64, u64)> {
+    let line = text.lines().find(|line| line.starts_with("cpu "))?;
+    let fields: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|field| field.parse().ok())
+        .collect();
+    if fields.len() < 4 {
+        return None;
+    }
+    let total: u64 = fields.iter().sum();
+    let idle = fields[3] + fields.get(4).copied().unwrap_or(0);
+    Some((total, idle))
+}
+
+pub fn mem_used_fraction(meminfo: &str) -> Option<f64> {
+    let field = |name: &str| -> Option<f64> {
+        meminfo
+            .lines()
+            .find(|line| line.starts_with(name))?
+            .split_whitespace()
+            .nth(1)?
+            .parse::<f64>()
+            .ok()
+    };
+    let total = field("MemTotal:")?;
+    let available = field("MemAvailable:")?;
+    if total <= 0.0 {
+        return None;
+    }
+    Some(clamp_unit(1.0 - available / total))
+}
+
+/// Receive and transmit bytes per second between two `/proc/net/dev` snapshots.
+/// Loopback is ignored, and a counter that went backwards means the interface
+/// list changed, so the pair is unusable.
+pub fn net_rates(previous: &str, current: &str, seconds: f64) -> Option<(f64, f64)> {
+    if seconds <= 0.0 {
+        return None;
+    }
+    let (previous_rx, previous_tx) = net_totals(previous)?;
+    let (current_rx, current_tx) = net_totals(current)?;
+    let rx = current_rx.checked_sub(previous_rx)? as f64 / seconds;
+    let tx = current_tx.checked_sub(previous_tx)? as f64 / seconds;
+    Some((rx, tx))
+}
+
+fn net_totals(text: &str) -> Option<(u64, u64)> {
+    let mut rx = 0u64;
+    let mut tx = 0u64;
+    let mut seen = false;
+    for line in text.lines() {
+        let Some((name, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let name = name.trim();
+        if name == "lo" || name.is_empty() {
+            continue;
+        }
+        let fields: Vec<u64> = rest
+            .split_whitespace()
+            .filter_map(|field| field.parse().ok())
+            .collect();
+        if fields.len() < 9 {
+            continue;
+        }
+        rx += fields[0];
+        tx += fields[8];
+        seen = true;
+    }
+    seen.then_some((rx, tx))
+}
+
+pub fn normalise_rate(bytes_per_second: f64) -> f64 {
+    clamp_unit(bytes_per_second / NET_FULL_SCALE)
+}
+
+/// Millidegrees Celsius to `0..1` over [`TEMP_COLD_C`]..[`TEMP_HOT_C`].
+pub fn temp_fraction(millidegrees: f64) -> f64 {
+    let celsius = millidegrees / 1000.0;
+    clamp_unit((celsius - TEMP_COLD_C) / (TEMP_HOT_C - TEMP_COLD_C))
+}
+
+pub fn battery_from(capacity: &str, status: &str) -> Option<(f64, f64)> {
+    let percent: f64 = capacity.trim().parse().ok()?;
+    let charging = matches!(status.trim(), "Charging" | "Full");
+    Some((
+        clamp_unit(percent / 100.0),
+        if charging { 1.0 } else { 0.0 },
+    ))
+}
+
+pub fn disk_used_fraction(total_blocks: u64, available_blocks: u64) -> Option<f64> {
+    if total_blocks == 0 {
+        return None;
+    }
+    Some(clamp_unit(
+        1.0 - available_blocks as f64 / total_blocks as f64,
+    ))
+}
+
+pub fn parse_wpctl_volume(text: &str) -> Option<f64> {
+    let value = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Volume:"))?
+        .trim();
+    let level: f64 = value.split_whitespace().next()?.parse().ok()?;
+    Some(if value.contains("[MUTED]") {
+        0.0
+    } else {
+        clamp_unit(level)
+    })
+}
+
+/// Fraction of the local day, `0.0` at midnight and `0.5` at noon.
+pub fn day_fraction(seconds_since_midnight: f64) -> f64 {
+    let day = 86_400.0;
+    ((seconds_since_midnight % day) / day).rem_euclid(1.0)
+}
+
+fn read(path: impl AsRef<Path>) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// Hottest `temp*_input` under `root` (normally `/sys/class/hwmon`).
+pub fn read_temperature(root: &Path) -> Option<f64> {
+    let mut hottest: Option<f64> = None;
+    let entries = std::fs::read_dir(root).ok()?;
+    for entry in entries.flatten() {
+        let device = entry.path();
+        let Ok(files) = std::fs::read_dir(&device) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let name = file.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !name.starts_with("temp") || !name.ends_with("_input") {
+                continue;
+            }
+            let Some(value) = read(file.path()).and_then(|text| text.trim().parse::<f64>().ok())
+            else {
+                continue;
+            };
+            hottest = Some(hottest.map_or(value, |best: f64| best.max(value)));
+        }
+    }
+    hottest.map(temp_fraction)
+}
+
+/// First battery under `root` (normally `/sys/class/power_supply`): level and
+/// whether it is charging.
+pub fn read_battery(root: &Path) -> Option<(f64, f64)> {
+    let entries = std::fs::read_dir(root).ok()?;
+    for entry in entries.flatten() {
+        let device = entry.path();
+        let Some(name) = device.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !name.starts_with("BAT") {
+            continue;
+        }
+        let capacity = read(device.join("capacity"))?;
+        let status = read(device.join("status")).unwrap_or_default();
+        return battery_from(&capacity, &status);
+    }
+    None
+}
+
+pub fn read_disk_used(path: &Path) -> Option<f64> {
+    let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
+    let mut stats: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(path.as_ptr(), &mut stats) } != 0 {
+        return None;
+    }
+    disk_used_fraction(stats.f_blocks, stats.f_bavail)
+}
+
+pub fn read_audio_volume() -> Option<f64> {
+    let output = std::process::Command::new("wpctl")
+        .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_wpctl_volume(&String::from_utf8_lossy(&output.stdout))
+}
+
+pub fn local_day_fraction() -> Option<f64> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as libc::time_t;
+    let mut broken: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&now, &mut broken) }.is_null() {
+        return None;
+    }
+    let seconds =
+        broken.tm_hour as f64 * 3600.0 + broken.tm_min as f64 * 60.0 + broken.tm_sec as f64;
+    Some(day_fraction(seconds))
+}
+
+/// Samples every source on each [`Sampler::poll`]. Sources that cannot be read
+/// keep their previous value (or `0`), so a desktop without a battery simply
+/// never sees `battery.level` move.
+pub struct Sampler {
+    previous_stat: Option<String>,
+    previous_net: Option<(String, Instant)>,
+    audio: Option<(Instant, f64)>,
+}
+
+impl Sampler {
+    pub fn new() -> Self {
+        Self {
+            previous_stat: None,
+            previous_net: None,
+            audio: None,
+        }
+    }
+
+    pub fn poll(&mut self) -> SignalValues {
+        let mut values = SignalValues::default();
+
+        if let Some(stat) = read("/proc/stat") {
+            if let Some(previous) = &self.previous_stat {
+                if let Some(used) = cpu_used_fraction(previous, &stat) {
+                    values.set(SignalId::CpuLoad, used);
+                }
+            }
+            self.previous_stat = Some(stat);
+        }
+
+        if let Some(meminfo) = read("/proc/meminfo") {
+            if let Some(used) = mem_used_fraction(&meminfo) {
+                values.set(SignalId::RamUsed, used);
+            }
+        }
+
+        if let Some(used) = read_disk_used(Path::new("/")) {
+            values.set(SignalId::DiskUsed, used);
+        }
+
+        if let Some(net) = read("/proc/net/dev") {
+            if let Some((previous, at)) = &self.previous_net {
+                let seconds = at.elapsed().as_secs_f64();
+                if let Some((rx, tx)) = net_rates(previous, &net, seconds) {
+                    values.set(SignalId::NetRx, normalise_rate(rx));
+                    values.set(SignalId::NetTx, normalise_rate(tx));
+                }
+            }
+            self.previous_net = Some((net, Instant::now()));
+        }
+
+        if let Some(temp) = read_temperature(Path::new("/sys/class/hwmon")) {
+            values.set(SignalId::CpuTemp, temp);
+        }
+
+        if let Some((level, charging)) = read_battery(Path::new("/sys/class/power_supply")) {
+            values.set(SignalId::BatteryLevel, level);
+            values.set(SignalId::BatteryCharging, charging);
+        }
+
+        if let Some(level) = self.audio_volume() {
+            values.set(SignalId::AudioVolume, level);
+        }
+
+        if let Some(day) = local_day_fraction() {
+            values.set(SignalId::TimeDay, day);
+        }
+
+        values
+    }
+
+    /// `wpctl` forks, so it is asked at most once a second.
+    fn audio_volume(&mut self) -> Option<f64> {
+        if let Some((at, value)) = self.audio {
+            if at.elapsed().as_secs_f64() < 1.0 {
+                return Some(value);
+            }
+        }
+        let value = read_audio_volume()?;
+        self.audio = Some((Instant::now(), value));
+        Some(value)
+    }
+}
+
+impl Default for Sampler {
+    fn default() -> Self {
+        Self::new()
+    }
+}

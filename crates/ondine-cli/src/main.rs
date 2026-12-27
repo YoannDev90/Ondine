@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 use ondine_cli::activate::activate;
 use ondine_cli::build::build_scene;
 use ondine_cli::preview::run_preview;
+use ondine_cli::signals::{run as run_signals, SignalsOptions};
 use ondine_lang::{check, parse};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -33,6 +34,18 @@ enum Command {
         /// Directory name under the data dir (defaults to the scene file name)
         #[arg(long)]
         name: Option<String>,
+    },
+    /// Print the signals the daemon feeds to scenes
+    Signals {
+        /// Keep refreshing until interrupted
+        #[arg(long)]
+        watch: bool,
+        /// One JSON object per line instead of a table
+        #[arg(long)]
+        json: bool,
+        /// Refresh period for --watch, in milliseconds
+        #[arg(long, default_value_t = 1000)]
+        interval: u64,
     },
     /// Render a scene offscreen into PNG frames, and optionally an MP4
     Preview {
@@ -125,20 +138,33 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Activate { scene, name } => {
-            match activate(&scene, name.as_deref()) {
-                Ok(activation) => {
-                    println!("{}", activation.scene_dir.display());
-                    println!("{}", activation.link.display());
-                    println!("generation {}", activation.generation);
-                    ExitCode::SUCCESS
-                }
-                Err(error) => {
-                    eprintln!("{}: {error}", scene.display());
-                    ExitCode::FAILURE
-                }
+        Command::Activate { scene, name } => match activate(&scene, name.as_deref()) {
+            Ok(activation) => {
+                println!("{}", activation.scene_dir.display());
+                println!("{}", activation.link.display());
+                println!("generation {}", activation.generation);
+                ExitCode::SUCCESS
             }
-        }
+            Err(error) => {
+                eprintln!("{}: {error}", scene.display());
+                ExitCode::FAILURE
+            }
+        },
+        Command::Signals {
+            watch,
+            json,
+            interval,
+        } => match run_signals(&SignalsOptions {
+            watch,
+            json,
+            interval_ms: interval,
+        }) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("ondine signals: {message}");
+                ExitCode::FAILURE
+            }
+        },
         Command::Preview {
             scene,
             frames,

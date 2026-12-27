@@ -46,16 +46,76 @@ impl Channel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignalId {
     CpuLoad,
+    CpuTemp,
     RamUsed,
+    DiskUsed,
+    NetRx,
+    NetTx,
+    BatteryLevel,
+    BatteryCharging,
+    AudioVolume,
+    TimeDay,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 2] = [SignalId::CpuLoad, SignalId::RamUsed];
+    pub const ALL: [SignalId; 10] = [
+        SignalId::CpuLoad,
+        SignalId::CpuTemp,
+        SignalId::RamUsed,
+        SignalId::DiskUsed,
+        SignalId::NetRx,
+        SignalId::NetTx,
+        SignalId::BatteryLevel,
+        SignalId::BatteryCharging,
+        SignalId::AudioVolume,
+        SignalId::TimeDay,
+    ];
+
+    pub const COUNT: usize = Self::ALL.len();
+
+    pub fn index(self) -> usize {
+        match self {
+            SignalId::CpuLoad => 0,
+            SignalId::CpuTemp => 1,
+            SignalId::RamUsed => 2,
+            SignalId::DiskUsed => 3,
+            SignalId::NetRx => 4,
+            SignalId::NetTx => 5,
+            SignalId::BatteryLevel => 6,
+            SignalId::BatteryCharging => 7,
+            SignalId::AudioVolume => 8,
+            SignalId::TimeDay => 9,
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {
             SignalId::CpuLoad => "cpu.load",
+            SignalId::CpuTemp => "cpu.temp",
             SignalId::RamUsed => "ram.used",
+            SignalId::DiskUsed => "disk.used",
+            SignalId::NetRx => "net.rx",
+            SignalId::NetTx => "net.tx",
+            SignalId::BatteryLevel => "battery.level",
+            SignalId::BatteryCharging => "battery.charging",
+            SignalId::AudioVolume => "audio.volume",
+            SignalId::TimeDay => "time.day",
+        }
+    }
+
+    /// What the value means and where it comes from, for `ondine signals`.
+    pub fn describe(self) -> &'static str {
+        match self {
+            SignalId::CpuLoad => "0..1 busy fraction, /proc/stat",
+            SignalId::CpuTemp => "0..1, 20 C..100 C, hwmon",
+            SignalId::RamUsed => "0..1 used, /proc/meminfo",
+            SignalId::DiskUsed => "0..1 used on /, statvfs",
+            SignalId::NetRx => "0..1, 12.5 MB/s, /proc/net/dev",
+            SignalId::NetTx => "0..1, 12.5 MB/s, /proc/net/dev",
+            SignalId::BatteryLevel => "0..1 charge, power_supply",
+            SignalId::BatteryCharging => "1 charging, 0 not, power_supply",
+            SignalId::AudioVolume => "0..1 sink volume, wpctl",
+            SignalId::TimeDay => "0..1 of the local day, 0.5 is noon",
         }
     }
 

@@ -1,8 +1,8 @@
 use ondine_lang::ast::CmpOp;
 use ondine_lang::ir::{ActionKind, Channel, CompiledAction, CompiledRule, Program, SignalId};
+use ondine_signals::{cpu_used_fraction, mem_used_fraction};
 use ondine_vm::SignalValues;
 use ondined::config::Config;
-use ondined::signals::{cpu_used_fraction, mem_used_fraction};
 use ondined::ticker::Ticker;
 use std::path::PathBuf;
 
@@ -59,7 +59,8 @@ fn cpu_sampler_computes_busy_fraction() {
 
 #[test]
 fn memory_sampler_computes_used_fraction() {
-    let meminfo = "MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    4000000 kB\n";
+    let meminfo =
+        "MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    4000000 kB\n";
     let used = mem_used_fraction(meminfo).expect("parses");
     assert!((used - 0.75).abs() < 1e-9, "{used}");
 }

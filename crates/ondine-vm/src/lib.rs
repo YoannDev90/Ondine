@@ -4,23 +4,21 @@ const TAU: f64 = std::f64::consts::TAU;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SignalValues {
-    cpu_load: f64,
-    ram_used: f64,
+    values: [f64; SignalId::COUNT],
 }
 
 impl SignalValues {
     pub fn set(&mut self, signal: SignalId, value: f64) {
-        match signal {
-            SignalId::CpuLoad => self.cpu_load = value,
-            SignalId::RamUsed => self.ram_used = value,
-        }
+        self.values[signal.index()] = value;
     }
 
     pub fn get(&self, signal: SignalId) -> f64 {
-        match signal {
-            SignalId::CpuLoad => self.cpu_load,
-            SignalId::RamUsed => self.ram_used,
-        }
+        self.values[signal.index()]
+    }
+
+    /// Every signal, in `SignalId::ALL` order.
+    pub fn snapshot(&self) -> [f64; SignalId::COUNT] {
+        self.values
     }
 }
 
@@ -90,7 +88,7 @@ impl Envelope {
 pub struct Vm {
     program: Program,
     envelopes: [Envelope; 6],
-    previous: [f64; 2],
+    previous: [f64; SignalId::COUNT],
     now: f64,
     phase: f64,
     spin_hz: f64,
@@ -103,7 +101,7 @@ impl Vm {
         Self {
             program,
             envelopes: [Envelope::default(); 6],
-            previous: [0.0; 2],
+            previous: [0.0; SignalId::COUNT],
             now: 0.0,
             phase: 0.0,
             spin_hz: 0.05,
@@ -151,7 +149,7 @@ impl Vm {
 
         for rule in &self.program.rules {
             let value = signals.get(rule.source);
-            let previous = self.previous[signal_index(rule.source)];
+            let previous = self.previous[rule.source.index()];
             let triggered = match rule.condition {
                 Some((op, threshold)) => match op {
                     ondine_lang::ast::CmpOp::Gt => value > threshold && previous <= threshold,
@@ -177,14 +175,7 @@ impl Vm {
         }
 
         for signal in SignalId::ALL {
-            self.previous[signal_index(signal)] = signals.get(signal);
+            self.previous[signal.index()] = signals.get(signal);
         }
-    }
-}
-
-fn signal_index(signal: SignalId) -> usize {
-    match signal {
-        SignalId::CpuLoad => 0,
-        SignalId::RamUsed => 1,
     }
 }

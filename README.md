@@ -30,8 +30,8 @@ Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and
 streams channels over a Unix socket, and a Plasma 6 wallpaper package renders it offscreen and
 on the desktop.
 
-Two signals are wired today: `cpu.load` and `ram.used`. The language, the daemon and the host
-are built so that adding a signal is a small, local change (see [Adding a signal](#adding-a-signal)).
+Ten signals are wired today, all normalised to `0..1` so one threshold vocabulary works
+everywhere. `ondine signals` prints them live, `ondine signals --watch` refreshes them.
 
 ## Install on Arch and CachyOS
 
@@ -65,7 +65,9 @@ cmake -S . -B build-cpp && cmake --build build-cpp   # org.ondine.bridge QML mod
 ./scripts/test-all.sh                       # every suite
 ```
 
-Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+. Optional:
+Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+. When a
+distribution does not ship the `qml` tool, the runner built from `tools/qmlrun` is used
+instead (`QML=/path/to/qmlrun` overrides it). Optional:
 `ffmpeg` to encode preview clips, `xvfb-run` to render previews without a display.
 
 ## Commands
@@ -74,6 +76,7 @@ Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+. O
 | --- | --- |
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
 | `ondine activate <scene> [--name N]` | build into the data dir and repoint `current` at it |
+| `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
 | `ondined` | sample signals, run the rules, stream channels over `$XDG_RUNTIME_DIR/ondine.sock` |
 
@@ -115,9 +118,28 @@ on <signal> [> value | < value] { <alias>.<action>(...) }
 | `pulse(v, over: 600ms, ease: out_cubic)` | `energy` | a spike that decays over `over` |
 | `tighten(v, over: 2s)` | `spread` | a pull that decays over `over` |
 | `hold(v)` | `energy` | pin the channel at `v` |
-| `set channel: reach, value: 0.7, over: 1s` | any channel | move a channel smoothly |
+| `release()` | `energy` | drop the hold |
 
 Channels available to scenes: `energy`, `reach`, `phase`, `spread`, `tint`, `glow`.
+
+## Signals
+
+Every value is `0..1`, and a rule fires when the value crosses its threshold.
+
+| Signal | Meaning |
+| --- | --- |
+| `cpu.load` | busy fraction of the CPU, `/proc/stat` |
+| `cpu.temp` | hottest hwmon sensor, 20 °C maps to 0 and 100 °C to 1 |
+| `ram.used` | used memory, `/proc/meminfo` |
+| `disk.used` | used space on `/`, `statvfs` |
+| `net.rx` | receive rate, 12.5 MB/s maps to 1 |
+| `net.tx` | transmit rate, same scale |
+| `battery.level` | charge, `0` on a machine without a battery |
+| `battery.charging` | `1` while charging or full, else `0` |
+| `audio.volume` | default sink volume from `wpctl` (PipeWire) |
+| `time.day` | fraction of the local day, `0.5` is noon |
+
+A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 
 ## How it works
 
@@ -134,7 +156,8 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 - `crates/ondine-lang` — lexer, parser, checker, GLSL and QML codegen.
 - `crates/ondine-vm` — the rule engine that turns signals into channel values with decay.
 - `crates/ondine-proto` — the wire format for frames.
-- `crates/ondined` — signal sampler and socket server.
+- `crates/ondine-signals` — samples `/proc`, `/sys`, `statvfs`, `wpctl` and the clock.
+- `crates/ondined` — socket server that runs the rules and streams frames.
 - `crates/ondine-cli` — `ondine build`, `activate`, `preview`.
 - `qml/host/Host.qml` — the renderer host, shared by the wallpaper and the preview.
 - `plasma/org.ondine.wallpaper` — the Plasma 6 wallpaper package.
@@ -154,8 +177,10 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 
 ## Adding a signal
 
-1. Add a variant to `SignalId` in `crates/ondine-lang/src/ir.rs` and its name.
-2. Fill it in the sampler (`crates/ondined/src/signals.rs`).
+1. Add a variant to `SignalId` in `crates/ondine-lang/src/ir.rs`: its `index`, `name` and
+   `describe`, plus the `ALL` array and `COUNT`.
+2. Read it in `crates/ondine-signals/src/lib.rs`, as a pure function over the text it parses,
+   and call it from `Sampler::poll`. Add a unit test with a synthetic sample.
 3. Use it in a scene: `on battery.level < 0.2 { s.pulse(0.4, over: 3s) }`.
 
 ## Limitations
