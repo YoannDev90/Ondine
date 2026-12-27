@@ -54,11 +54,15 @@ Then: right click the desktop, *Configure Desktop and Wallpaper*, pick **Ondine*
 ```
 ondine/
   scenes/swirl/build/   compiled artifacts and manifest.json
+  scenes/swirl/scene.ond  the source, which ondined runs
   current -> scenes/swirl
 ```
 
-The wallpaper reads `current/build/manifest.json`, so activating another scene switches the
-wallpaper without restarting plasmashell.
+The wallpaper reads `current/build/manifest.json` and `ondined` reads `current/scene.ond`, so
+`ondine activate` switches scene in both without restarting anything: the wallpaper repaints on
+the next generation and the daemon re-reads the rules within a second. A daemon started with no
+`--scene` and no config runs whatever `activate` last published, which is what a fresh install
+does.
 
 ## Build and test from source
 

@@ -105,7 +105,7 @@ async fn run(args: Args) -> Result<(), String> {
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let start = Instant::now();
-    let mut stamp = source.as_ref().and_then(|path| file_stamp(path));
+    let mut stamp = source.as_ref().and_then(file_stamp);
     let mut last_watch = 0.0_f64;
     loop {
         tokio::select! {
@@ -121,7 +121,7 @@ async fn run(args: Args) -> Result<(), String> {
                     stamp = None;
                 }
             }
-            let fresh = source.as_ref().and_then(|path| file_stamp(path));
+            let fresh = source.as_ref().and_then(file_stamp);
             if fresh != stamp {
                 match load_program(source.as_ref()) {
                     Ok(reloaded) => {

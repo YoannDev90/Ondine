@@ -34,17 +34,18 @@ install(TARGETS ondine_bridge LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
 # rpath for the install prefix instead of shipping the build tree's path. The
 # generated dir map qrc is editor tooling and records absolute build paths, so
 # it is left out.
-install(TARGETS ondine_bridgeplugin
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qt6/qml/org/ondine/bridge)
+set(ONDINE_QML_DIR ${CMAKE_INSTALL_LIBDIR}/qt6/qml/org/ondine/bridge)
+install(TARGETS ondine_bridgeplugin LIBRARY DESTINATION ${ONDINE_QML_DIR})
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/org/ondine/bridge/qmldir
         ${CMAKE_CURRENT_BINARY_DIR}/org/ondine/bridge/Host.qml
         ${CMAKE_CURRENT_BINARY_DIR}/org/ondine/bridge/ondine_bridge.qmltypes
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/qt6/qml/org/ondine/bridge)
 set_target_properties(ondine_bridge PROPERTIES BUILD_WITH_INSTALL_RPATH ON)
-# The plugin lands in the QML import path and links the library from /usr/lib,
-# which the loader already searches: a build rpath would only leak $srcdir.
+# The plugin must find libondine_bridge.so next to the prefix's lib dir, and
+# the path has to be relative: an absolute one would bake the build tree in.
+file(RELATIVE_PATH ONDINE_LIB_REL "/${ONDINE_QML_DIR}" "/${CMAKE_INSTALL_LIBDIR}")
 set_target_properties(ondine_bridgeplugin PROPERTIES
     BUILD_WITH_INSTALL_RPATH OFF
-    INSTALL_RPATH ""
+    INSTALL_RPATH "\$ORIGIN/${ONDINE_LIB_REL}"
 )

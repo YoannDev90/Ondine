@@ -100,9 +100,14 @@ pub fn find_qml() -> Option<PathBuf> {
 /// so development builds find `build-cpp/` without baking a path in.
 pub fn repo_root() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?; // target/<profile>
-    let root = dir.parent()?.parent()?;
-    root.join("Cargo.toml").is_file().then(|| root.to_path_buf())
+    let mut dir = exe.parent()?;
+    // Test binaries live in target/<profile>/deps, so walk up to the workspace.
+    loop {
+        if dir.join("Cargo.toml").is_file() && dir.join("crates").is_dir() {
+            return Some(dir.to_path_buf());
+        }
+        dir = dir.parent()?;
+    }
 }
 
 /// Directory that contains `org/ondine/bridge/qmldir`.
@@ -110,7 +115,9 @@ pub fn import_root() -> Option<PathBuf> {
     let candidates = std::env::var_os("ONDINE_QML_IMPORT_ROOT")
         .map(PathBuf::from)
         .into_iter()
-        .chain([PathBuf::from("/usr/lib/x86_64-linux-gnu/qt6/qml"),
+        .chain(repo_root().map(|root| root.join("build-cpp/src/plugin")))
+        .chain([
+            PathBuf::from("/usr/lib/x86_64-linux-gnu/qt6/qml"),
             PathBuf::from("/usr/lib/qt6/qml"),
             PathBuf::from("/usr/lib64/qt6/qml"),
         ]);
