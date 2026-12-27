@@ -1,5 +1,0 @@
---resource
-/workspace/project/build-test/src/plugin/.qt/rcc/qmake_org_ondine_bridge.qrc
---resource
-/workspace/project/build-test/src/plugin/.qt/rcc/ondine_bridge_raw_qml_0.qrc
-/org/ondine/bridge/Host.qml

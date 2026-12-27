@@ -1,7 +1,9 @@
 /target/
 
-# CMake build tree
+# CMake build trees
 /build-cpp/
+/build-test/
+/build-*/
 
 # generated test fixtures and grabs
 /tests/plasma/.fixture/

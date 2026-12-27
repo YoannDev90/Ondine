@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/org/ondine/bridge/">
-    <file alias="Host.qml">/workspace/project/src/plugin/Host.qml</file>
-  </qresource>
-</RCC>
-

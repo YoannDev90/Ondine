@@ -1,8 +1,0 @@
-module org.ondine.bridge
-linktarget ondine_bridgeplugin
-optional plugin ondine_bridgeplugin
-classname org_ondine_bridgePlugin
-typeinfo ondine_bridge.qmltypes
-prefer :/org/ondine/bridge/
-Host 1.0 Host.qml
-

@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/org/ondine/bridge">
-    <file alias="qmldir">/workspace/project/build-test/src/plugin/org/ondine/bridge/qmldir</file>
-  </qresource>
-</RCC>
-
