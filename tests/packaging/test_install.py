@@ -50,6 +50,13 @@ def main() -> int:
         assert json.loads(metadata.read_text(encoding="utf-8"))["KPlugin"]["Id"] == "org.ondine.wallpaper"
         assert (prefix / "lib" / "systemd" / "user" / "ondined.service").is_file()
 
+        kwin = prefix / "share" / "kwin" / "scripts" / "ondine-focus"
+        kwin_metadata = json.loads((kwin / "metadata.json").read_text(encoding="utf-8"))
+        assert kwin_metadata["KPlugin"]["Id"] == "ondine-focus"
+        main_js = (kwin / kwin_metadata["X-Plasma-MainScript"]).read_text(encoding="utf-8")
+        assert "org.ondine.Signals" in main_js, "the script must call the daemon interface"
+        assert "Focus" in main_js
+
         frames = workspace / "frames"
         environment = dict(os.environ)
         environment["ONDINE_QML_IMPORT_ROOT"] = str(prefix / "lib" / "qt6" / "qml")

@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 use ondine_cli::activate::activate;
 use ondine_cli::build::build_scene;
 use ondine_cli::preview::run_preview;
+use ondine_cli::kwin::install as install_kwin;
 use ondine_cli::signals::{run as run_signals, SignalsOptions};
 use ondine_lang::{check, parse};
 use std::path::PathBuf;
@@ -35,6 +36,8 @@ enum Command {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Install the KWin script that reports the active window
+    InstallKwin,
     /// Print the signals the daemon feeds to scenes
     Signals {
         /// Keep refreshing until interrupted
@@ -147,6 +150,17 @@ fn main() -> ExitCode {
             }
             Err(error) => {
                 eprintln!("{}: {error}", scene.display());
+                ExitCode::FAILURE
+            }
+        },
+        Command::InstallKwin => match install_kwin() {
+            Ok(path) => {
+                println!("{}", path.display());
+                println!("enable \"Ondine focus\" in System Settings -> Window Management -> KWin Scripts");
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("ondine install-kwin: {message}");
                 ExitCode::FAILURE
             }
         },

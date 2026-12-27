@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "ondine-focus",
+        "Name": "Ondine focus",
+        "Description": "Tells the Ondine daemon which window is active",
+        "Icon": "preferences-desktop-theme",
+        "License": "MIT",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

@@ -57,10 +57,11 @@ pub enum SignalId {
     TimeDay,
     GpuLoad,
     MediaPlaying,
+    FocusChanged,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 12] = [
+    pub const ALL: [SignalId; 13] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -73,6 +74,7 @@ impl SignalId {
         SignalId::TimeDay,
         SignalId::GpuLoad,
         SignalId::MediaPlaying,
+        SignalId::FocusChanged,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -91,6 +93,7 @@ impl SignalId {
             SignalId::TimeDay => 9,
             SignalId::GpuLoad => 10,
             SignalId::MediaPlaying => 11,
+            SignalId::FocusChanged => 12,
         }
     }
 
@@ -108,6 +111,7 @@ impl SignalId {
             SignalId::TimeDay => "time.day",
             SignalId::GpuLoad => "gpu.load",
             SignalId::MediaPlaying => "media.playing",
+            SignalId::FocusChanged => "focus.changed",
         }
     }
 
@@ -126,6 +130,7 @@ impl SignalId {
             SignalId::TimeDay => "0..1 of the local day, 0.5 is noon",
             SignalId::GpuLoad => "0..1 busy, gpu_busy_percent or nvidia-smi",
             SignalId::MediaPlaying => "1 while a player is playing, MPRIS",
+            SignalId::FocusChanged => "1 for one tick after the active window changed",
         }
     }
 

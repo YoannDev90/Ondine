@@ -13,8 +13,9 @@ add_subdirectory(tools/qmlrun)
 
 include(GNUInstallDirs)
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/plasma/org.ondine.wallpaper
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/plasma/wallpapers
-)
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/plasma/wallpapers)
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/plasma/kwin/ondine-focus
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/kwin/scripts)
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/packaging/ondined.service
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/user
 )

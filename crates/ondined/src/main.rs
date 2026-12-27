@@ -3,6 +3,7 @@ use ondine_lang::ir::Program;
 use ondine_lang::{check, parse};
 use ondine_signals::Sampler;
 use ondined::config::{default_config_path, Config};
+use ondined::focus::{spawn as spawn_focus, FocusState};
 use ondined::serve::{serve_http, serve_unix, State};
 use ondined::ticker::Ticker;
 use std::path::PathBuf;
@@ -73,6 +74,7 @@ async fn run(args: Args) -> Result<(), String> {
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
     let mut sampler = Sampler::new();
+    let focus = FocusState::default();
 
     let (frames_tx, frames_rx) = broadcast::channel(16);
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -87,6 +89,8 @@ async fn run(args: Args) -> Result<(), String> {
         let shutdown = shutdown_rx.clone();
         async move { serve_unix(&socket_path, frames_rx, shutdown).await }
     });
+
+    spawn_focus(focus.clone());
 
     let http_server = tokio::spawn({
         let state = Arc::clone(&state);
@@ -105,7 +109,11 @@ async fn run(args: Args) -> Result<(), String> {
             _ = tokio::signal::ctrl_c() => break,
         }
         let now = start.elapsed().as_secs_f64();
-        let frame = ticker.tick(&sampler.poll(), now);
+        let mut signals = sampler.poll();
+        if focus.take_change() {
+            signals.set(ondine_lang::ir::SignalId::FocusChanged, 1.0);
+        }
+        let frame = ticker.tick(&signals, now);
         let _ = frames_tx.send(frame);
         state.lock().expect("state lock").absorb(&frame);
 

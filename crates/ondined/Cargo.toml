@@ -18,7 +18,9 @@ ondine-lang = { path = "../ondine-lang" }
 ondine-vm = { path = "../ondine-vm" }
 ondine-proto = { path = "../ondine-proto" }
 ondine-signals = { path = "../ondine-signals" }
+zbus = { version = "5", features = ["blocking-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "fs", "io-util"] }
+

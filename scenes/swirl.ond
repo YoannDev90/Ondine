@@ -27,3 +27,4 @@ on audio.volume > 0.70 { s.pulse(0.06, over: 1s) }
 on time.day > 0.85 { s.tighten(0.02, over: 30s) }
 on gpu.load > 0.60 { s.pulse(0.18, over: 2s) }
 on media.playing > 0.5 { s.pulse(0.10, over: 6s) }
+on focus.changed > 0.5 { s.pulse(0.06, over: 1s) }

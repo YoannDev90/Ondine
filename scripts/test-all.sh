@@ -13,6 +13,7 @@ fi
 cargo test --manifest-path "$ROOT/Cargo.toml" --workspace
 if command -v dbus-run-session > /dev/null; then
     dbus-run-session -- cargo test --manifest-path "$ROOT/Cargo.toml" -q -p ondine-signals --test media
+    dbus-run-session -- cargo test --manifest-path "$ROOT/Cargo.toml" -q -p ondined --test focus --test focus_e2e
 fi
 "$ROOT/scripts/test-plugin.sh"
 "$ROOT/tests/plasma/run.sh"
