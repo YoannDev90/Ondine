@@ -213,6 +213,86 @@ pub fn read_disk_used(path: &Path) -> Option<f64> {
     disk_used_fraction(stats.f_blocks, stats.f_bavail)
 }
 
+/// Busiest `card*/device/gpu_busy_percent` under `root` (normally
+/// `/sys/class/drm`), the AMD and Intel Xe way of reporting GPU use.
+pub fn read_gpu_load(sysfs: &Path) -> Option<f64> {
+    let mut busiest: Option<f64> = None;
+    let cards = std::fs::read_dir(sysfs).ok()?;
+    for card in cards.flatten() {
+        let name = card.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.starts_with("card") || name.contains('-') {
+            continue;
+        }
+        let path = card.path().join("device").join("gpu_busy_percent");
+        let Some(percent) = read(path).and_then(|text| text.trim().parse::<f64>().ok())
+        else {
+            continue;
+        };
+        let load = clamp_unit(percent / 100.0);
+        busiest = Some(busiest.map_or(load, |best: f64| best.max(load)));
+    }
+    busiest
+}
+
+/// `nvidia-smi` fallback, for machines whose driver exposes no sysfs counter.
+pub fn read_nvidia_load() -> Option<f64> {
+    let output = std::process::Command::new("nvidia-smi")
+        .args([
+            "--query-gpu=utilization.gpu",
+            "--format=csv,noheader,nounits",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .filter_map(|line| line.trim().parse::<f64>().ok())
+        .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+        .map(|percent| clamp_unit(percent / 100.0))
+}
+
+/// `1` when any MPRIS player reports `Playing`, else `0`.
+pub fn playing_from_statuses<'a>(statuses: impl IntoIterator<Item = &'a str>) -> f64 {
+    if statuses.into_iter().any(|status| status == "Playing") {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// Asks every MPRIS player on the session bus. `None` when there is no bus, so
+/// a machine without D-Bus simply keeps the signal at `0`.
+pub fn read_media_playing() -> Option<f64> {
+    let connection = zbus::blocking::Connection::session().ok()?;
+    let bus = zbus::blocking::Proxy::new(
+        &connection,
+        "org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+    )
+    .ok()?;
+    let names: Vec<String> = bus.call("ListNames", &()).ok()?;
+
+    let mut statuses = Vec::new();
+    for name in names.iter().filter(|name| name.starts_with("org.mpris.MediaPlayer2.")) {
+        let Ok(player) = zbus::blocking::Proxy::new(
+            &connection,
+            name.as_str(),
+            "/org/mpris/MediaPlayer2",
+            "org.mpris.MediaPlayer2.Player",
+        ) else {
+            continue;
+        };
+        if let Ok(status) = player.get_property::<String>("PlaybackStatus") {
+            statuses.push(status);
+        }
+    }
+    Some(playing_from_statuses(statuses.iter().map(String::as_str)))
+}
+
 pub fn read_audio_volume() -> Option<f64> {
     let output = std::process::Command::new("wpctl")
         .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
@@ -245,6 +325,8 @@ pub struct Sampler {
     previous_stat: Option<String>,
     previous_net: Option<(String, Instant)>,
     audio: Option<(Instant, f64)>,
+    gpu: Option<(Instant, f64)>,
+    media: Option<(Instant, f64)>,
 }
 
 impl Sampler {
@@ -253,6 +335,8 @@ impl Sampler {
             previous_stat: None,
             previous_net: None,
             audio: None,
+            gpu: None,
+            media: None,
         }
     }
 
@@ -302,6 +386,14 @@ impl Sampler {
             values.set(SignalId::AudioVolume, level);
         }
 
+        if let Some(load) = self.gpu_load() {
+            values.set(SignalId::GpuLoad, load);
+        }
+
+        if let Some(playing) = self.media_playing() {
+            values.set(SignalId::MediaPlaying, playing);
+        }
+
         if let Some(day) = local_day_fraction() {
             values.set(SignalId::TimeDay, day);
         }
@@ -319,6 +411,37 @@ impl Sampler {
         let value = read_audio_volume()?;
         self.audio = Some((Instant::now(), value));
         Some(value)
+    }
+}
+
+impl Sampler {
+    /// MPRIS needs a round trip per player, so it is asked at most every two
+    /// seconds.
+    fn media_playing(&mut self) -> Option<f64> {
+        if let Some((at, playing)) = self.media {
+            if at.elapsed().as_secs_f64() < 2.0 {
+                return Some(playing);
+            }
+        }
+        let playing = read_media_playing()?;
+        self.media = Some((Instant::now(), playing));
+        Some(playing)
+    }
+
+    /// `nvidia-smi` forks, so it is asked at most once a second. sysfs is cheap
+    /// and read every poll.
+    fn gpu_load(&mut self) -> Option<f64> {
+        if let Some(load) = read_gpu_load(Path::new("/sys/class/drm")) {
+            return Some(load);
+        }
+        if let Some((at, load)) = self.gpu {
+            if at.elapsed().as_secs_f64() < 1.0 {
+                return Some(load);
+            }
+        }
+        let load = read_nvidia_load()?;
+        self.gpu = Some((Instant::now(), load));
+        Some(load)
     }
 }
 

@@ -30,7 +30,7 @@ Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and
 streams channels over a Unix socket, and a Plasma 6 wallpaper package renders it offscreen and
 on the desktop.
 
-Ten signals are wired today, all normalised to `0..1` so one threshold vocabulary works
+Twelve signals are wired today, all normalised to `0..1` so one threshold vocabulary works
 everywhere. `ondine signals` prints them live, `ondine signals --watch` refreshes them.
 
 ## Install on Arch and CachyOS
@@ -138,6 +138,8 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 | `battery.charging` | `1` while charging or full, else `0` |
 | `audio.volume` | default sink volume from `wpctl` (PipeWire) |
 | `time.day` | fraction of the local day, `0.5` is noon |
+| `gpu.load` | busiest GPU, `gpu_busy_percent` (AMD/Intel) or `nvidia-smi` |
+| `media.playing` | `1` while an MPRIS player plays |
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 

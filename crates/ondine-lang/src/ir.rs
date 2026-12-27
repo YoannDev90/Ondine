@@ -55,10 +55,12 @@ pub enum SignalId {
     BatteryCharging,
     AudioVolume,
     TimeDay,
+    GpuLoad,
+    MediaPlaying,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 10] = [
+    pub const ALL: [SignalId; 12] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -69,6 +71,8 @@ impl SignalId {
         SignalId::BatteryCharging,
         SignalId::AudioVolume,
         SignalId::TimeDay,
+        SignalId::GpuLoad,
+        SignalId::MediaPlaying,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -85,6 +89,8 @@ impl SignalId {
             SignalId::BatteryCharging => 7,
             SignalId::AudioVolume => 8,
             SignalId::TimeDay => 9,
+            SignalId::GpuLoad => 10,
+            SignalId::MediaPlaying => 11,
         }
     }
 
@@ -100,6 +106,8 @@ impl SignalId {
             SignalId::BatteryCharging => "battery.charging",
             SignalId::AudioVolume => "audio.volume",
             SignalId::TimeDay => "time.day",
+            SignalId::GpuLoad => "gpu.load",
+            SignalId::MediaPlaying => "media.playing",
         }
     }
 
@@ -116,6 +124,8 @@ impl SignalId {
             SignalId::BatteryCharging => "1 charging, 0 not, power_supply",
             SignalId::AudioVolume => "0..1 sink volume, wpctl",
             SignalId::TimeDay => "0..1 of the local day, 0.5 is noon",
+            SignalId::GpuLoad => "0..1 busy, gpu_busy_percent or nvidia-smi",
+            SignalId::MediaPlaying => "1 while a player is playing, MPRIS",
         }
     }
 

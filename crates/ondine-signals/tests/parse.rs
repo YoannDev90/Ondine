@@ -1,6 +1,7 @@
 use ondine_signals::{
     battery_from, cpu_used_fraction, day_fraction, disk_used_fraction, mem_used_fraction,
-    net_rates, normalise_rate, parse_wpctl_volume, read_battery, read_temperature, temp_fraction,
+    net_rates, normalise_rate, parse_wpctl_volume, playing_from_statuses, read_battery,
+    read_gpu_load, read_temperature, temp_fraction,
 };
 
 #[test]
@@ -124,4 +125,34 @@ fn reads_a_battery() {
     std::fs::write(battery.join("status"), "Charging\n").unwrap();
     assert_eq!(read_battery(&root), Some((0.64, 1.0)));
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn gpu_load_reads_the_busiest_card() {
+    let root = scratch("drm");
+    for (card, value) in [("card0", "12"), ("card1", "80"), ("card1-DP-1", "99")] {
+        let device = root.join(card).join("device");
+        std::fs::create_dir_all(&device).unwrap();
+        if !card.contains('-') {
+            std::fs::write(device.join("gpu_busy_percent"), format!("{value}\n")).unwrap();
+        }
+    }
+    assert_eq!(read_gpu_load(&root), Some(0.80));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn gpu_load_is_absent_without_a_counter() {
+    let root = scratch("nogpu");
+    std::fs::create_dir_all(root.join("card0").join("device")).unwrap();
+    assert_eq!(read_gpu_load(&root), None);
+    assert_eq!(read_gpu_load(&root.join("missing")), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn any_playing_player_lights_the_signal() {
+    assert_eq!(playing_from_statuses(["Paused", "Playing"]), 1.0);
+    assert_eq!(playing_from_statuses(["Paused", "Stopped"]), 0.0);
+    assert_eq!(playing_from_statuses(Vec::<&str>::new()), 0.0);
 }

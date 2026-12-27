@@ -25,3 +25,5 @@ on battery.level < 0.20 { s.tighten(0.15, over: 5s) }
 on battery.charging > 0.5 { s.pulse(0.08, over: 4s) }
 on audio.volume > 0.70 { s.pulse(0.06, over: 1s) }
 on time.day > 0.85 { s.tighten(0.02, over: 30s) }
+on gpu.load > 0.60 { s.pulse(0.18, over: 2s) }
+on media.playing > 0.5 { s.pulse(0.10, over: 6s) }

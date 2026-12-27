@@ -11,6 +11,9 @@ if ! command -v qml > /dev/null && [ ! -x /usr/lib/qt6/bin/qml ]; then
 fi
 
 cargo test --manifest-path "$ROOT/Cargo.toml" --workspace
+if command -v dbus-run-session > /dev/null; then
+    dbus-run-session -- cargo test --manifest-path "$ROOT/Cargo.toml" -q -p ondine-signals --test media
+fi
 "$ROOT/scripts/test-plugin.sh"
 "$ROOT/tests/plasma/run.sh"
 "$ROOT/tests/render/run.sh"
