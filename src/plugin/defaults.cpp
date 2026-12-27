@@ -23,14 +23,19 @@ QString OndineDefaults::resolveSocketPath()
     return QStringLiteral("/tmp/ondine.sock");
 }
 
-QString OndineDefaults::resolveSceneDir()
+QString OndineDefaults::resolveDataDir()
 {
     QString dataDir = QString::fromLocal8Bit(qgetenv("XDG_DATA_HOME"));
     if (dataDir.isEmpty()) {
         const QString home = homeDir();
         dataDir = home.isEmpty() ? QStringLiteral(".local/share") : home + QStringLiteral("/.local/share");
     }
-    return QDir::cleanPath(dataDir + QStringLiteral("/ondine/current/build"));
+    return dataDir;
+}
+
+QString OndineDefaults::resolveSceneDir()
+{
+    return QDir::cleanPath(resolveDataDir() + QStringLiteral("/ondine/current/build"));
 }
 
 QString OndineDefaults::resolveEndpoint()

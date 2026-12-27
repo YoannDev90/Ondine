@@ -77,7 +77,7 @@ fn qsb_missing_is_actionable() {
 #[test]
 fn lang_error_lists_positions() {
     let dir = temp_dir("bellang");
-    let broken = SCENE.replace("on cpu.load > 0.8", "on gpu.load > 0.8");
+    let broken = SCENE.replace("on cpu.load > 0.8", "on magic.dust > 0.8");
     let src = write_scene(&dir, &broken);
     let out = dir.join("build");
 

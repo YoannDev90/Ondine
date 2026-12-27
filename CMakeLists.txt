@@ -28,4 +28,11 @@ if(BUILD_TESTING)
                 ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/bridge_test.qml
     )
+    add_test(
+        NAME defaults_paths
+        COMMAND ${CMAKE_BINARY_DIR}/bin/qmlrun
+                --platform offscreen
+                -I ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/defaults_test.qml
+    )
 endif()

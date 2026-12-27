@@ -5,7 +5,13 @@ use ondine_signals::Sampler;
 fn poll_reads_the_real_machine() {
     let mut sampler = Sampler::new();
     sampler.poll();
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    // Burn CPU for a moment so the /proc/stat delta cannot be all idle ticks.
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(200);
+    let mut spin = 0_u64;
+    while std::time::Instant::now() < until {
+        spin = spin.wrapping_add(1);
+        std::hint::black_box(spin);
+    }
     let values = sampler.poll();
 
     for signal in SignalId::ALL {

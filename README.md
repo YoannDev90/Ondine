@@ -144,6 +144,14 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 
+### Settings
+
+The wallpaper has a configuration page in System Settings, with three entries: **Scene**
+(the built scene to show; empty follows whatever `ondine activate` made current),
+**Daemon endpoint** and **Daemon socket** (both empty by default, which means the standard
+paths). The page also reports whether the daemon is running, its scene and the current
+energy, so a wallpaper that never moves says why.
+
 ### Active window
 
 `focus.changed` comes from KWin, not from the machine. The package installs a KWin

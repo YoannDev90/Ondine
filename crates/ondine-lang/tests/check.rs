@@ -87,7 +87,7 @@ fn rejects_non_affine_radius() {
 
 #[test]
 fn rejects_unknown_signal() {
-    expect_error("\non gpu.load > 1 { s.pulse(0.1) }", "unknown signal");
+    expect_error("\non magic.dust > 1 { s.pulse(0.1) }", "unknown signal");
 }
 
 #[test]

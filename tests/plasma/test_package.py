@@ -3,6 +3,9 @@
 import json
 import os
 import pathlib
+import re
+import shutil
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -30,6 +33,39 @@ def test_main_qml_is_a_wallpaper_item_using_host():
     assert "WallpaperItem" in text
     assert "Host" in text
     assert "socketPath" in text
+
+
+def test_config_page_matches_the_kcfg_schema():
+    schema = (PACKAGE / "contents" / "config" / "main.xml").read_text(encoding="utf-8")
+    entries = set(re.findall(r'<entry name="(\w+)"', schema))
+    assert entries == {"Scene", "Endpoint", "SocketPath"}, entries
+
+    page = (PACKAGE / "contents" / "ui" / "config.qml").read_text(encoding="utf-8")
+    aliases = set(re.findall(r"cfg_(\w+)", page))
+    assert aliases == entries, f"page exposes {aliases}, schema has {entries}"
+    assert "Kirigami.FormLayout" in page
+    assert "Defaults.scenesDir" in page
+    assert "/state" in page, "the page must report whether the daemon runs"
+
+
+def test_main_qml_reads_the_configuration():
+    text = (PACKAGE / "contents" / "ui" / "main.qml").read_text(encoding="utf-8")
+    assert "configuration" in text
+    assert "settings.SocketPath or" in text or "settings.SocketPath ||" in text
+    assert "Defaults.sceneFor(root.scene)" in text
+
+
+def test_qml_files_are_syntactically_valid():
+    linter = shutil.which("qmllint") or "/usr/lib/qt6/bin/qmllint"
+    if not pathlib.Path(linter).is_file():
+        print("skipping: qmllint missing")
+        return
+    for path in [
+        PACKAGE / "contents" / "ui" / "config.qml",
+        PACKAGE / "contents" / "ui" / "main.qml",
+    ]:
+        result = subprocess.run([linter, str(path)], capture_output=True, text=True)
+        assert "[syntax]" not in result.stdout + result.stderr, result.stdout + result.stderr
 
 
 def test_host_exposes_documented_properties():
