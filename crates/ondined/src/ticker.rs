@@ -27,6 +27,11 @@ impl Ticker {
         self.rate_hz
     }
 
+    /// Replaces the program, e.g. after the activated scene changed.
+    pub fn set_program(&mut self, program: Program) {
+        self.vm = Vm::new(program);
+    }
+
     pub fn set_spin_hz(&mut self, spin_hz: f64) {
         self.vm.set_spin(spin_hz);
     }

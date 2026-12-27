@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+pub const SOURCE_COPY: &str = "scene.ond";
+
 pub const MIN_RATE_HZ: f64 = 1.0;
 pub const MAX_RATE_HZ: f64 = 90.0;
 
@@ -67,4 +69,36 @@ pub fn default_config_path() -> PathBuf {
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
         .unwrap_or_else(|| PathBuf::from(".config"));
     base.join("ondine/config.json")
+}
+
+/// The scene `ondine activate` published, which the daemon runs when no
+/// config or `--scene` says otherwise. Mirrors the CLI's data dir rules.
+pub fn activated_scene() -> Option<PathBuf> {
+    let data = if let Some(value) = std::env::var_os("ONDINE_DATA_DIR") {
+        PathBuf::from(value)
+    } else if let Some(value) = std::env::var_os("XDG_DATA_HOME") {
+        PathBuf::from(value).join("ondine")
+    } else {
+        PathBuf::from(std::env::var_os("HOME")?).join(".local/share/ondine")
+    };
+    let path = data.join("current").join(SOURCE_COPY);
+    path.is_file().then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activated_scene_follows_the_data_dir() {
+        let root = std::env::temp_dir().join(format!("ondined-scene-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("current")).unwrap();
+        std::env::set_var("ONDINE_DATA_DIR", &root);
+        assert_eq!(activated_scene(), None, "nothing activated yet");
+
+        std::fs::write(root.join("current").join(SOURCE_COPY), "scene \"x\" { }").unwrap();
+        assert_eq!(activated_scene(), Some(root.join("current").join(SOURCE_COPY)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

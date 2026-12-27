@@ -2,7 +2,7 @@ use clap::Parser;
 use ondine_lang::ir::Program;
 use ondine_lang::{check, parse};
 use ondine_signals::Sampler;
-use ondined::config::{default_config_path, Config};
+use ondined::config::{activated_scene, default_config_path, Config};
 use ondined::focus::{spawn as spawn_focus, FocusState};
 use ondined::serve::{serve_http, serve_unix, State};
 use ondined::ticker::Ticker;
@@ -69,7 +69,9 @@ async fn run(args: Args) -> Result<(), String> {
     }
     config.normalise();
 
-    let loaded = load_program(config.scene_path.as_ref())?;
+    // No `--scene` and no config means "run whatever `ondine activate` published".
+    let mut source = config.scene_path.clone().or_else(activated_scene);
+    let loaded = load_program(source.as_ref())?;
     let mut ticker = Ticker::new(loaded.program);
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
@@ -103,12 +105,36 @@ async fn run(args: Args) -> Result<(), String> {
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let start = Instant::now();
+    let mut stamp = source.as_ref().and_then(|path| file_stamp(path));
+    let mut last_watch = 0.0_f64;
     loop {
         tokio::select! {
             _ = interval.tick() => {}
             _ = tokio::signal::ctrl_c() => break,
         }
         let now = start.elapsed().as_secs_f64();
+        if now - last_watch >= 1.0 {
+            last_watch = now;
+            if source.is_none() {
+                source = activated_scene();
+                if source.is_some() {
+                    stamp = None;
+                }
+            }
+            let fresh = source.as_ref().and_then(|path| file_stamp(path));
+            if fresh != stamp {
+                match load_program(source.as_ref()) {
+                    Ok(reloaded) => {
+                        if let Some(name) = reloaded.scene_name {
+                            state.lock().expect("state lock").scene = Some(name);
+                        }
+                        ticker.set_program(reloaded.program);
+                        stamp = fresh;
+                    }
+                    Err(error) => eprintln!("ondined: keeping the previous scene: {error}"),
+                }
+            }
+        }
         let mut signals = sampler.poll();
         if focus.take_change() {
             signals.set(ondine_lang::ir::SignalId::FocusChanged, 1.0);
@@ -146,6 +172,12 @@ async fn run(args: Args) -> Result<(), String> {
     }
     let _ = std::fs::remove_file(&config.socket_path);
     Ok(())
+}
+
+/// Size and modification time, enough to notice a rewritten scene.
+fn file_stamp(path: &PathBuf) -> Option<(u64, std::time::SystemTime)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
 }
 
 fn main() -> ExitCode {

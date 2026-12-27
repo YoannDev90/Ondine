@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 pub const CURRENT_LINK: &str = "current";
 
+/// Copy of the activated source, read by `ondined`.
+pub const SOURCE_COPY: &str = "scene.ond";
+
 #[derive(Debug)]
 pub struct Activation {
     pub scene_dir: PathBuf,
@@ -112,6 +115,9 @@ pub fn activate(scene: &Path, name: Option<&str>) -> Result<Activation, Activate
 
     let generation = previous_generation(&build_dir);
     build_scene(scene, &build_dir, generation)?;
+    // The daemon compiles the rules from the source, so it must live next to
+    // the build the wallpaper reads: `current/scene.ond` is the daemon's default.
+    std::fs::copy(scene, scene_dir.join(SOURCE_COPY))?;
 
     let link = root.join(CURRENT_LINK);
     let staged = root.join(format!(".{CURRENT_LINK}.new"));

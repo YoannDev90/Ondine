@@ -32,8 +32,13 @@ prepare() {
 
 build() {
     cd "$pkgname"
+    # makepkg rejects binaries that carry $srcdir, and builds should be
+    # reproducible, so rewrite the build prefix to a neutral one.
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir/$pkgname=$pkgname"
+    local prefix_map="-ffile-prefix-map=$srcdir/$pkgname=."
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+        -DCMAKE_CXX_FLAGS="$prefix_map" -DCMAKE_C_FLAGS="$prefix_map" -Wno-dev
     cargo build --release --locked
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Wno-dev
     cmake --build build --parallel
 }
 

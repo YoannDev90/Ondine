@@ -5,6 +5,15 @@ project(ondine VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Packaging tools reject build paths baked into binaries, and nothing needs a
+# build rpath once installed: /usr/lib is already in the loader path.
+set(CMAKE_BUILD_WITH_INSTALL_RPATH OFF)
+set(CMAKE_INSTALL_RPATH "")
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH OFF)
+# The qmlls ini and its dir map record absolute build paths; they are editor
+# conveniences, not runtime needs.
+set(QT_QML_GENERATE_QMLLS_INI OFF)
+
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Qml Quick Network)
 qt_standard_project_setup(REQUIRES 6.4)
 

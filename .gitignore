@@ -13,3 +13,10 @@
 __pycache__/
 /demo/
 /tests/render/.swirl/
+
+# makepkg working copies
+/packaging/src/
+/packaging/pkg/
+/packaging/ondine/
+/packaging/*.pkg.tar.*
+/packaging/*.tar.gz

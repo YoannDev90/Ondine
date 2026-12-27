@@ -13,11 +13,9 @@ fn sources() -> Vec<PathBuf> {
         }
     }
     candidates.push(PathBuf::from("/usr/share/kwin/scripts").join(SCRIPT));
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../plasma/kwin")
-            .join(SCRIPT),
-    );
+    if let Some(root) = crate::preview::repo_root() {
+        candidates.push(root.join("plasma/kwin").join(SCRIPT));
+    }
     candidates
 }
 

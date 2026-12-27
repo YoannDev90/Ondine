@@ -47,6 +47,13 @@ on cpu.load > 0.8 { s.tighten(0.02, over: 2s) }
     assert!(manifest.contains("\"generation\": 0"), "{manifest}");
     assert_eq!(first.generation, 0);
 
+    let copy = root.join("current/scene.ond");
+    assert_eq!(
+        std::fs::read_to_string(&copy).unwrap(),
+        std::fs::read_to_string(&scene).unwrap(),
+        "the daemon reads its scene from the activated copy"
+    );
+
     let second = ondine_cli::activate::activate(&scene, None).expect("second activation");
     assert_eq!(second.generation, 1, "generation should advance");
     let manifest = std::fs::read_to_string(root.join("current/build/manifest.json")).unwrap();

@@ -146,6 +146,7 @@ fn main() -> ExitCode {
                 println!("{}", activation.scene_dir.display());
                 println!("{}", activation.link.display());
                 println!("generation {}", activation.generation);
+                println!("ondined reloads this scene within a second");
                 ExitCode::SUCCESS
             }
             Err(error) => {
