@@ -36,12 +36,16 @@ everywhere. `ondine signals` prints them live, `ondine signals --watch` refreshe
 ## Install on Arch and CachyOS
 
 ```sh
-git clone <this repository> && cd ondine
-cd packaging && makepkg -si
+git clone https://github.com/YoannDev90/Ondine.git
+cd Ondine/packaging && makepkg -si
 
 systemctl --user enable --now ondined     # start the signal daemon
-ondine activate scenes/swirl.ond          # build the scene where the wallpaper reads it
+ondine activate ../scenes/swirl.ond       # build the scene where the wallpaper reads it
+ondine install-kwin                       # then enable "Ondine focus" in KWin Scripts
 ```
+
+`makepkg` packages the checkout it sits in, so commit first and re-run it after a change.
+It builds `--locked` from `Cargo.lock` and needs the network the first time for crates.
 
 Then: right click the desktop, *Configure Desktop and Wallpaper*, pick **Ondine**.
 

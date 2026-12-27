@@ -1,36 +1,44 @@
 # Arch package for Ondine (CachyOS is Arch based).
-# Build with: makepkg -si
+#
+# Build with: cd packaging && makepkg -si
+#
+# The package is built from the git checkout this file lives in, so a local
+# change is packaged once it is committed. To package a published repository
+# instead: ONDINE_GIT=https://host/ondine.git makepkg -si
 pkgname=ondine
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Scriptable, reactive wallpaper engine for KDE Plasma 6"
 arch=(x86_64 aarch64)
-url="https://github.com/ondine-wallpaper/ondine"
+url="https://github.com/YoannDev90/Ondine"
 license=(MIT)
 depends=(gcc-libs glibc qt6-declarative qt6-shadertools)
-makedepends=(cargo cmake qt6-declarative qt6-shadertools)
+makedepends=(cargo git cmake qt6-declarative qt6-shadertools)
 optdepends=(
+    'plasma-workspace: show the wallpaper in Plasma'
+    'kirigami: configuration page in System Settings'
     'ffmpeg: encode preview clips to mp4'
     'xorg-xvfb: render previews without a display'
 )
-source=("$pkgname-$pkgver.tar.gz")
+_git="${ONDINE_GIT:-file://$startdir/..}"
+source=("$pkgname::git+$_git")
 sha256sums=('SKIP')
 
 prepare() {
-    cd "$pkgname-$pkgver"
-    # Arch builds offline: vendor the crates first with `cargo vendor` and add
-    # `.cargo/config.toml` mapping crates-io to `vendor/` if you need --frozen.
+    # Arch builds offline by default: vendor the crates with `cargo vendor` and
+    # point crates-io at vendor/ in .cargo/config.toml if you need --frozen.
+    cd "$pkgname"
 }
 
 build() {
-    cd "$pkgname-$pkgver"
+    cd "$pkgname"
     cargo build --release --locked
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Wno-dev
     cmake --build build --parallel
 }
 
 package() {
-    cd "$pkgname-$pkgver"
+    cd "$pkgname"
     install -Dm755 target/release/ondine "$pkgdir/usr/bin/ondine"
     install -Dm755 target/release/ondined "$pkgdir/usr/bin/ondined"
     DESTDIR="$pkgdir" cmake --install build --prefix /usr
