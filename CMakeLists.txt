@@ -44,4 +44,11 @@ if(BUILD_TESTING)
                 -I ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/defaults_test.qml
     )
+    add_test(
+        NAME config_page_matches_the_kcm
+        COMMAND ${CMAKE_BINARY_DIR}/bin/qmlrun
+                --platform offscreen
+                -I ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/config_test.qml
+    )
 endif()
