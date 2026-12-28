@@ -615,15 +615,15 @@ vec4 paletteAt(float t) {
 }
 
 
+float hash21(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 float sdSegment(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a;
     vec2 ba = b - a;
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
     return length(pa - ba * h);
-}
-
-float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 float strokeDistance(vec2 q, int index, float scale, float extraReach) {
@@ -696,6 +696,7 @@ void main() {
     vec2 uv = px / ubuf.u_res;
     float grain = hash21(floor(px * 0.75)) * 0.02;
     vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;
-    vec3 rgb = mix(bg, ink, cover);
+    vec3 canvas = bg;
+    vec3 rgb = mix(canvas, ink, cover);
     fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;
 }

@@ -6,6 +6,9 @@ use crate::ir::{
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
+const FILAMENT_PARAMS: [&str; 8] = [
+    "count", "scale", "warp", "drift", "width", "opacity", "color", "dust",
+];
 
 pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut errors = Vec::new();
@@ -15,7 +18,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
             1,
             1,
             format!(
-                "only one family is supported in Phase 1, found {}",
+                "a scene needs exactly one strands family, found {}",
                 scene.families.len()
             ),
         ));
@@ -119,6 +122,17 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
     }
 
+    let filaments = match &scene.filaments {
+        Some(layer) => match check_filaments(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
     let mut program = Program::default();
     for rule in &scene.rules {
         match compile_rule(rule, family, &ctx) {
@@ -138,8 +152,75 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         palette: scene.palette.clone(),
         center: scene.center,
         family: table,
+        filaments,
         program,
     })
+}
+
+fn check_filaments(
+    layer: &ast::Filaments,
+    ctx: &EvalCtx,
+) -> Result<crate::ir::FilamentTable, Vec<Diagnostic>> {
+    let mut errors = Vec::new();
+
+    for (name, _) in &layer.params {
+        if !FILAMENT_PARAMS.contains(&name.as_str()) {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!(
+                    "unknown filaments parameter '{name}' (expected one of {})",
+                    FILAMENT_PARAMS.join(", ")
+                ),
+            ));
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+
+    let mut table = crate::ir::FilamentTable::default();
+    for (name, expr) in &layer.params {
+        let line = layer.line;
+        let col = layer.col;
+        match name.as_str() {
+            "color" => match ctx.at(0.0).color(expr) {
+                Ok(color) => table.color = color,
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+            field => match constant(expr, ctx) {
+                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
+                    line,
+                    col,
+                    format!("filaments '{field}' cannot be negative"),
+                )),
+                Ok(value) => match field {
+                    "count" => table.count = value,
+                    "scale" => table.scale = value,
+                    "warp" => table.warp = value,
+                    "drift" => table.drift = value,
+                    "width" => table.width = value,
+                    "opacity" => table.opacity = value,
+                    "dust" => table.dust = value,
+                    _ => unreachable!("validated above"),
+                },
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+        }
+    }
+
+    if table.count < 1.0 {
+        errors.push(Diagnostic::new(layer.line, layer.col, "filaments count must be at least 1"));
+    }
+    if table.scale <= 0.0 {
+        errors.push(Diagnostic::new(layer.line, layer.col, "filaments scale must be positive"));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
 }
 
 fn compile_rule(

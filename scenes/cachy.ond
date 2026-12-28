@@ -1,0 +1,43 @@
+scene "cachy" {
+  background: #0d1420
+  palette: [ #eafff8, #7dffc0, #28d69b, #12b3a8, #1e5fa8, #16233d ]
+  center: (0.62, 0.50)
+
+  // The thin layer: what the reference artwork draws behind the logo, and the
+  // part that has to move.
+  filaments as f {
+    count: 104
+    scale: 3.0
+    warp: 0.16
+    drift: 0.05
+    width: 0.010
+    opacity: 0.22
+    color: palette[0.35]
+    dust: 0.30
+  }
+
+  strands 64 as s {
+    radius: -0.58 + i * 0.019
+    sweep:  1.62 + noise(i) * 0.26
+    reach:  0.16 + random(i) * 0.62
+    width:  0.0030
+    color:  palette[clamp(0.06 + i / 70, 0, 1)]
+    dot:    1
+  }
+}
+
+on cpu.load > 0.75 { s.tighten(0.05, over: 2s) }
+on cpu.load > 0.90 { s.pulse(0.60, over: 0.40s) }
+on cpu.temp > 0.70 { s.pulse(0.15, over: 3s) }
+on ram.used > 0.85 { s.hold(0.50) }
+on ram.used < 0.80 { s.release() }
+on disk.used > 0.90 { s.pulse(0.20, over: 4s) }
+on net.rx > 0.30 { s.pulse(0.12, over: 0.8s) }
+on net.tx > 0.30 { s.pulse(0.10, over: 0.8s) }
+on battery.level < 0.20 { s.tighten(0.15, over: 5s) }
+on battery.charging > 0.5 { s.pulse(0.08, over: 4s) }
+on audio.volume > 0.70 { s.pulse(0.06, over: 1s) }
+on time.day > 0.85 { s.tighten(0.02, over: 30s) }
+on gpu.load > 0.60 { s.pulse(0.18, over: 2s) }
+on media.playing > 0.5 { s.pulse(0.10, over: 6s) }
+on focus.changed > 0.5 { s.pulse(0.06, over: 1s) }

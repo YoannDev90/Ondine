@@ -2,6 +2,12 @@ use crate::ast::Rgba;
 use crate::ir::CheckedScene;
 use std::fmt::Write;
 
+const HASH: &str = "
+float hash21(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+";
+
 const HEADER: &str = "#version 440
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -28,10 +34,6 @@ float sdSegment(vec2 p, vec2 a, vec2 b) {
     vec2 ba = b - a;
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
     return length(pa - ba * h);
-}
-
-float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 float strokeDistance(vec2 q, int index, float scale, float extraReach) {
@@ -104,8 +106,59 @@ void main() {
     vec2 uv = px / ubuf.u_res;
     float grain = hash21(floor(px * 0.75)) * 0.02;
     vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;
-    vec3 rgb = mix(bg, ink, cover);
+    vec3 canvas = __CANVAS__;
+    vec3 rgb = mix(canvas, ink, cover);
     fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;
+}
+";
+
+/// The thin-line layer: the level sets of a noise field that drifts with time,
+/// which is what makes the lines creep and braid instead of sliding as one sheet.
+const FILAMENTS: &str = "
+float vnoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(cell);
+    float b = hash21(cell + vec2(1.0, 0.0));
+    float c = hash21(cell + vec2(0.0, 1.0));
+    float d = hash21(cell + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int octave = 0; octave < 4; ++octave) {
+        v += amp * vnoise(p);
+        p *= 2.02;
+        amp *= 0.5;
+    }
+    return v;
+}
+
+vec3 filaments(vec3 bg, vec2 px, float unit) {
+    vec2 p = px / unit;
+    float t = ubuf.u_time * FIL_DRIFT * (1.0 + ubuf.u_chan0 * 2.5);
+
+    // The lines are the level sets of a field that is mostly a vertical ramp, so
+    // they run across the screen and only bend where the drifting noise pushes
+    // them. A pure noise field would close them into topographic loops.
+    vec2 n = vec2(p.x * FIL_SCALE + t * 0.55, p.y * FIL_SCALE * 0.45 - t * 0.12);
+    float bend = (fbm(n) - 0.5) + 0.5 * (fbm(n * 2.3 + 4.0) - 0.5);
+
+    float level = ((p.y + 0.10 * p.x + t * 0.03) + FIL_WARP * bend) * FIL_COUNT;
+    float gap = abs(fract(level + 0.5) - 0.5);
+    float aa = fwidth(level) * 1.5 + 1e-5;
+    float cover = 1.0 - smoothstep(FIL_WIDTH, FIL_WIDTH + aa, gap);
+    cover *= FIL_OPACITY * (0.65 + 0.35 * bend + 0.7) * (1.0 + ubuf.u_chan5);
+    cover = clamp(cover, 0.0, 1.0);
+
+    vec3 ink = FIL_COLOR.rgb * (1.0 - 0.5 * clamp(ubuf.u_chan4, 0.0, 2.0));
+    vec3 rgb = mix(bg, ink, cover);
+
+    float speck = smoothstep(0.9975, 1.0, hash21(floor(px / 2.5) + 17.0)) * FIL_DUST;
+    return mix(rgb, vec3(0.86, 1.0, 0.95), speck);
 }
 ";
 
@@ -130,12 +183,35 @@ pub fn emit(scene: &CheckedScene) -> String {
     )
     .unwrap();
     writeln!(out, "const vec4 BACKGROUND = {};", vec4(scene.background)).unwrap();
+    if let Some(filaments) = &scene.filaments {
+        writeln!(out, "const float FIL_COUNT = {:.6};", filaments.count).unwrap();
+        writeln!(out, "const float FIL_SCALE = {:.6};", filaments.scale).unwrap();
+        writeln!(out, "const float FIL_WARP = {:.6};", filaments.warp).unwrap();
+        writeln!(out, "const float FIL_DRIFT = {:.6};", filaments.drift).unwrap();
+        writeln!(out, "const float FIL_WIDTH = {:.6};", filaments.width).unwrap();
+        writeln!(out, "const float FIL_OPACITY = {:.6};", filaments.opacity).unwrap();
+        writeln!(out, "const float FIL_DUST = {:.6};", filaments.dust).unwrap();
+        writeln!(out, "const vec4 FIL_COLOR = {};", vec4(filaments.color)).unwrap();
+    }
 
     out.push_str(&lookup_function("sweepAt", &family.sweep));
     out.push_str(&lookup_function("reachAt", &family.reach));
     out.push_str(&palette_function(&scene.palette));
-    out.push_str(HELPERS);
+    out.push_str(HASH);
+    if scene.filaments.is_some() {
+        out.push_str(FILAMENTS);
+    }
+    out.push_str(&main_function(scene.filaments.is_some()));
     out
+}
+
+fn main_function(filaments: bool) -> String {
+    let canvas = if filaments {
+        "filaments(bg, px, unit)"
+    } else {
+        "bg"
+    };
+    HELPERS.replace("__CANVAS__", canvas)
 }
 
 fn vec4(color: Rgba) -> String {

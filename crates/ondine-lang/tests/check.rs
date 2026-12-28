@@ -127,7 +127,9 @@ fn rejects_second_family_for_now() {
     let src = BASE.replacen("}\n", &format!("}}{extra}"), 1);
     let scene = parse(&src).unwrap();
     let errors = check(&scene).expect_err("two families");
-    assert!(errors.iter().any(|e| e.message.contains("only one family")));
+    assert!(errors
+        .iter()
+        .any(|e| e.message.contains("exactly one strands family")));
 }
 
 #[test]

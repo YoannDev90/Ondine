@@ -114,6 +114,7 @@ Scene keys:
 | `palette` | list of colours; scenes index it |
 | `center` | `(x, y)` in 0..1, where the arcs bend |
 | `strands <n> as <alias> { ... }` | a family of `n` strokes |
+| `filaments as <alias> { ... }` | the thin flowing lines drawn behind the strokes |
 
 Family parameters (all are expressions over `i`, from `0` to `n-1`):
 
@@ -128,6 +129,24 @@ Family parameters (all are expressions over `i`, from `0` to `n-1`):
 
 Expressions: numbers, `i`, `noise(i)`, `random(i)`, `palette[k]`, `clamp(x, lo, hi)`, and the
 usual arithmetic.
+
+Filaments draw the hair-thin lines that flow across the whole surface. They are the level sets of
+a noise field that drifts with time, so the lines braid and creep instead of sliding as one sheet.
+There is no index, so every parameter is constant:
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `count` | 90 | lines across the surface; more means tighter spacing |
+| `scale` | 2.6 | noise frequency, in screen heights |
+| `warp` | 0.55 | how far the noise pushes the lines, in screen heights |
+| `drift` | 0.02 | field speed, in screen heights per second |
+| `width` | 0.02 | half thickness of a line, as a share of the gap between two lines |
+| `opacity` | 0.5 | ink strength |
+| `color` | white | a colour from the palette |
+| `dust` | 0.35 | density of the specks over the layer, `0` disables them |
+
+The layer reacts to the same channels as the strokes: `energy` speeds the drift up, `glow`
+brightens the lines, `tint` cools their colour. That way a single rule moves both layers.
 
 Rules react to signals:
 
@@ -233,4 +252,4 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
-- One strand family per scene, no text layers yet.
+- One strand family per scene plus one optional filaments layer, no text layers yet.

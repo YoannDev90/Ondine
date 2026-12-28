@@ -1,4 +1,4 @@
-use crate::ast::{Action, CmpOp, Expr, Family, Op, Rgba, Rule, Scene};
+use crate::ast::{Action, CmpOp, Expr, Family, Filaments, Op, Rgba, Rule, Scene};
 use crate::error::Diagnostic;
 use crate::lexer::{tokenize, Spanned, Token};
 
@@ -122,6 +122,7 @@ impl Parser {
         let mut palette = Vec::new();
         let mut center = None;
         let mut families = Vec::new();
+        let mut filaments = None;
 
         loop {
             if self.eat_punct('}') {
@@ -162,6 +163,12 @@ impl Parser {
                     "strands" => {
                         families.push(self.parse_family()?);
                     }
+                    "filaments" => {
+                        if filaments.is_some() {
+                            return Err(self.error("only one filaments layer per scene"));
+                        }
+                        filaments = Some(self.parse_filaments()?);
+                    }
                     "text" => return Err(self.error("text layers are not supported yet")),
                     other => {
                         return Err(self.error(format!("unexpected '{other}' in the scene body")))
@@ -198,7 +205,40 @@ impl Parser {
             palette,
             center: center.ok_or_else(|| Diagnostic::new(1, 1, "scene needs a center"))?,
             families,
+            filaments,
             rules,
+        })
+    }
+
+    fn parse_filaments(&mut self) -> Result<Filaments, Diagnostic> {
+        let (line, col) = self.here();
+        self.expect_ident("filaments")?;
+        self.expect_ident("as")?;
+        let alias = self.take_ident()?;
+        self.expect_punct('{')?;
+
+        let mut params = Vec::new();
+        loop {
+            if self.eat_punct('}') {
+                break;
+            }
+            match self.peek_ident().map(|s| s.to_string()) {
+                None => return Err(self.error("unexpected end of file inside the filaments block")),
+                Some(name) => {
+                    self.pos += 1;
+                    self.expect_punct(':')?;
+                    let value = self.parse_expr()?;
+                    self.eat_punct(',');
+                    params.push((name, value));
+                }
+            }
+        }
+
+        Ok(Filaments {
+            alias,
+            params,
+            line,
+            col,
         })
     }
 

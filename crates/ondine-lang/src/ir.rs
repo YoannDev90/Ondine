@@ -257,6 +257,39 @@ pub struct FamilyTable {
     pub colors: Vec<Rgba>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FilamentTable {
+    /// Level sets drawn across the field; more lines means tighter spacing.
+    pub count: f64,
+    /// Noise frequency, in screen heights.
+    pub scale: f64,
+    /// How far the domain warp bends the lines.
+    pub warp: f64,
+    /// Field velocity, screen heights per second.
+    pub drift: f64,
+    /// Half thickness of a line, in level-set units.
+    pub width: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// Density of the specks scattered over the layer, 0 disables them.
+    pub dust: f64,
+}
+
+impl Default for FilamentTable {
+    fn default() -> Self {
+        Self {
+            count: 90.0,
+            scale: 2.6,
+            warp: 0.55,
+            drift: 0.02,
+            width: 0.02,
+            opacity: 0.5,
+            color: Rgba::new(0.5, 0.85, 0.75, 1.0),
+            dust: 0.35,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedScene {
     pub name: String,
@@ -264,5 +297,6 @@ pub struct CheckedScene {
     pub palette: Vec<Rgba>,
     pub center: (f64, f64),
     pub family: FamilyTable,
+    pub filaments: Option<FilamentTable>,
     pub program: Program,
 }
