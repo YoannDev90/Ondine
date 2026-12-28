@@ -38,6 +38,12 @@ enum Command {
     },
     /// Install the KWin script that reports the active window
     InstallKwin,
+    /// Check that Plasma, the daemon and the scene all line up
+    Doctor {
+        /// Exit 0 even when something is missing
+        #[arg(long)]
+        quiet: bool,
+    },
     /// Print the signals the daemon feeds to scenes
     Signals {
         /// Keep refreshing until interrupted
@@ -154,6 +160,26 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Command::Doctor { quiet } => {
+            let checks = ondine_cli::doctor::run();
+            for check in &checks {
+                let state = if check.is_ok() { "ok  " } else { "FAIL" };
+                println!("{state} {:<12} {}", check.label, check.detail);
+                if let Some(hint) = &check.hint {
+                    println!("     {:<12} {hint}", "");
+                }
+            }
+            if checks.iter().all(|check| check.is_ok()) {
+                println!("\neverything is in place; if Plasma does not list Ondine, restart it:");
+                println!("  systemctl --user restart plasma-plasmashell");
+            }
+            let failed = checks.iter().filter(|check| !check.is_ok()).count();
+            if failed > 0 && !quiet {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
         Command::InstallKwin => match install_kwin() {
             Ok(path) => {
                 println!("{}", path.display());

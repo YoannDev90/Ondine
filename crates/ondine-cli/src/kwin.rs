@@ -19,6 +19,15 @@ fn sources() -> Vec<PathBuf> {
     candidates
 }
 
+/// The script KWin will actually load: the one `install-kwin` copied, else the
+/// packaged one, else the checkout's.
+pub fn installed() -> Option<PathBuf> {
+    destination()
+        .ok()
+        .filter(|path| path.is_dir())
+        .or_else(source)
+}
+
 pub fn source() -> Option<PathBuf> {
     sources().into_iter().find(|path| path.is_dir())
 }

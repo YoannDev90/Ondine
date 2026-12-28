@@ -7,6 +7,16 @@
         "Icon": "preferences-desktop-wallpaper",
         "License": "MIT",
         "Category": "",
-        "MimeTypes": []
+        "MimeTypes": [],
+        "ServiceTypes": [
+            "Plasma/Wallpaper"
+        ],
+        "Version": "0.1.0",
+        "Website": "https://github.com/YoannDev90/Ondine",
+        "Authors": [
+            {
+                "Name": "YoannDev90"
+            }
+        ]
     }
 }

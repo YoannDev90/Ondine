@@ -47,7 +47,20 @@ ondine install-kwin                       # then enable "Ondine focus" in KWin S
 `makepkg` packages the checkout it sits in, so commit first and re-run it after a change.
 It builds `--locked` from `Cargo.lock` and needs the network the first time for crates.
 
-Then: right click the desktop, *Configure Desktop and Wallpaper*, pick **Ondine**.
+Then: right click the desktop, *Configure Desktop and Wallpaper*, open the **Type** list and pick
+**Ondine**.
+
+If it is not in that list, run `ondine doctor` (or `kpackagetool6 --type Plasma/Wallpaper --list`)
+and restart the shell, which reads the wallpaper list once per process:
+
+```sh
+systemctl --user restart plasma-plasmashell
+kcmshell6 kcm_wallpaper                  # the same page, without the right click
+kpackagetool6 --type Plasma/Wallpaper --install ./plasma/org.ondine.wallpaper
+```
+
+The last line installs the plugin for your user only, which is also the quickest way to tell a
+packaging problem from a Plasma one.
 
 `ondine activate` writes to `${XDG_DATA_HOME:-~/.local/share}/ondine`:
 
@@ -86,6 +99,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Optional:
 | `ondine activate <scene> [--name N]` | build into the data dir and repoint `current` at it |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
+| `ondine doctor` | check the wallpaper plugin, the QML module, the KWin script, the scene and the daemon |
 | `ondined` | sample signals, run the rules, stream channels over `$XDG_RUNTIME_DIR/ondine.sock` |
 
 ## The language
