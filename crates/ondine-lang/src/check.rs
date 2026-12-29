@@ -14,23 +14,107 @@ const STAR_PARAMS: [&str; 5] = ["count", "size", "brightness", "twinkle", "color
 pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut errors = Vec::new();
 
-    if scene.families.len() != 1 {
+    if scene.families.len() > 1 {
         errors.push(Diagnostic::new(
             1,
             1,
             format!(
-                "a scene needs exactly one strands family, found {}",
+                "a scene takes at most one strands family, found {}",
                 scene.families.len()
             ),
         ));
         return Err(errors);
     }
+    if scene.families.is_empty() && scene.filaments.is_none() && scene.stars.is_none() {
+        errors.push(Diagnostic::new(
+            1,
+            1,
+            "a scene needs at least one layer: strands, filaments or stars",
+        ));
+        return Err(errors);
+    }
 
-    let family = &scene.families[0];
     let ctx = EvalCtx {
         palette: &scene.palette,
         index: None,
     };
+
+    // The strands are optional: a scene can be the luminous layers alone, with
+    // no central motif.
+    let family = match scene.families.first() {
+        Some(family) => match check_family(family, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut family_errors) => {
+                errors.append(&mut family_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let filaments = match &scene.filaments {
+        Some(layer) => match check_filaments(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let stars = match &scene.stars {
+        Some(layer) => match check_stars(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let targets = [
+        (
+            family.as_ref().map_or("", |table| table.alias.as_str()),
+            Target::Strands,
+        ),
+        (
+            scene.filaments.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Filaments,
+        ),
+        (
+            scene.stars.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Stars,
+        ),
+    ];
+    let mut program = Program::default();
+    for rule in &scene.rules {
+        match compile_rule(rule, &targets, &ctx) {
+            Ok(compiled) => program.rules.push(compiled),
+            Err(mut rule_errors) => errors.append(&mut rule_errors),
+        }
+    }
+
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+
+    Ok(CheckedScene {
+        name: scene.name.clone(),
+        background: scene.background,
+        palette: scene.palette.clone(),
+        center: scene.center,
+        family,
+        filaments,
+        stars,
+        program,
+    })
+}
+
+fn check_family(family: &ast::Family, ctx: &EvalCtx) -> Result<FamilyTable, Vec<Diagnostic>> {
+    let mut errors = Vec::new();
 
     for (name, _) in &family.params {
         if !FAMILY_PARAMS.contains(&name.as_str()) {
@@ -84,7 +168,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     };
 
     let radius = family.param("radius").unwrap();
-    match affine_series(radius, count, &ctx) {
+    match affine_series(radius, count, ctx) {
         Ok((a, b)) => {
             table.radius_a = a;
             table.radius_b = b;
@@ -93,92 +177,41 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     }
 
     let sweep = family.param("sweep").unwrap();
-    match series(sweep, count, &ctx) {
+    match series(sweep, count, ctx) {
         Ok(values) => table.sweep = values,
         Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
     }
 
     let reach = family.param("reach").unwrap();
-    match series(reach, count, &ctx) {
+    match series(reach, count, ctx) {
         Ok(values) => table.reach = values,
         Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
     }
 
     let width = family.param("width").unwrap();
-    match constant(width, &ctx) {
+    match constant(width, ctx) {
         Ok(value) => table.width = value,
         Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
     }
 
     if let Some(dot) = family.param("dot") {
-        match constant(dot, &ctx) {
+        match constant(dot, ctx) {
             Ok(value) => table.dot = value,
             Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
         }
     }
 
     let color = family.param("color").unwrap();
-    match color_series(color, count, &ctx) {
+    match color_series(color, count, ctx) {
         Ok(values) => table.colors = values,
         Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
-    }
-
-    let filaments = match &scene.filaments {
-        Some(layer) => match check_filaments(layer, &ctx) {
-            Ok(table) => Some(table),
-            Err(mut layer_errors) => {
-                errors.append(&mut layer_errors);
-                None
-            }
-        },
-        None => None,
-    };
-
-    let stars = match &scene.stars {
-        Some(layer) => match check_stars(layer, &ctx) {
-            Ok(table) => Some(table),
-            Err(mut layer_errors) => {
-                errors.append(&mut layer_errors);
-                None
-            }
-        },
-        None => None,
-    };
-
-    let targets = [
-        (family.alias.as_str(), Target::Strands),
-        (
-            scene.filaments.as_ref().map_or("", |l| l.alias.as_str()),
-            Target::Filaments,
-        ),
-        (
-            scene.stars.as_ref().map_or("", |l| l.alias.as_str()),
-            Target::Stars,
-        ),
-    ];
-    let mut program = Program::default();
-    for rule in &scene.rules {
-        match compile_rule(rule, &targets, &ctx) {
-            Ok(compiled) => program.rules.push(compiled),
-            Err(mut rule_errors) => errors.append(&mut rule_errors),
-        }
     }
 
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
         return Err(errors);
     }
-
-    Ok(CheckedScene {
-        name: scene.name.clone(),
-        background: scene.background,
-        palette: scene.palette.clone(),
-        center: scene.center,
-        family: table,
-        filaments,
-        stars,
-        program,
-    })
+    Ok(table)
 }
 
 fn check_filaments(

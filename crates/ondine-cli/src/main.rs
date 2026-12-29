@@ -93,7 +93,7 @@ enum Command {
         /// Start from a shipped scene: see `ondine presets`
         #[arg(long)]
         recipe: Option<String>,
-        /// Bars piece (default: cachy)
+        /// Bars piece, or `none` for a scene with no central motif
         #[arg(long)]
         bars: Option<String>,
         /// Lines piece, or `none`

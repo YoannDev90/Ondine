@@ -362,7 +362,9 @@ pub struct CheckedScene {
     pub background: Rgba,
     pub palette: Vec<Rgba>,
     pub center: (f64, f64),
-    pub family: FamilyTable,
+    /// Absent when the scene has no central motif, which the two luminous
+    /// layers then carry alone.
+    pub family: Option<FamilyTable>,
     pub filaments: Option<FilamentTable>,
     pub stars: Option<StarTable>,
     pub program: Program,

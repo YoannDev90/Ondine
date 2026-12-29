@@ -40,14 +40,91 @@ fn expect_error(extra: &str, needle: &str) {
 #[test]
 fn bakes_per_instance_series() {
     let scene = checked("").expect("valid scene");
-    assert_eq!(scene.family.count, 4);
-    assert!((scene.family.radius_a - 0.06).abs() < 1e-12);
-    assert!((scene.family.radius_b - 0.004).abs() < 1e-12);
-    assert_eq!(scene.family.sweep.len(), 4);
-    assert!(scene.family.sweep[3] > scene.family.sweep[0]);
-    assert_eq!(scene.family.reach.len(), 4);
-    assert_eq!(scene.family.colors.len(), 4);
-    assert_eq!(scene.family.alias, "s");
+    let family = scene.family.expect("the base scene has strands");
+    assert_eq!(family.count, 4);
+    assert!((family.radius_a - 0.06).abs() < 1e-12);
+    assert!((family.radius_b - 0.004).abs() < 1e-12);
+    assert_eq!(family.sweep.len(), 4);
+    assert!(family.sweep[3] > family.sweep[0]);
+    assert_eq!(family.reach.len(), 4);
+    assert_eq!(family.colors.len(), 4);
+    assert_eq!(family.alias, "s");
+}
+
+/// A scene is allowed to be the luminous layers alone, with no central motif.
+#[test]
+fn accepts_a_scene_without_strands() {
+    let src = r##"
+scene "layers" {
+  background: #0a0d12
+  palette: [ #ffffff, #00c8a0 ]
+  center: (0.5, 0.5)
+  filaments as f {
+    count: 40
+    scale: 1.5
+    warp: 0.4
+    drift: 0.02
+    width: 0.01
+    opacity: 0.2
+    color: palette[0.5]
+    dust: 0
+  }
+}
+on cpu.load > 0.5 { f.pulse(0.2, over: 1s) }
+"##;
+    let scene = parse(src).expect("parses");
+    let checked = check(&scene).expect("checks without strands");
+    assert!(checked.family.is_none());
+    assert!(checked.filaments.is_some());
+}
+
+#[test]
+fn a_rule_naming_absent_strands_is_rejected() {
+    let src = r##"
+scene "layers" {
+  background: #0a0d12
+  palette: [ #ffffff, #00c8a0 ]
+  center: (0.5, 0.5)
+  filaments as f {
+    count: 40
+    scale: 1.5
+    warp: 0.4
+    drift: 0.02
+    width: 0.01
+    opacity: 0.2
+    color: palette[0.5]
+    dust: 0
+  }
+}
+on cpu.load > 0.5 { s.pulse(0.2, over: 1s) }
+"##;
+    let scene = parse(src).expect("parses");
+    let errors = check(&scene).expect_err("no strands layer to steer");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains('s'), "{text}");
+}
+
+#[test]
+fn a_scene_with_no_layers_at_all_is_rejected() {
+    let src = r##"
+scene "empty" {
+  background: #0a0d12
+  palette: [ #ffffff, #00c8a0 ]
+  center: (0.5, 0.5)
+}
+"##;
+    let scene = parse(src).expect("parses");
+    let errors = check(&scene).expect_err("nothing to draw");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("at least one layer"), "{text}");
 }
 
 #[test]
@@ -129,7 +206,7 @@ fn rejects_second_family_for_now() {
     let errors = check(&scene).expect_err("two families");
     assert!(errors
         .iter()
-        .any(|e| e.message.contains("exactly one strands family")));
+        .any(|e| e.message.contains("at most one strands family")));
 }
 
 #[test]

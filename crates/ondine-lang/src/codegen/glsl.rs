@@ -32,7 +32,7 @@ layout(std140, binding = 0) uniform buf {
 
 ";
 
-const HELPERS: &str = "
+const STRANDS_HELPERS: &str = "
 float sdSegment(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a;
     vec2 ba = b - a;
@@ -64,10 +64,13 @@ void consider(float indexF, vec2 q, float scale, float extraReach, inout float b
     }
 }
 
-void main() {
-    float unit = min(ubuf.u_res.x, ubuf.u_res.y);
-    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);
-    vec2 centered = (px - CENTER * ubuf.u_res) / unit;
+";
+
+/// The strands layer: the bar-and-arc distance field, and the channels a
+/// rule may steer on it. Only emitted for a scene that has a family.
+const STRANDS_MAIN: &str = "    vec2 centered = (px - CENTER * ubuf.u_res) / unit;
+
+__DECLS__
 
     float rot = e2 * 0.2;
     float cr = cos(rot);
@@ -109,14 +112,6 @@ void main() {
 
     float t = (float(bestIndex) + e4 * 3.0) / float(COUNT - 1);
     vec3 ink = paletteAt(t).rgb * clamp(1.0 + e5, 0.0, 3.0);
-
-    vec2 uv = px / ubuf.u_res;
-    float grain = hash21(floor(px * 0.75)) * 0.02;
-    vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;
-    vec3 canvas = __CANVAS__;
-    vec3 rgb = mix(canvas, ink, cover);
-    fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;
-}
 ";
 
 /// The thin-line layer: the level sets of a noise field that drifts with time,
@@ -207,26 +202,33 @@ vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
 ";
 
 pub fn emit(scene: &CheckedScene) -> String {
-    let family = &scene.family;
     let mut out = String::from(HEADER);
 
-    writeln!(out, "const int COUNT = {};", family.count).unwrap();
+    if let Some(family) = &scene.family {
+        writeln!(out, "const int COUNT = {};", family.count).unwrap();
+    }
     writeln!(
         out,
         "const vec2 CENTER = vec2({:.6}, {:.6});",
         scene.center.0, scene.center.1
     )
     .unwrap();
-    writeln!(out, "const float RADIUS_A = {:.6};", family.radius_a).unwrap();
-    writeln!(out, "const float RADIUS_B = {:.6};", family.radius_b).unwrap();
-    writeln!(out, "const float WIDTH = {:.6};", family.width).unwrap();
-    writeln!(
-        out,
-        "const float DOT = {:.6};",
-        family.width * family.dot * 2.5
-    )
-    .unwrap();
+    if let Some(family) = &scene.family {
+        writeln!(out, "const float RADIUS_A = {:.6};", family.radius_a).unwrap();
+        writeln!(out, "const float RADIUS_B = {:.6};", family.radius_b).unwrap();
+        writeln!(out, "const float WIDTH = {:.6};", family.width).unwrap();
+        writeln!(
+            out,
+            "const float DOT = {:.6};",
+            family.width * family.dot * 2.5
+        )
+        .unwrap();
+    }
     writeln!(out, "const vec4 BACKGROUND = {};", vec4(scene.background)).unwrap();
+    if let Some(family) = &scene.family {
+        out.push_str(&lookup_function("sweepAt", &family.sweep));
+        out.push_str(&lookup_function("reachAt", &family.reach));
+    }
     if let Some(filaments) = &scene.filaments {
         writeln!(out, "const float FIL_COUNT = {:.6};", filaments.count).unwrap();
         writeln!(out, "const float FIL_SCALE = {:.6};", filaments.scale).unwrap();
@@ -245,10 +247,11 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const vec4 STAR_COLOR = {};", vec4(stars.color)).unwrap();
     }
 
-    out.push_str(&lookup_function("sweepAt", &family.sweep));
-    out.push_str(&lookup_function("reachAt", &family.reach));
     out.push_str(&palette_function(&scene.palette));
     out.push_str(HASH);
+    if scene.family.is_some() {
+        out.push_str(STRANDS_HELPERS);
+    }
     if scene.filaments.is_some() {
         out.push_str(FILAMENTS);
     }
@@ -261,7 +264,7 @@ pub fn emit(scene: &CheckedScene) -> String {
 
 fn main_function(scene: &CheckedScene) -> String {
     // A layer only reacts to the rules that name it, channel by channel. A scene
-    // that never mentions the strands folds their channels to zero, so the logo
+    // that never mentions a layer folds its channels to zero, so the layer
     // cannot move; a rule for the stars does not reach the filaments.
     let read = |target: Target, channel: Channel| {
         let index = channel.index();
@@ -280,32 +283,52 @@ fn main_function(scene: &CheckedScene) -> String {
         )
     };
 
-    let mut decls: Vec<String> = Channel::ORDER
-        .iter()
-        .map(|channel| {
-            format!(
-                "    float e{} = {};",
-                channel.index(),
-                read(Target::Strands, *channel)
-            )
-        })
-        .collect();
+    let mut out = String::from("void main() {\n");
+    out.push_str("    float unit = min(ubuf.u_res.x, ubuf.u_res.y);\n");
+    out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
+
+    // Without a family the scene has no central motif: the luminous layers are
+    // the whole picture.
+    if scene.family.is_some() {
+        let decls: Vec<String> = Channel::ORDER
+            .iter()
+            .map(|channel| {
+                format!(
+                    "    float e{} = {};",
+                    channel.index(),
+                    read(Target::Strands, *channel)
+                )
+            })
+            .collect();
+        out.push_str(&STRANDS_MAIN.replace("__DECLS__", &decls.join("\n")));
+        out.push('\n');
+    }
+
+    out.push_str("    vec2 uv = px / ubuf.u_res;\n");
+    out.push_str("    float grain = hash21(floor(px * 0.75)) * 0.02;\n");
+    out.push_str("    vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;\n");
+
     let mut canvas = "bg".to_string();
     if scene.filaments.is_some() {
-        decls.push(format!("    vec3 f_react = {};", react(Target::Filaments)));
+        out.push_str(&format!(
+            "    vec3 f_react = {};\n",
+            react(Target::Filaments)
+        ));
         canvas = format!("filaments({canvas}, px, unit, f_react)");
     }
     if scene.stars.is_some() {
-        decls.push(format!("    vec3 s_react = {};", react(Target::Stars)));
+        out.push_str(&format!("    vec3 s_react = {};\n", react(Target::Stars)));
         canvas = format!("stars({canvas}, px, unit, s_react)");
     }
 
-    HELPERS
-        .replace(
-            "    float rot = e2",
-            &format!("{}\n\n    float rot = e2", decls.join("\n")),
-        )
-        .replace("__CANVAS__", &canvas)
+    out.push_str(&format!("    vec3 canvas = {canvas};\n"));
+    if scene.family.is_some() {
+        out.push_str("    vec3 rgb = mix(canvas, ink, cover);\n");
+    } else {
+        out.push_str("    vec3 rgb = canvas;\n");
+    }
+    out.push_str("    fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;\n}\n");
+    out
 }
 
 fn vec4(color: Rgba) -> String {

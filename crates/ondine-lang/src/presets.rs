@@ -308,7 +308,9 @@ on pointer.active > 0.5 { st.glow(0.25, over: 2s) }",
 pub struct Recipe {
     pub name: &'static str,
     pub summary: &'static str,
-    pub bars: &'static str,
+    /// Absent for a scene with no central motif: the luminous layers then carry
+    /// the picture on their own.
+    pub bars: Option<&'static str>,
     pub lines: Option<&'static str>,
     pub sky: Option<&'static str>,
     pub palette: &'static str,
@@ -319,7 +321,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "cachy",
         summary: "the reference artwork: fixed bars, drifting lines, blinking stars",
-        bars: "cachy",
+        bars: Some("cachy"),
         lines: Some("topo"),
         sky: Some("dust"),
         palette: "mint",
@@ -328,7 +330,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "caustic",
         summary: "rings under fine silk, cold light",
-        bars: "rings",
+        bars: Some("rings"),
         lines: Some("silk"),
         sky: Some("sparse"),
         palette: "ice",
@@ -337,7 +339,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "nebula",
         summary: "the wide spiral, thick with faint stars",
-        bars: "swirl",
+        bars: Some("swirl"),
         lines: Some("vein"),
         sky: Some("nebula"),
         palette: "aurora",
@@ -346,7 +348,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "emberfall",
         summary: "long blades in the rain, sparks coming off them",
-        bars: "blades",
+        bars: Some("blades"),
         lines: Some("rain"),
         sky: Some("spark"),
         palette: "ember",
@@ -355,7 +357,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "tide",
         summary: "rings and contour lines, the calmest live scene",
-        bars: "rings",
+        bars: Some("rings"),
         lines: Some("topo"),
         sky: Some("sparse"),
         palette: "aurora",
@@ -364,7 +366,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "frost",
         summary: "a crown of arcs over silk, almost still",
-        bars: "summit",
+        bars: Some("summit"),
         lines: Some("silk"),
         sky: Some("dust"),
         palette: "ice",
@@ -373,7 +375,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "moss",
         summary: "the reference bundle with veins instead of contour lines",
-        bars: "cachy",
+        bars: Some("cachy"),
         lines: Some("vein"),
         sky: Some("sparse"),
         palette: "mint",
@@ -382,7 +384,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "signal",
         summary: "blades and rain that react to everything",
-        bars: "blades",
+        bars: Some("blades"),
         lines: Some("rain"),
         sky: Some("dust"),
         palette: "aurora",
@@ -391,7 +393,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "dusk",
         summary: "the spiral over ember colours, very quiet",
-        bars: "swirl",
+        bars: Some("swirl"),
         lines: Some("silk"),
         sky: Some("nebula"),
         palette: "ember",
@@ -400,7 +402,7 @@ pub const RECIPES: &[Recipe] = &[
     Recipe {
         name: "glacier",
         summary: "arcs above contour lines, sparks overhead",
-        bars: "summit",
+        bars: Some("summit"),
         lines: Some("topo"),
         sky: Some("spark"),
         palette: "ice",
@@ -432,12 +434,12 @@ pub fn recipe(name: &str) -> Option<&'static Recipe> {
     RECIPES.iter().find(|recipe| recipe.name == name)
 }
 
-/// What a scene is made of. Every field but `sky` is required: a scene without
-/// stars would look empty on a large screen, but it is allowed.
+/// What a scene is made of. Every layer is optional, but a composition with no
+/// layer at all is rejected by the checker: there has to be something to draw.
 #[derive(Default)]
 pub struct Composition<'a> {
     pub name: &'a str,
-    pub bars: &'a str,
+    pub bars: Option<&'a str>,
     pub lines: Option<&'a str>,
     pub sky: Option<&'a str>,
     pub palette: &'a str,
@@ -460,13 +462,12 @@ impl<'a> From<&'a Recipe> for Composition<'a> {
 /// The scene source for a composition. Unknown names are an error with the list
 /// of what exists, so a typo costs one message and no guessing.
 pub fn compose(composition: &Composition) -> Result<String, String> {
-    let bars = bars(composition.bars).ok_or_else(|| {
-        unknown(
-            "bars",
-            composition.bars,
-            BARS.iter().map(|preset| preset.name),
-        )
-    })?;
+    let bars = match composition.bars {
+        Some(name) => {
+            Some(bars(name).ok_or_else(|| unknown("bars", name, BARS.iter().map(|p| p.name)))?)
+        }
+        None => None,
+    };
     let lines = match composition.lines {
         Some(name) => {
             Some(lines(name).ok_or_else(|| unknown("lines", name, LINES.iter().map(|p| p.name)))?)
@@ -503,14 +504,16 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         out.push_str(&format!("\n  // {}\n", sky.summary));
         out.push_str(&indent(sky.body));
     }
-    out.push_str(&format!("\n  // {}\n", bars.summary));
-    out.push_str(&indent(bars.body));
+    if let Some(bars) = bars {
+        out.push_str(&format!("\n  // {}\n", bars.summary));
+        out.push_str(&indent(bars.body));
+    }
     out.push_str("}\n");
 
     out.push_str(&format!("\n// {}: {}\n", mood.name, mood.summary));
     // A rule may only name a layer the scene has, so each group follows its layer.
     let groups = [
-        (true, &mood.bars),
+        (bars.is_some(), &mood.bars),
         (lines.is_some(), &mood.lines),
         (sky.is_some(), &mood.sky),
     ];

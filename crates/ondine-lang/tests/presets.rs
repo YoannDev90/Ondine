@@ -53,7 +53,9 @@ fn every_preset_has_a_unique_name() {
 fn every_preset_is_used_by_a_recipe() {
     for preset in BARS {
         assert!(
-            RECIPES.iter().any(|recipe| recipe.bars == preset.name),
+            RECIPES
+                .iter()
+                .any(|recipe| recipe.bars == Some(preset.name)),
             "bars preset {} is in no scene",
             preset.name
         );
@@ -143,7 +145,7 @@ fn the_scenes_directory_holds_nothing_unknown() {
 fn a_scene_without_stars_is_allowed_and_a_typo_is_explained() {
     let bare = Composition {
         name: "bare",
-        bars: "cachy",
+        bars: Some("cachy"),
         lines: None,
         sky: None,
         palette: "mint",
@@ -166,5 +168,38 @@ fn a_scene_without_stars_is_allowed_and_a_typo_is_explained() {
     assert!(
         error.contains("topo"),
         "the error should list what exists: {error}"
+    );
+}
+
+/// The central motif is optional: a composition of pure light is a scene too.
+#[test]
+fn a_scene_without_bars_is_composed_without_strands() {
+    let light = Composition {
+        name: "light",
+        bars: None,
+        lines: Some("silk"),
+        sky: Some("spark"),
+        palette: "ice",
+        mood: "calm",
+    };
+    let source = presets::compose(&light).expect("composes");
+    assert!(!source.contains("strands"), "no central motif: {source}");
+    assert!(!source.contains("s."), "no rule may name absent strands");
+    check_scene("light", &source);
+
+    let empty = Composition {
+        name: "empty",
+        ..light
+    };
+    let empty = Composition {
+        lines: None,
+        sky: None,
+        ..empty
+    };
+    let source = presets::compose(&empty).expect("composes to an empty scene");
+    let scene = parse(&source).expect("parses");
+    assert!(
+        check(&scene).is_err(),
+        "a scene with no layer at all must not check"
     );
 }

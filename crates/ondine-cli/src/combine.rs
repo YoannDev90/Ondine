@@ -102,6 +102,8 @@ pub fn catalogue_json() -> String {
 pub struct CombineOptions {
     /// Start from a shipped scene instead of the defaults.
     pub recipe: Option<String>,
+    /// `none` removes the central motif, which is how a scene of pure light is
+    /// made.
     pub bars: Option<String>,
     pub lines: Option<String>,
     /// `none` removes the layer, which is how a scene without stars is made.
@@ -137,7 +139,7 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             .map(Composition::from)?,
         None => Composition {
             name: DEFAULT_NAME,
-            bars: DEFAULT_BARS,
+            bars: Some(DEFAULT_BARS),
             lines: Some(DEFAULT_LINES),
             sky: Some(DEFAULT_SKY),
             palette: DEFAULT_PALETTE,
@@ -154,9 +156,14 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
         Some(other) => Some(other),
         None => base.sky,
     };
+    let bars = match options.bars.as_deref() {
+        Some("none") => None,
+        Some(other) => Some(other),
+        None => base.bars,
+    };
     let composition = Composition {
         name: &name,
-        bars: options.bars.as_deref().unwrap_or(base.bars),
+        bars,
         lines: match options.lines.as_deref() {
             Some("none") => None,
             Some(other) => Some(other),
