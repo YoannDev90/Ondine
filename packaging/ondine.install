@@ -18,5 +18,8 @@ Ondine was upgraded. Rebuild the scenes so the wallpaper selector matches the
 new presets and thumbnails:
 
   ondine scenes install --force
+
+Next time, "ondine update" does the pull, the rebuild, the restart and this
+step in one go.
 MESSAGE
 }
