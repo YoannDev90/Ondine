@@ -103,9 +103,8 @@ fn previous_generation(build_dir: &Path) -> u32 {
 pub fn activate(scene: &Path, name: Option<&str>) -> Result<Activation, ActivateError> {
     let name = match name {
         Some(name) => slug(name).ok_or_else(|| ActivateError::InvalidName(name.to_string()))?,
-        None => scene_name(scene).ok_or_else(|| {
-            ActivateError::InvalidName(scene.display().to_string())
-        })?,
+        None => scene_name(scene)
+            .ok_or_else(|| ActivateError::InvalidName(scene.display().to_string()))?,
     };
 
     let root = data_dir()?;
@@ -117,7 +116,13 @@ pub fn activate(scene: &Path, name: Option<&str>) -> Result<Activation, Activate
     build_scene(scene, &build_dir, generation)?;
     // The daemon compiles the rules from the source, so it must live next to
     // the build the wallpaper reads: `current/scene.ond` is the daemon's default.
-    std::fs::copy(scene, scene_dir.join(SOURCE_COPY))?;
+    // Activating a scene that is already in place (`ondine scenes install` does
+    // exactly that) must not copy a file onto itself: that truncates it.
+    let copy = scene_dir.join(SOURCE_COPY);
+    let in_place = scene.canonicalize().ok() == copy.canonicalize().ok();
+    if !in_place {
+        std::fs::copy(scene, &copy)?;
+    }
 
     let link = root.join(CURRENT_LINK);
     let staged = root.join(format!(".{CURRENT_LINK}.new"));

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import Qt.labs.folderlistmodel
 import org.kde.kirigami as Kirigami
 import org.ondine.bridge
 
@@ -36,47 +35,170 @@ Kirigami.FormLayout {
 
     Component.onCompleted: loading = false
 
+    // The "follow the activation" entry comes first, exactly like the empty
+    // Scene value it stands for.
+    function galleryModel() {
+        const follow = { "name": "", "label": page.tr("Follow activation"), "preview": "" };
+        const entries = [follow];
+        const scenes = SceneLibrary.scenes;
+        for (let i = 0; i < scenes.length; ++i) {
+            const scene = scenes[i];
+            entries.push({
+                "name": scene.name,
+                "label": scene.name,
+                "preview": scene.preview
+            });
+        }
+        return entries;
+    }
+
     onCfg_SceneChanged: if (!loading) page.configurationChanged()
     onCfg_EndpointChanged: if (!loading) page.configurationChanged()
     onCfg_SocketPathChanged: if (!loading) page.configurationChanged()
 
-    FolderListModel {
-        id: scenes
-        folder: Defaults.scenesDir
-        showDirs: true
-        showFiles: false
-        showDotAndDotDot: false
+    // The scene the user picked for this screen: "" follows the scene
+    // `ondine activate` published, otherwise the name of a built scene.
+    QtObject {
+        id: scenePicker
+        property string scene: ""
     }
 
-    QQC2.ComboBox {
-        id: scenePicker
-        Kirigami.FormData.label: page.tr("Scene:")
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-        textRole: "display"
+    // A gallery, not a drop-down: the whole point is seeing what each scene
+    // looks like before choosing it. `SceneLibrary` lists the built scenes and
+    // the thumbnail `ondine scenes install` rendered next to each one.
+    Item {
+        id: galleryFrame
+        Kirigami.FormData.isSection: true
 
-        // "" means the scene `ondine activate` published.
-        property string scene: ""
+        // Fixed cells, so the form can reserve exactly the room the rows need:
+        // a GridView cannot report its height before it is laid out.
+        readonly property real cellWidth: Kirigami.Units.gridUnit * 10
+        readonly property real previewHeight: Math.round(cellWidth * 9 / 16)
+        readonly property real cellHeight: previewHeight + Kirigami.Units.smallSpacing * 2
+        readonly property int columns: 3
+        readonly property int rows: Math.max(1, Math.ceil(gallery.model.length / columns))
 
-        model: [page.tr("Follow the activated scene")].concat(built_scenes())
-        currentIndex: Math.max(0, model.indexOf(scene))
-        onActivated: scene = currentIndex === 0 ? "" : model[currentIndex]
+        // A FormLayout sizes its children from their implicit size, so both
+        // pairs are set: the implicit one is what the row actually uses.
+        implicitWidth: cellWidth * columns
+        implicitHeight: cellHeight * rows
+        Layout.preferredWidth: implicitWidth
+        Layout.preferredHeight: implicitHeight
 
-        function built_scenes() {
-            const names = [];
-            for (let i = 0; i < scenes.count; ++i) {
-                names.push(scenes.get(i, "fileName"));
+        GridView {
+            id: gallery
+            anchors.fill: parent
+            cellWidth: galleryFrame.cellWidth
+            cellHeight: galleryFrame.cellHeight
+            interactive: false
+            clip: true
+
+            model: page.galleryModel()
+
+            delegate: Item {
+                id: tile
+                width: GridView.view.cellWidth
+                height: GridView.view.cellHeight
+
+                readonly property bool chosen: (modelData.name || "") === scenePicker.scene
+                readonly property bool active: modelData.name !== "" && modelData.name === SceneLibrary.activeScene
+
+                Rectangle {
+                    id: preview
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - Kirigami.Units.smallSpacing * 2
+                    height: galleryFrame.previewHeight
+                    radius: Kirigami.Units.smallSpacing
+                    color: Kirigami.Theme.alternateBackgroundColor
+                    border.width: tile.chosen ? 2 : 1
+                    border.color: tile.chosen ? Kirigami.Theme.highlightColor
+                                              : Kirigami.Theme.disabledTextColor
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        source: modelData.preview || ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                    }
+
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        visible: !modelData.preview
+                        implicitWidth: Kirigami.Units.iconSizes.medium
+                        implicitHeight: implicitWidth
+                        source: modelData.name === "" ? "media-playback-start" : "preferences-desktop-wallpaper"
+                        opacity: 0.5
+                    }
+
+                    // Marks the scene the daemon is evaluating, which is not
+                    // necessarily the one this screen shows.
+                    Kirigami.Icon {
+                        visible: tile.active
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: Kirigami.Units.smallSpacing / 2
+                        implicitWidth: Kirigami.Units.iconSizes.small
+                        implicitHeight: implicitWidth
+                        source: "emblem-ok-symbolic"
+                    }
+                }
+
+                // The name sits on the thumbnail: a strip under it would
+                // compete with the cell geometry, and Plasma's own tiles do
+                // the same.
+                Rectangle {
+                    anchors.bottom: preview.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: preview.width - preview.border.width * 2
+                    height: nameLabel.implicitHeight + Kirigami.Units.smallSpacing
+                    color: "#a0000000"
+
+                    QQC2.Label {
+                        id: nameLabel
+                        anchors.centerIn: parent
+                        width: parent.width - Kirigami.Units.smallSpacing
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        font: Kirigami.Theme.smallFont
+                        text: modelData.label
+                        color: "white"
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: scenePicker.scene = modelData.name || ""
+                }
             }
-            return names;
         }
     }
 
     QQC2.Label {
-        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+        Layout.maximumWidth: Kirigami.Units.gridUnit * 30
         Layout.bottomMargin: Kirigami.Units.smallSpacing
         wrapMode: Text.WordWrap
         font: Kirigami.Theme.smallFont
         color: Kirigami.Theme.disabledTextColor
-        text: page.tr("Ondine shows the scene the daemon runs. Activating another one with `ondine activate` switches every screen that follows the activation.")
+        text: {
+            if (SceneLibrary.scenes.length === 0) {
+                return page.tr("No scene installed yet. Run `ondine scenes install` to add the shipped scenes, thumbnails included.");
+            }
+            if (scenePicker.scene === "") {
+                const active = SceneLibrary.activeScene;
+                return active === ""
+                    ? page.tr("This screen follows whatever `ondine activate` published.")
+                    : page.tr("This screen follows the activated scene, %1.").arg(active);
+            }
+            if (scenePicker.scene !== SceneLibrary.activeScene) {
+                return page.tr("This screen shows %1, but the daemon still evaluates %2, so the reactivity is that scene's. `ondine activate %1` makes the choice global.")
+                    .arg(scenePicker.scene).arg(SceneLibrary.activeScene);
+            }
+            return page.tr("Picking a tile chooses it for this screen; `ondine activate` changes it everywhere.");
+        }
     }
 
     QQC2.TextField {

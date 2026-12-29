@@ -587,6 +587,7 @@ dependencies = [
  "ondine-signals",
  "ondine-vm",
  "serde_json",
+ "zbus",
 ]
 
 [[package]]

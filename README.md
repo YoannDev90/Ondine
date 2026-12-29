@@ -30,7 +30,7 @@ Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and
 streams channels over a Unix socket, and a Plasma 6 wallpaper package renders it offscreen and
 on the desktop.
 
-Thirteen signals are wired today, all normalised to `0..1` so one threshold vocabulary works
+Seventeen signals are wired today, all normalised to `0..1` so one threshold vocabulary works
 everywhere. `ondine signals` prints them live, `ondine signals --watch` refreshes them.
 
 ## Install on Arch and CachyOS
@@ -40,7 +40,7 @@ git clone https://github.com/YoannDev90/Ondine.git
 cd Ondine/packaging && makepkg -si
 
 systemctl --user enable --now ondined     # start the signal daemon
-ondine activate ../scenes/swirl.ond       # build the scene where the wallpaper reads it
+ondine scenes install                     # build the shipped scenes, with thumbnails
 ondine install-kwin                       # then enable "Ondine focus" in KWin Scripts
 ```
 
@@ -102,11 +102,59 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | Command | What it does |
 | --- | --- |
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
-| `ondine activate <scene> [--name N]` | build into the data dir and repoint `current` at it |
+| `ondine activate <scene> [--name N] [--no-preview]` | build into the data dir and repoint `current` at it |
+| `ondine presets [--kind K] [--json]` | list the ready-made pieces a scene can be built from |
+| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
+| `ondine scenes [install \| preview]` | list, install or re-render the scenes the wallpaper selector offers |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
 | `ondine doctor` | check the wallpaper plugin, the QML module, the KWin script, the scene and the daemon |
 | `ondined` | sample signals, run the rules, stream channels over `$XDG_RUNTIME_DIR/ondine.sock` |
+
+## Presets, and a wallpaper you can see before choosing it
+
+Hand-writing a scene is the point, but starting from one is nicer. Twenty-one pieces ship as
+building blocks — five bundles of bars, four line fields, four skies, four palettes and four moods
+— and ten scenes are already composed from them.
+
+```sh
+ondine presets                    # every piece, by kind
+ondine presets --kind sky         # just the skies
+ondine combine --recipe nebula    # write that scene out and print where
+ondine combine --recipe frost --lines rain --mood pulse --activate
+```
+
+| Scene | Bars | Lines | Sky | Palette | Mood | Looks like |
+| --- | --- | --- | --- | --- | --- | --- |
+| `cachy` | cachy | topo | dust | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
+| `caustic` | rings | silk | sparse | ice | calm | rings under fine silk, cold light |
+| `nebula` | swirl | vein | nebula | aurora | night | the wide spiral, thick with faint stars |
+| `emberfall` | blades | rain | spark | ember | pulse | long blades in the rain, sparks coming off them |
+| `tide` | rings | topo | sparse | aurora | live | rings and contour lines, the calmest live scene |
+| `frost` | summit | silk | dust | ice | calm | a crown of arcs over silk, almost still |
+| `moss` | cachy | vein | sparse | mint | night | the reference bundle with veins instead of contour lines |
+| `signal` | blades | rain | dust | aurora | pulse | blades and rain that react to everything |
+| `dusk` | swirl | silk | nebula | ember | night | the spiral over ember colours, very quiet |
+| `glacier` | summit | topo | spark | ice | live | arcs above contour lines, sparks overhead |
+
+`ondine combine` writes the same `.ond` text you would write by hand, comments included: there is
+no hidden layer, `ondine check` accepts the result, and editing it afterwards is expected.
+`scripts/refresh-scenes.sh` regenerates `scenes/*.ond` from the recipes, and a test fails if a
+shipped scene and its recipe ever disagree.
+
+The wallpaper selector shows the same set as a gallery, so a scene can be judged by its picture
+instead of its name:
+
+```sh
+ondine scenes install             # build the ten shipped scenes, thumbnails included
+```
+
+That writes `${XDG_DATA_HOME:-~/.local/share}/ondine/scenes/<name>`, each with a `preview.png`
+rendered offscreen from the scene itself. *Configure Desktop and Wallpaper* then shows one tile
+per scene, the one `ondined` evaluates marked with a check. Picking a tile changes the scene that
+screen shows; `ondine activate <name>` makes the choice global, daemon included. Any scene you
+activate afterwards gets a thumbnail too, and `ondine scenes preview <name>` re-renders one after
+an edit.
 
 ## The language
 
@@ -206,16 +254,20 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 | `gpu.load` | busiest GPU, `gpu_busy_percent` (AMD/Intel) or `nvidia-smi` |
 | `media.playing` | `1` while an MPRIS player plays |
 | `focus.changed` | `1` for one tick after the active window changed |
+| `pointer.x` | cursor across the screen, `0` at the left edge, `1` at the right |
+| `pointer.y` | cursor down the screen, `0` at the top |
+| `pointer.speed` | cursor speed, two screen widths per second maps to `1`, decays in about 250 ms |
+| `pointer.active` | `1` while the desktop itself has focus, so a window in front stops the pointer |
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 
 ### Settings
 
-The wallpaper has a configuration page in System Settings, with three entries: **Scene**
-(the built scene to show; empty follows whatever `ondine activate` made current),
-**Daemon endpoint** and **Daemon socket** (both empty by default, which means the standard
-paths). The page also reports whether the daemon is running, its scene and the current
-energy, so a wallpaper that never moves says why.
+The wallpaper has a configuration page in System Settings: a gallery of every scene
+`ondine scenes install` built, with its thumbnail, then **Daemon endpoint** and **Daemon socket**
+(both empty by default, which means the standard paths). The page also reports whether the daemon
+is running, which scene it evaluates and the current energy, so a wallpaper that never moves says
+why.
 
 ### Active window
 
@@ -230,6 +282,20 @@ Enable **Ondine focus** in System Settings → Window Management → KWin Script
 script calls `org.ondine.Signals.Focus(class, caption)` each time the focused window
 changes and `ondined` turns that into a one-tick pulse. Captions stay in the daemon's
 memory and are never written to disk.
+
+### The pointer
+
+The same script reports the cursor, because only the compositor knows where it is: it calls
+`org.ondine.Signals.Pointer(x, y, active)` a few times a second while the desktop itself has
+focus, with `x` and `y` in `0..1`. `ondined` turns the movement into `pointer.speed` and lets it
+decay, so a flick is a spike and a resting cursor settles back to zero. A window in front stops
+the reports and `pointer.active` drops to `0`, which is what makes "the wallpaper reacts to my
+cursor, until I work" possible:
+
+```ond
+on pointer.speed > 0.25 { f.pulse(0.35, over: 1.2s) }
+on pointer.active > 0.5 { st.glow(0.20, over: 1s) }
+```
 
 ## How it works
 

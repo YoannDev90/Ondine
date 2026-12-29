@@ -1,8 +1,11 @@
 use clap::{Parser, Subcommand};
 use ondine_cli::activate::activate;
 use ondine_cli::build::build_scene;
-use ondine_cli::preview::run_preview;
+use ondine_cli::combine::{
+    catalogue, catalogue_json, catalogue_table, combine, recipes, CombineOptions,
+};
 use ondine_cli::kwin::install as install_kwin;
+use ondine_cli::preview::run_preview;
 use ondine_cli::signals::{run as run_signals, SignalsOptions};
 use ondine_lang::{check, parse};
 use std::path::PathBuf;
@@ -13,6 +16,24 @@ use std::process::ExitCode;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Subcommand)]
+enum ScenesAction {
+    /// Build every shipped scene into the data dir, with a thumbnail
+    Install {
+        /// Rebuild and re-render scenes that are already there
+        #[arg(long)]
+        force: bool,
+        /// Skip the thumbnail render, which needs a QML runtime
+        #[arg(long)]
+        no_preview: bool,
+    },
+    /// Re-render the thumbnail of an installed scene
+    Preview {
+        /// Scene name, as listed by `ondine scenes`
+        name: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -35,6 +56,9 @@ enum Command {
         /// Directory name under the data dir (defaults to the scene file name)
         #[arg(long)]
         name: Option<String>,
+        /// Skip the thumbnail the wallpaper selector shows
+        #[arg(long)]
+        no_preview: bool,
     },
     /// Install the KWin script that reports the active window
     InstallKwin,
@@ -43,6 +67,50 @@ enum Command {
         /// Exit 0 even when something is missing
         #[arg(long)]
         quiet: bool,
+    },
+    /// List the scenes installed for the wallpaper selector
+    Scenes {
+        #[command(subcommand)]
+        action: Option<ScenesAction>,
+    },
+    /// List the ready-made pieces a scene can be built from
+    Presets {
+        /// Only one kind: bars, lines, sky, palette or mood
+        #[arg(long)]
+        kind: Option<String>,
+        /// One JSON array instead of a table
+        #[arg(long)]
+        json: bool,
+    },
+    /// Build a scene out of ready-made pieces
+    Combine {
+        /// Start from a shipped scene: see `ondine presets`
+        #[arg(long)]
+        recipe: Option<String>,
+        /// Bars piece (default: cachy)
+        #[arg(long)]
+        bars: Option<String>,
+        /// Lines piece, or `none`
+        #[arg(long)]
+        lines: Option<String>,
+        /// Sky piece, or `none`
+        #[arg(long)]
+        sky: Option<String>,
+        /// Palette piece (default: mint)
+        #[arg(long)]
+        palette: Option<String>,
+        /// Mood piece (default: live)
+        #[arg(long)]
+        mood: Option<String>,
+        /// Scene name, also the file name
+        #[arg(long)]
+        name: Option<String>,
+        /// Where to write it (default: the data dir, under composed/)
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Build it and make it the current wallpaper
+        #[arg(long)]
+        activate: bool,
     },
     /// Print the signals the daemon feeds to scenes
     Signals {
@@ -147,11 +215,149 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Activate { scene, name } => match activate(&scene, name.as_deref()) {
+        Command::Scenes { action } => match action {
+            None => match ondine_cli::scenes::installed() {
+                Ok(scenes) if scenes.is_empty() => {
+                    println!(
+                        "no scene installed yet: run `ondine scenes install` to add the {} shipped scenes",
+                        ondine_lang::presets::RECIPES.len()
+                    );
+                    ExitCode::SUCCESS
+                }
+                Ok(scenes) => {
+                    for scene in scenes {
+                        let preview = scene
+                            .preview
+                            .as_ref()
+                            .map(|path| path.display().to_string())
+                            .unwrap_or_else(|| "no thumbnail".to_string());
+                        println!("{:<12} {}", scene.name, preview);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("ondine scenes: {error}");
+                    ExitCode::FAILURE
+                }
+            },
+            Some(ScenesAction::Install { force, no_preview }) => {
+                let options = ondine_cli::scenes::InstallOptions { force, no_preview };
+                match ondine_cli::scenes::install(&options) {
+                    Ok(installed) => {
+                        println!(
+                            "{} scenes installed, {} built, {} thumbnails",
+                            installed.scenes.len(),
+                            installed.built,
+                            installed.previews
+                        );
+                        ExitCode::SUCCESS
+                    }
+                    Err(error) => {
+                        eprintln!("ondine scenes install: {error}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
+            Some(ScenesAction::Preview { name }) => {
+                let root = match ondine_cli::scenes::scenes_root() {
+                    Ok(root) => root,
+                    Err(error) => {
+                        eprintln!("ondine scenes preview: {error}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                match ondine_cli::scenes::render_preview(&root.join(&name)) {
+                    Ok(path) => {
+                        println!("{}", path.display());
+                        ExitCode::SUCCESS
+                    }
+                    Err(error) => {
+                        eprintln!("ondine scenes preview: {error}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
+        },
+        Command::Presets { kind, json } => {
+            if json {
+                println!("{}", catalogue_json());
+                return ExitCode::SUCCESS;
+            }
+            let table = catalogue_table();
+            match kind.as_deref() {
+                None => print!("{table}"),
+                Some(kind) => {
+                    let rows: Vec<_> = catalogue()
+                        .into_iter()
+                        .chain(recipes())
+                        .filter(|row| row.kind == kind)
+                        .collect();
+                    if rows.is_empty() {
+                        eprintln!(
+                            "unknown kind `{kind}`: use bars, lines, sky, palette, mood or scene"
+                        );
+                        return ExitCode::FAILURE;
+                    }
+                    for row in rows {
+                        println!("{:<10} {}", row.name, row.summary);
+                    }
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Command::Combine {
+            recipe,
+            bars,
+            lines,
+            sky,
+            palette,
+            mood,
+            name,
+            out,
+            activate: activate_now,
+        } => {
+            let options = CombineOptions {
+                recipe,
+                bars,
+                lines,
+                sky,
+                palette,
+                mood,
+                name,
+                out,
+                activate: activate_now,
+            };
+            match combine(&options) {
+                Ok(combined) => {
+                    println!("{}", combined.path.display());
+                    if let Some(activation) = combined.activation {
+                        println!("{}", activation.link.display());
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("ondine combine: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::Activate {
+            scene,
+            name,
+            no_preview,
+        } => match activate(&scene, name.as_deref()) {
             Ok(activation) => {
                 println!("{}", activation.scene_dir.display());
                 println!("{}", activation.link.display());
                 println!("generation {}", activation.generation);
+                if !no_preview {
+                    // A missing thumbnail is cosmetic: the wallpaper selector
+                    // draws a name-only tile, so a render failure is a note.
+                    match ondine_cli::scenes::render_preview(&activation.scene_dir) {
+                        Ok(path) => println!("{}", path.display()),
+                        Err(error) => eprintln!("thumbnail skipped: {error}"),
+                    }
+                }
                 println!("ondined reloads this scene within a second");
                 ExitCode::SUCCESS
             }

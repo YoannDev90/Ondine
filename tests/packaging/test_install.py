@@ -50,9 +50,13 @@ def main() -> int:
         assert json.loads(metadata.read_text(encoding="utf-8"))["KPlugin"]["Id"] == "org.ondine.wallpaper"
         assert (prefix / "lib" / "systemd" / "user" / "ondined.service").is_file()
 
+        # Every scene in the source tree ships, and nothing else: `ondine scenes
+        # install` and the README both promise the same set.
         scenes = prefix / "share" / "ondine" / "scenes"
         shipped = sorted(scene.name for scene in scenes.glob("*.ond"))
-        assert shipped == ["cachy.ond", "swirl.ond"], f"shipped scenes: {shipped}"
+        source = sorted(scene.name for scene in (ROOT / "scenes").glob("*.ond"))
+        assert shipped == source, f"shipped scenes: {shipped}"
+        assert {"cachy.ond", "swirl.ond"} <= set(shipped), shipped
 
         kwin = prefix / "share" / "kwin" / "scripts" / "ondine-focus"
         kwin_metadata = json.loads((kwin / "metadata.json").read_text(encoding="utf-8"))

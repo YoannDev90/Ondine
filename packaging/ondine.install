@@ -1,0 +1,22 @@
+# Pacman runs these as root; they only print, since the daemon, the scenes and
+# the KWin script are per user.
+post_install() {
+    cat <<'MESSAGE'
+Ondine is installed. For each user who wants the wallpaper:
+
+  systemctl --user enable --now ondined    # the signal daemon
+  ondine scenes install                    # the shipped scenes, with thumbnails
+  ondine install-kwin                      # then enable "Ondine focus" in KWin Scripts
+
+Then right click the desktop, Configure Desktop and Wallpaper, and pick Ondine.
+MESSAGE
+}
+
+post_upgrade() {
+    cat <<'MESSAGE'
+Ondine was upgraded. Rebuild the scenes so the wallpaper selector matches the
+new presets and thumbnails:
+
+  ondine scenes install --force
+MESSAGE
+}

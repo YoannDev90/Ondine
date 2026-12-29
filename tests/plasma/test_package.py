@@ -44,7 +44,8 @@ def test_config_page_matches_the_kcfg_schema():
     aliases = set(re.findall(r"cfg_(\w+)", page))
     assert aliases == entries, f"page exposes {aliases}, schema has {entries}"
     assert "Kirigami.FormLayout" in page
-    assert "Defaults.scenesDir" in page
+    assert "SceneLibrary.scenes" in page, "the gallery is drawn from SceneLibrary"
+    assert "modelData.preview" in page, "every tile shows the scene's thumbnail"
     assert "/state" in page, "the page must report whether the daemon runs"
 
 

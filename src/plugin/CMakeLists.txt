@@ -5,6 +5,8 @@ add_library(ondine_bridge SHARED
     defaults.h
     scene_index.cpp
     scene_index.h
+    scene_library.cpp
+    scene_library.h
 )
 
 target_link_libraries(ondine_bridge PUBLIC
@@ -24,6 +26,8 @@ qt_add_qml_module(ondine_bridge
         defaults.cpp
         scene_index.h
         scene_index.cpp
+        scene_library.h
+        scene_library.cpp
     QML_FILES
         Host.qml
 )

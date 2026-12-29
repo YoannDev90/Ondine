@@ -1,0 +1,43 @@
+scene "caustic" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // many fine lines, nearly straight, drifting slowly
+  filaments as f {
+    count: 72
+    scale: 2.4
+    warp: 0.10
+    drift: 0.050
+    width: 0.007
+    opacity: 0.20
+    color: palette[0.40]
+    dust: 0.20
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  // sparse concentric rings, almost a target
+  strands 40 as s {
+    radius: -0.86 + i * 0.043
+    sweep:  2.10 + noise(i) * 0.40
+    reach:  0.05 + random(i) * 0.12
+    width:  0.0046
+    color:  palette[clamp(0.04 + i / 44, 0, 1)]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { f.pulse(0.20, over: 6s) }
+on time.day > 0.85 { f.tint(0.25, over: 30s) }
+on battery.level < 0.20 { f.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

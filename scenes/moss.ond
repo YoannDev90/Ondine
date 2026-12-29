@@ -1,0 +1,44 @@
+scene "moss" {
+  background: #05070d
+  palette: [ #eafff8, #9dffd4, #46e9b4, #16b9af, #1c5fa8, #101b30 ]
+  center: (0.60, 0.50)
+
+  // few, thick, heavily warped lines, like veins
+  filaments as f {
+    count: 16
+    scale: 0.8
+    warp: 0.70
+    drift: 0.010
+    width: 0.016
+    opacity: 0.22
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  // a tight bundle of short arcs, the reference artwork
+  strands 64 as s {
+    radius: -0.36 + i * 0.0115
+    sweep:  1.62 + noise(i) * 0.26
+    reach:  0.16 + random(i) * 0.56
+    width:  0.0030
+    color:  palette[clamp(0.06 + i / 70, 0, 1)]
+    dot:    1
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { f.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { f.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

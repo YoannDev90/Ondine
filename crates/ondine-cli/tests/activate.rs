@@ -64,7 +64,10 @@ on cpu.load > 0.8 { s.tighten(0.02, over: 2s) }
     std::fs::write(&broken, "scene \"x\" { }").unwrap();
     ondine_cli::activate::activate(&broken, None).expect_err("broken scene must fail");
     let still = std::fs::read_to_string(root.join("current/build/manifest.json")).unwrap();
-    assert!(still.contains("\"generation\": 1"), "activation was disturbed: {still}");
+    assert!(
+        still.contains("\"generation\": 1"),
+        "activation was disturbed: {still}"
+    );
     let target = std::fs::read_link(root.join("current")).unwrap();
     assert_eq!(target, Path::new("scenes").join("swirl"));
 }

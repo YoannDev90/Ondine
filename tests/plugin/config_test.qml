@@ -59,6 +59,31 @@ Item {
             if (page.children.length < 6) {
                 return root.leave(1, "the form has " + page.children.length + " rows");
             }
+
+            // The gallery is the reason this page exists: every installed scene
+            // must be a tile, with the thumbnail `ondine scenes install` made.
+            const model = page.galleryModel();
+            const names = model.map(function (entry) { return entry.name; }).join(",");
+            if (names !== ",alpha,beta") {
+                return root.leave(1, "gallery holds [" + names + "]");
+            }
+            if (!model[1].preview.startsWith("file://")) {
+                return root.leave(1, "alpha has no thumbnail in the gallery");
+            }
+            if (model[0].label === "") {
+                return root.leave(1, "the follow-activation tile needs a label");
+            }
+
+            // Picking a tile must reach the KCM as a config change.
+            let announced = 0;
+            page.configurationChanged.connect(function () { announced += 1; });
+            page.cfg_Scene = "beta";
+            if (announced !== 1) {
+                return root.leave(1, "choosing a scene announced " + announced + " changes");
+            }
+            if (page.cfg_Scene !== "beta") {
+                return root.leave(1, "cfg_Scene is " + page.cfg_Scene);
+            }
             root.leave(0);
         }
     }

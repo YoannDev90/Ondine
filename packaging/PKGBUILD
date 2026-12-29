@@ -23,6 +23,7 @@ optdepends=(
 _git="${ONDINE_GIT:-file://$startdir/..}"
 source=("$pkgname::git+$_git")
 sha256sums=('SKIP')
+install="$pkgname.install"
 
 # The package tracks the checkout it is built from, so a pull must produce a
 # new version; otherwise makepkg -si finds the previous package file, decides it

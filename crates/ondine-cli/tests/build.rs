@@ -107,7 +107,10 @@ fn no_partial_artifact_on_failure() {
     std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let error = build_scene_with_qsb(&src, &out, 0, Some(&stub)).expect_err("stub fails");
-    assert!(matches!(error, BuildError::QsbFailed { .. }), "got {error:?}");
+    assert!(
+        matches!(error, BuildError::QsbFailed { .. }),
+        "got {error:?}"
+    );
 
     let leftovers: Vec<String> = std::fs::read_dir(&out)
         .map(|entries| {
@@ -130,7 +133,11 @@ fn writes_stable_manifest_pointer() {
     let artifacts = build_scene(&src, &out, 4).expect("build should succeed");
 
     let pointer = out.join("manifest.json");
-    assert!(pointer.exists(), "no stable pointer at {}", pointer.display());
+    assert!(
+        pointer.exists(),
+        "no stable pointer at {}",
+        pointer.display()
+    );
     assert_eq!(
         std::fs::read_to_string(&pointer).unwrap(),
         std::fs::read_to_string(&artifacts.manifest_json).unwrap()

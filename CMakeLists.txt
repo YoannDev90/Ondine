@@ -48,10 +48,17 @@ if(BUILD_TESTING)
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/defaults_test.qml
     )
     add_test(
+        NAME scene_library_lists_built_scenes
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/run_library.sh
+                ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/scene_library_test.qml
+    )
+    # The page is checked against fake scenes, so the gallery has something to
+    # show and the test does not depend on what the user installed.
+    add_test(
         NAME config_page_matches_the_kcm
-        COMMAND ${CMAKE_BINARY_DIR}/bin/qmlrun
-                --platform offscreen
-                -I ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/run_library.sh
+                ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/config_test.qml
     )
 endif()
