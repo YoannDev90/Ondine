@@ -1,0 +1,50 @@
+scene "furnace" {
+  background: #0d0606
+  palette: [ #fff3e0, #ffc07a, #ff8a4c, #e0492f, #7a1f2b, #1a0b0d ]
+  center: (0.62, 0.55)
+
+  // a dense curtain, falling fast
+  filaments as f {
+    count: 70
+    scale: 2.6
+    warp: 0.03
+    drift: 0.120
+    width: 0.009
+    opacity: 0.20
+    color: palette[0.30]
+    dust: 0.35
+  }
+
+  // mid-sized stars that blink all the way out
+  stars as st {
+    count: 520
+    size: 1.10
+    brightness: 0.60
+    twinkle: 1.00
+    color: palette[0.02]
+  }
+
+  // few very long strokes, all sweeping the same way
+  strands 20 as s {
+    radius: -0.60 + i * 0.040
+    sweep:  2.80 + noise(i) * 0.50
+    reach:  0.50 + random(i) * 0.50
+    width:  0.0024
+    color:  palette[clamp(0.15 + i / 26, 0, 1)]
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.40 { s.tighten(0.08, over: 0.8s) }
+on cpu.load > 0.75 { s.pulse(0.70, over: 0.3s) }
+on ram.used > 0.85 { s.hold(0.50) }
+on ram.used < 0.80 { s.release() }
+
+on cpu.load > 0.35 { f.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { f.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { f.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }
+
+on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
+on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }

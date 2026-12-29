@@ -1,0 +1,41 @@
+scene "desert" {
+  background: #0c0806
+  palette: [ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]
+  center: (0.66, 0.54)
+
+  // wide, soft bands, few and heavily bent
+  filaments as f {
+    count: 14
+    scale: 0.8
+    warp: 0.75
+    drift: 0.012
+    width: 0.020
+    opacity: 0.15
+    color: palette[0.35]
+    dust: 0
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+
+  // nested arcs opening to one side, like a hand fan
+  strands 28 as s {
+    radius: -0.30 + i * 0.012
+    sweep:  1.20 + noise(i) * 0.90
+    reach:  0.15 + random(i) * 0.25
+    width:  0.0030
+    color:  palette[clamp(0.08 + i / 32, 0, 1)]
+  }
+}
+
+// idle: almost nothing moves, only the battery and the end of the day
+
+on battery.level < 0.15 { f.glow(0.15, over: 15s) }
+
+on time.day > 0.90 { st.tint(0.20, over: 30s) }

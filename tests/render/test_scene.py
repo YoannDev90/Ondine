@@ -1,4 +1,4 @@
-"""Geometry and palette sanity for the rendered swirl scene."""
+"""Sanity for a rendered scene that has no central motif."""
 
 import pathlib
 import subprocess
@@ -6,12 +6,12 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCENE = ROOT / "scenes" / "swirl.ond"
+SCENE = ROOT / "scenes" / "zen.ond"
 
 sys.path.insert(0, str(ROOT / "tests"))
 import pngutil  # noqa: E402
 
-CACHE = ROOT / "tests" / "render" / ".swirl"
+CACHE = ROOT / "tests" / "render" / ".scene"
 
 
 def render() -> pathlib.Path:
@@ -77,33 +77,33 @@ def ink_channels(frame, y_range, step=2, threshold=150):
 
 
 def test_scene_file_is_the_canonical_one():
-    assert SCENE.is_file(), "scenes/swirl.ond is missing"
+    assert SCENE.is_file(), "scenes/zen.ond is missing"
 
 
 def test_frame_is_not_uniform():
     colours = pngutil.distinct_colours(render(), step=6)
-    assert len(colours) > 64, f"only {len(colours)} distinct colours"
+    assert len(colours) > 16, f"only {len(colours)} distinct colours"
 
 
-def test_arcs_sit_left_of_the_open_strokes():
+def test_the_lines_reach_both_edges():
+    """No central motif: the filaments run the whole width, so neither edge is empty."""
     frame = render()
-    width, height, channels, _ = pngutil.decode(frame)
+    width, height, _, _ = pngutil.decode(frame)
     third = width // 3
     left = band_mean(frame, (0, third), (0, height))
     right = band_mean(frame, (2 * third, width), (0, height))
-    assert left > right * 1.15, f"left={left:.1f} right={right:.1f}"
+    assert left > 12 and right > 12, f"left={left:.1f} right={right:.1f}"
+    assert 0.7 < left / right < 1.4, f"left={left:.1f} right={right:.1f}"
 
 
-def test_palette_is_teal_in_the_middle_band():
+def test_the_grey_palette_stays_grey():
     frame = render()
     _, height, _, _ = pngutil.decode(frame)
-    middle = (height // 3, 2 * height // 3)
-    ink = ink_channels(frame, middle)
-    assert ink is not None, "no drawn pixels in the middle band"
+    ink = ink_channels(frame, (height // 4, 3 * height // 4))
+    assert ink is not None, "no drawn pixels in the middle of the frame"
     red, green, blue = ink
-    assert green > red * 1.4, f"not teal: {ink}"
-    assert green > 90, f"strokes too dark: {ink}"
-    assert blue > 40, f"no blue component: {ink}"
+    assert max(red, green, blue) > 60, f"strokes too dark: {ink}"
+    assert max(abs(red - green), abs(green - blue)) < 26, f"not grey: {ink}"
 
 
 def main() -> int:

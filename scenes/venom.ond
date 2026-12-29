@@ -1,0 +1,52 @@
+scene "venom" {
+  background: #060a04
+  palette: [ #f4ffe0, #c6ff6b, #7fe03a, #3f9c1f, #1c4a12, #0a1405 ]
+  center: (0.44, 0.50)
+
+  // braided lines crossing each other, dust caught in them
+  filaments as f {
+    count: 64
+    scale: 2.9
+    warp: 0.62
+    drift: 0.018
+    width: 0.007
+    opacity: 0.13
+    color: palette[0.45]
+    dust: 0.40
+  }
+
+  // mid-sized stars that blink all the way out
+  stars as st {
+    count: 520
+    size: 1.10
+    brightness: 0.60
+    twinkle: 1.00
+    color: palette[0.02]
+  }
+
+  // few very long strokes, all sweeping the same way
+  strands 20 as s {
+    radius: -0.60 + i * 0.040
+    sweep:  2.80 + noise(i) * 0.50
+    reach:  0.50 + random(i) * 0.50
+    width:  0.0024
+    color:  palette[clamp(0.15 + i / 26, 0, 1)]
+  }
+}
+
+// pulse: everything at once, the bars move with the CPU
+
+on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }
+on cpu.load > 0.90 { s.pulse(0.60, over: 0.4s) }
+
+on cpu.load > 0.55 { f.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { f.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { f.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { f.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { f.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { f.hold(0.40) }
+on ram.used < 0.80 { f.release() }
+
+on media.playing > 0.5 { st.pulse(0.40, over: 4s) }
+on focus.changed > 0.5 { st.pulse(0.30, over: 1s) }
+on pointer.active > 0.5 { st.glow(0.25, over: 2s) }

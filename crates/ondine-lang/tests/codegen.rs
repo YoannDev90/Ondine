@@ -3,7 +3,7 @@ use ondine_lang::ir::CheckedScene;
 use ondine_lang::{check, parse};
 
 const FIXTURE: &str = r##"
-scene "swirl" {
+scene "reference" {
   background: #0a0d12
   palette: [ #ffffff, #3ef0a0, #00c8a0, #00a0d0, #0a2a5a ]
   center: (0.62, 0.50)
@@ -113,11 +113,11 @@ fn qml_layer_declares_every_uniform() {
 fn manifest_json_shape() {
     let (_, generated) = build();
     let json = generated.manifest.generation(7).to_json();
-    compare_or_update("swirl72.manifest.json", &json);
+    compare_or_update("strands72.manifest.json", &json);
 }
 
 #[test]
 fn golden_glsl_matches() {
     let (_, generated) = build();
-    compare_or_update("swirl72.frag", &generated.glsl);
+    compare_or_update("strands72.frag", &generated.glsl);
 }

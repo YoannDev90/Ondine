@@ -23,9 +23,9 @@ Item {
             if (Defaults.sceneFor("") !== Defaults.sceneDir) {
                 return root.leave(1, "an empty name must follow the activated scene");
             }
-            const swirl = Defaults.sceneFor("swirl").toString();
-            if (!swirl.endsWith("/ondine/scenes/swirl/build")) {
-                return root.leave(1, "sceneFor is " + swirl);
+            const cachy = Defaults.sceneFor("cachy").toString();
+            if (!cachy.endsWith("/ondine/scenes/cachy/build")) {
+                return root.leave(1, "sceneFor is " + cachy);
             }
             if (!Defaults.endpoint.toString().startsWith("http")) {
                 return root.leave(1, "endpoint is " + Defaults.endpoint);

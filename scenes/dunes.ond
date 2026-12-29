@@ -1,0 +1,43 @@
+scene "dunes" {
+  background: #0c0806
+  palette: [ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]
+  center: (0.66, 0.54)
+
+  // a few contour lines, they bend and crawl
+  filaments as f {
+    count: 30
+    scale: 1.1
+    warp: 0.45
+    drift: 0.020
+    width: 0.012
+    opacity: 0.16
+    color: palette[0.30]
+    dust: 0
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  // straight parallel bars, no arcs at all
+  strands 34 as s {
+    radius: -0.45 + i * 0.028
+    sweep:  0.02 + noise(i) * 0.01
+    reach:  0.35 + random(i) * 0.50
+    width:  0.0026
+    color:  palette[clamp(0.05 + i / 38, 0, 1)]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { f.pulse(0.20, over: 6s) }
+on time.day > 0.85 { f.tint(0.25, over: 30s) }
+on battery.level < 0.20 { f.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

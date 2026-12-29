@@ -66,18 +66,6 @@ pub const BARS: &[Bars] = &[
 }",
     },
     Bars {
-        name: "swirl",
-        summary: "the original spiral: long strokes, wide spread",
-        body: "strands 60 as s {
-  radius: -0.92 + i * 0.031
-  sweep:  1.62 + noise(i) * 0.28
-  reach:  0.18 + random(i) * 0.58
-  width:  0.0032
-  color:  palette[clamp(0.10 + i / 66, 0, 1)]
-  dot:    1
-}",
-    },
-    Bars {
         name: "rings",
         summary: "sparse concentric rings, almost a target",
         body: "strands 40 as s {
@@ -111,6 +99,73 @@ pub const BARS: &[Bars] = &[
   color:  palette[clamp(0.20 + i / 40, 0, 1)]
 }",
     },
+    Bars {
+        name: "halo",
+        summary: "a thin ring all the way round, the barest outline",
+        body: "strands 96 as s {
+  radius: -0.90 + i * 0.014
+  sweep:  2.40 + noise(i) * 0.30
+  reach:  0.02 + random(i) * 0.10
+  width:  0.0018
+  color:  palette[clamp(0.10 + i / 100, 0, 1)]
+}",
+    },
+    Bars {
+        name: "spokes",
+        summary: "a burst of long bars leaving the centre, arcs barely begun",
+        body: "strands 120 as s {
+  radius: -0.42 + i * 0.0070
+  sweep:  0.12 + noise(i) * 0.10
+  reach:  0.35 + random(i) * 0.60
+  width:  0.0020
+  color:  palette[clamp(0.05 + i / 130, 0, 1)]
+}",
+    },
+    Bars {
+        name: "comet",
+        summary: "few very long strokes, all sweeping the same way",
+        body: "strands 20 as s {
+  radius: -0.60 + i * 0.040
+  sweep:  2.80 + noise(i) * 0.50
+  reach:  0.50 + random(i) * 0.50
+  width:  0.0024
+  color:  palette[clamp(0.15 + i / 26, 0, 1)]
+}",
+    },
+    Bars {
+        name: "fan",
+        summary: "nested arcs opening to one side, like a hand fan",
+        body: "strands 28 as s {
+  radius: -0.30 + i * 0.012
+  sweep:  1.20 + noise(i) * 0.90
+  reach:  0.15 + random(i) * 0.25
+  width:  0.0030
+  color:  palette[clamp(0.08 + i / 32, 0, 1)]
+}",
+    },
+    Bars {
+        name: "ladder",
+        summary: "straight parallel bars, no arcs at all",
+        body: "strands 34 as s {
+  radius: -0.45 + i * 0.028
+  sweep:  0.02 + noise(i) * 0.01
+  reach:  0.35 + random(i) * 0.50
+  width:  0.0026
+  color:  palette[clamp(0.05 + i / 38, 0, 1)]
+}",
+    },
+    Bars {
+        name: "corona",
+        summary: "a tight, dense ring hugging the centre",
+        body: "strands 40 as s {
+  radius: -0.10 + i * 0.005
+  sweep:  2.60 + noise(i) * 0.30
+  reach:  0.02 + random(i) * 0.06
+  width:  0.0026
+  color:  palette[clamp(0.15 + i / 44, 0, 1)]
+  dot:    1
+}",
+    },
 ];
 
 pub const LINES: &[Lines] = &[
@@ -136,8 +191,8 @@ pub const LINES: &[Lines] = &[
   scale: 2.4
   warp: 0.10
   drift: 0.050
-  width: 0.007
-  opacity: 0.20
+  width: 0.008
+  opacity: 0.26
   color: palette[0.40]
   dust: 0.20
 }",
@@ -146,13 +201,13 @@ pub const LINES: &[Lines] = &[
         name: "rain",
         summary: "a dense curtain, falling fast",
         body: "filaments as f {
-  count: 150
-  scale: 3.2
+  count: 70
+  scale: 2.6
   warp: 0.03
   drift: 0.120
-  width: 0.005
-  opacity: 0.13
-  color: palette[0.55]
+  width: 0.009
+  opacity: 0.20
+  color: palette[0.30]
   dust: 0.35
 }",
     },
@@ -166,6 +221,76 @@ pub const LINES: &[Lines] = &[
   drift: 0.010
   width: 0.016
   opacity: 0.22
+  color: palette[0.25]
+  dust: 0
+}",
+    },
+    Lines {
+        name: "contour",
+        summary: "wide, soft bands, few and heavily bent",
+        body: "filaments as f {
+  count: 14
+  scale: 0.8
+  warp: 0.75
+  drift: 0.012
+  width: 0.020
+  opacity: 0.15
+  color: palette[0.35]
+  dust: 0
+}",
+    },
+    Lines {
+        name: "grid",
+        summary: "many nearly straight lines, a fine ruled sheet",
+        body: "filaments as f {
+  count: 140
+  scale: 4.2
+  warp: 0.02
+  drift: 0.045
+  width: 0.004
+  opacity: 0.10
+  color: palette[0.55]
+  dust: 0.25
+}",
+    },
+    Lines {
+        name: "river",
+        summary: "lines that wander fast, like water finding its way",
+        body: "filaments as f {
+  count: 36
+  scale: 1.3
+  warp: 0.95
+  drift: 0.100
+  width: 0.009
+  opacity: 0.17
+  color: palette[0.30]
+  dust: 0.10
+}",
+    },
+    Lines {
+        name: "web",
+        summary: "braided lines crossing each other, dust caught in them",
+        body: "filaments as f {
+  count: 64
+  scale: 2.9
+  warp: 0.62
+  drift: 0.018
+  width: 0.007
+  opacity: 0.13
+  color: palette[0.45]
+  dust: 0.40
+}",
+    },
+    Lines {
+        name: "still",
+        summary: "a handful of thick lines that never move",
+        body: "filaments as f {
+  count: 26
+  scale: 1.0
+  warp: 0.20
+  drift: 0.0
+  width: 0.016
+  opacity: 0.28
   color: palette[0.25]
   dust: 0
 }",
@@ -217,6 +342,50 @@ pub const SKY: &[Sky] = &[
   color: palette[0.00]
 }",
     },
+    Sky {
+        name: "ash",
+        summary: "a fine grit of very small stars",
+        body: "stars as st {
+  count: 1800
+  size: 0.55
+  brightness: 0.30
+  twinkle: 0.20
+  color: palette[0.05]
+}",
+    },
+    Sky {
+        name: "beacon",
+        summary: "a few big bright stars, hard to miss",
+        body: "stars as st {
+  count: 140
+  size: 2.30
+  brightness: 0.75
+  twinkle: 0.65
+  color: palette[0.00]
+}",
+    },
+    Sky {
+        name: "haze",
+        summary: "so many faint stars they shimmer as a veil",
+        body: "stars as st {
+  count: 3200
+  size: 0.45
+  brightness: 0.32
+  twinkle: 0.85
+  color: palette[0.12]
+}",
+    },
+    Sky {
+        name: "embers",
+        summary: "mid-sized stars that blink all the way out",
+        body: "stars as st {
+  count: 520
+  size: 1.10
+  brightness: 0.60
+  twinkle: 1.00
+  color: palette[0.02]
+}",
+    },
 ];
 
 pub const PALETTES: &[Palette] = &[
@@ -247,6 +416,55 @@ pub const PALETTES: &[Palette] = &[
         background: "#04080f",
         colors: "[ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]",
         center: "(0.58, 0.50)",
+    },
+    Palette {
+        name: "sakura",
+        summary: "pink and plum over near black",
+        background: "#0d060a",
+        colors: "[ #fff0f6, #ffb3d1, #ff6fa5, #c2306f, #5a1740, #1a0a14 ]",
+        center: "(0.42, 0.46)",
+    },
+    Palette {
+        name: "dune",
+        summary: "warm sand and rust",
+        background: "#0c0806",
+        colors: "[ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]",
+        center: "(0.66, 0.54)",
+    },
+    Palette {
+        name: "abyss",
+        summary: "deep water: cyan sinking into black",
+        background: "#02080b",
+        colors: "[ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]",
+        center: "(0.50, 0.52)",
+    },
+    Palette {
+        name: "poison",
+        summary: "acid green on almost black",
+        background: "#060a04",
+        colors: "[ #f4ffe0, #c6ff6b, #7fe03a, #3f9c1f, #1c4a12, #0a1405 ]",
+        center: "(0.44, 0.50)",
+    },
+    Palette {
+        name: "royal",
+        summary: "indigo and violet with a gold note",
+        background: "#07060f",
+        colors: "[ #f6f0ff, #c8a8ff, #8a5cf0, #4a2fa8, #d8b45a, #120c22 ]",
+        center: "(0.56, 0.50)",
+    },
+    Palette {
+        name: "mono",
+        summary: "graphite and white, no colour at all",
+        background: "#0a0a0c",
+        colors: "[ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]",
+        center: "(0.50, 0.50)",
+    },
+    Palette {
+        name: "coral",
+        summary: "salmon and deep rose",
+        background: "#0b0608",
+        colors: "[ #fff0e8, #ffb08a, #ff6f61, #c73a52, #6a1f45, #180a12 ]",
+        center: "(0.60, 0.52)",
     },
 ];
 
@@ -301,6 +519,55 @@ on ram.used < 0.80 { f.release() }",
 on focus.changed > 0.5 { st.pulse(0.30, over: 1s) }
 on pointer.active > 0.5 { st.glow(0.25, over: 2s) }",
     },
+    Mood {
+        name: "idle",
+        summary: "almost nothing moves, only the battery and the end of the day",
+        bars: "",
+        lines: "on battery.level < 0.15 { f.glow(0.15, over: 15s) }",
+        sky: "on time.day > 0.90 { st.tint(0.20, over: 30s) }",
+    },
+    Mood {
+        name: "storm",
+        summary: "everything at full strength, no easing left",
+        bars: "on cpu.load > 0.40 { s.tighten(0.08, over: 0.8s) }
+on cpu.load > 0.75 { s.pulse(0.70, over: 0.3s) }
+on ram.used > 0.85 { s.hold(0.50) }
+on ram.used < 0.80 { s.release() }",
+        lines: "on cpu.load > 0.35 { f.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { f.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { f.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }",
+        sky: "on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
+on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }",
+    },
+    Mood {
+        name: "work",
+        summary: "the machine only: cpu, memory, disk and gpu",
+        bars: "on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }",
+        lines: "on cpu.load > 0.50 { f.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { f.glow(0.35, over: 3s) }
+on disk.used > 0.85 { f.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { f.pulse(0.25, over: 2s) }",
+        sky: "on cpu.load > 0.70 { st.pulse(0.15, over: 4s) }",
+    },
+    Mood {
+        name: "focus",
+        summary: "the pointer and the window, nothing else",
+        bars: "on pointer.speed > 0.25 { s.pulse(0.25, over: 1s) }",
+        lines: "on pointer.speed > 0.20 { f.glow(0.30, over: 0.8s) }
+on focus.changed > 0.5 { f.pulse(0.20, over: 1.5s) }",
+        sky: "on pointer.active > 0.5 { st.glow(0.18, over: 1s) }
+on focus.changed > 0.5 { st.pulse(0.25, over: 1.5s) }",
+    },
+    Mood {
+        name: "listener",
+        summary: "sound drives it: volume and whatever is playing",
+        bars: "on audio.volume > 0.50 { s.pulse(0.30, over: 0.5s) }",
+        lines: "on audio.volume > 0.40 { f.pulse(0.40, over: 0.6s) }
+on media.playing > 0.5 { f.pulse(0.30, over: 3s) }",
+        sky: "on media.playing > 0.5 { st.pulse(0.45, over: 3s) }
+on audio.volume > 0.70 { st.glow(0.25, over: 1s) }",
+    },
 ];
 
 /// One of the scenes the engine ships: a name to combine, a summary for the
@@ -338,8 +605,8 @@ pub const RECIPES: &[Recipe] = &[
     },
     Recipe {
         name: "nebula",
-        summary: "the wide spiral, thick with faint stars",
-        bars: Some("swirl"),
+        summary: "a thin ring in thick stars, green fading to violet",
+        bars: Some("halo"),
         lines: Some("vein"),
         sky: Some("nebula"),
         palette: "aurora",
@@ -392,8 +659,8 @@ pub const RECIPES: &[Recipe] = &[
     },
     Recipe {
         name: "dusk",
-        summary: "the spiral over ember colours, very quiet",
-        bars: Some("swirl"),
+        summary: "a fan of arcs over ember colours, very quiet",
+        bars: Some("fan"),
         lines: Some("silk"),
         sky: Some("nebula"),
         palette: "ember",
@@ -407,6 +674,204 @@ pub const RECIPES: &[Recipe] = &[
         sky: Some("spark"),
         palette: "ice",
         mood: "live",
+    },
+    Recipe {
+        name: "polaris",
+        summary: "a still crown over deep water, a few stars you can name",
+        bars: Some("summit"),
+        lines: Some("still"),
+        sky: Some("beacon"),
+        palette: "abyss",
+        mood: "night",
+    },
+    Recipe {
+        name: "sakura",
+        summary: "no motif at all: fine silk over ash-pink dust",
+        bars: None,
+        lines: Some("silk"),
+        sky: Some("ash"),
+        palette: "sakura",
+        mood: "calm",
+    },
+    Recipe {
+        name: "dunes",
+        summary: "parallel bars like ridges, warm contour lines behind",
+        bars: Some("ladder"),
+        lines: Some("topo"),
+        sky: Some("sparse"),
+        palette: "dune",
+        mood: "calm",
+    },
+    Recipe {
+        name: "sunspot",
+        summary: "a tight corona in a river of light, the loudest scene",
+        bars: Some("corona"),
+        lines: Some("river"),
+        sky: Some("spark"),
+        palette: "ember",
+        mood: "storm",
+    },
+    Recipe {
+        name: "graphite",
+        summary: "a grey burst over a ruled sheet, only the machine moves it",
+        bars: Some("spokes"),
+        lines: Some("grid"),
+        sky: Some("ash"),
+        palette: "mono",
+        mood: "work",
+    },
+    Recipe {
+        name: "venom",
+        summary: "acid comets crossing a web, embers blinking out",
+        bars: Some("comet"),
+        lines: Some("web"),
+        sky: Some("embers"),
+        palette: "poison",
+        mood: "pulse",
+    },
+    Recipe {
+        name: "orchid",
+        summary: "wide soft bands and no motif, it answers to music",
+        bars: None,
+        lines: Some("contour"),
+        sky: Some("haze"),
+        palette: "sakura",
+        mood: "listener",
+    },
+    Recipe {
+        name: "midnight",
+        summary: "a violet halo around the centre, gold in the stars",
+        bars: Some("halo"),
+        lines: Some("vein"),
+        sky: Some("nebula"),
+        palette: "royal",
+        mood: "night",
+    },
+    Recipe {
+        name: "desert",
+        summary: "a fan opening on sand, contour lines crawling",
+        bars: Some("fan"),
+        lines: Some("contour"),
+        sky: Some("dust"),
+        palette: "dune",
+        mood: "idle",
+    },
+    Recipe {
+        name: "circuit",
+        summary: "a ladder over a fine grid, it follows the pointer",
+        bars: Some("ladder"),
+        lines: Some("grid"),
+        sky: Some("ash"),
+        palette: "abyss",
+        mood: "focus",
+    },
+    Recipe {
+        name: "halcyon",
+        summary: "a thin ring over silk, big stars, nothing in a hurry",
+        bars: Some("halo"),
+        lines: Some("silk"),
+        sky: Some("beacon"),
+        palette: "ice",
+        mood: "calm",
+    },
+    Recipe {
+        name: "solar",
+        summary: "a corona with fixed lines, sparks coming off it",
+        bars: Some("corona"),
+        lines: Some("still"),
+        sky: Some("spark"),
+        palette: "ember",
+        mood: "live",
+    },
+    Recipe {
+        name: "monsoon",
+        summary: "rain and haze, no motif, everything reacts at once",
+        bars: None,
+        lines: Some("rain"),
+        sky: Some("haze"),
+        palette: "ice",
+        mood: "storm",
+    },
+    Recipe {
+        name: "reef",
+        summary: "a fan under wandering lines, embers in coral light",
+        bars: Some("fan"),
+        lines: Some("river"),
+        sky: Some("embers"),
+        palette: "coral",
+        mood: "listener",
+    },
+    Recipe {
+        name: "prism",
+        summary: "blades over a grid in violet and gold",
+        bars: Some("blades"),
+        lines: Some("grid"),
+        sky: Some("spark"),
+        palette: "royal",
+        mood: "live",
+    },
+    Recipe {
+        name: "zen",
+        summary: "a few thick lines and a few stars, almost frozen",
+        bars: None,
+        lines: Some("still"),
+        sky: Some("sparse"),
+        palette: "mono",
+        mood: "idle",
+    },
+    Recipe {
+        name: "bloom",
+        summary: "concentric rings with wide pink bands between them",
+        bars: Some("rings"),
+        lines: Some("contour"),
+        sky: Some("ash"),
+        palette: "sakura",
+        mood: "calm",
+    },
+    Recipe {
+        name: "harbor",
+        summary: "a ladder in the rain, dust behind, tied to the machine",
+        bars: Some("ladder"),
+        lines: Some("rain"),
+        sky: Some("dust"),
+        palette: "abyss",
+        mood: "work",
+    },
+    Recipe {
+        name: "furnace",
+        summary: "comets through rain, embers blinking, nothing calm",
+        bars: Some("comet"),
+        lines: Some("rain"),
+        sky: Some("embers"),
+        palette: "ember",
+        mood: "storm",
+    },
+    Recipe {
+        name: "vellum",
+        summary: "silk on sand, no motif, the quietest of the lot",
+        bars: None,
+        lines: Some("silk"),
+        sky: Some("dust"),
+        palette: "dune",
+        mood: "idle",
+    },
+    Recipe {
+        name: "strobe",
+        summary: "blades in a web of acid green, sparks everywhere",
+        bars: Some("blades"),
+        lines: Some("web"),
+        sky: Some("spark"),
+        palette: "poison",
+        mood: "pulse",
+    },
+    Recipe {
+        name: "quiet",
+        summary: "a short crown, thick fixed lines, very few stars",
+        bars: Some("summit"),
+        lines: Some("still"),
+        sky: Some("sparse"),
+        palette: "mono",
+        mood: "idle",
     },
 ];
 

@@ -9,8 +9,8 @@ scene "caustic" {
     scale: 2.4
     warp: 0.10
     drift: 0.050
-    width: 0.007
-    opacity: 0.20
+    width: 0.008
+    opacity: 0.26
     color: palette[0.40]
     dust: 0.20
   }

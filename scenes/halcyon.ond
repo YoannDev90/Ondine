@@ -1,0 +1,43 @@
+scene "halcyon" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // many fine lines, nearly straight, drifting slowly
+  filaments as f {
+    count: 72
+    scale: 2.4
+    warp: 0.10
+    drift: 0.050
+    width: 0.008
+    opacity: 0.26
+    color: palette[0.40]
+    dust: 0.20
+  }
+
+  // a few big bright stars, hard to miss
+  stars as st {
+    count: 140
+    size: 2.30
+    brightness: 0.75
+    twinkle: 0.65
+    color: palette[0.00]
+  }
+
+  // a thin ring all the way round, the barest outline
+  strands 96 as s {
+    radius: -0.90 + i * 0.014
+    sweep:  2.40 + noise(i) * 0.30
+    reach:  0.02 + random(i) * 0.10
+    width:  0.0018
+    color:  palette[clamp(0.10 + i / 100, 0, 1)]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { f.pulse(0.20, over: 6s) }
+on time.day > 0.85 { f.tint(0.25, over: 30s) }
+on battery.level < 0.20 { f.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

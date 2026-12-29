@@ -1,0 +1,43 @@
+scene "midnight" {
+  background: #07060f
+  palette: [ #f6f0ff, #c8a8ff, #8a5cf0, #4a2fa8, #d8b45a, #120c22 ]
+  center: (0.56, 0.50)
+
+  // few, thick, heavily warped lines, like veins
+  filaments as f {
+    count: 16
+    scale: 0.8
+    warp: 0.70
+    drift: 0.010
+    width: 0.016
+    opacity: 0.22
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // a thick, faint field that shimmers as a whole
+  stars as st {
+    count: 2400
+    size: 0.70
+    brightness: 0.34
+    twinkle: 0.60
+    color: palette[0.10]
+  }
+
+  // a thin ring all the way round, the barest outline
+  strands 96 as s {
+    radius: -0.90 + i * 0.014
+    sweep:  2.40 + noise(i) * 0.30
+    reach:  0.02 + random(i) * 0.10
+    width:  0.0018
+    color:  palette[clamp(0.10 + i / 100, 0, 1)]
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { f.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { f.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

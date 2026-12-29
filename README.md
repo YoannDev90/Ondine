@@ -5,24 +5,38 @@ language, a daemon watches the machine, and the wallpaper moves with it. No vide
 wallpaper is generated live by a shader, so it reacts to signals instead of looping.
 
 ```ond
-scene "swirl" {
-  background: #070b10
-  palette: [ #d8fff4, #3ef0a0, #00c8a0, #00a0d0, #123a7a ]
+scene "cachy" {
+  background: #05070d
+  palette: [ #eafff8, #9dffd4, #46e9b4, #16b9af, #1c5fa8, #101b30 ]
   center: (0.60, 0.50)
 
-  strands 60 as s {
-    radius: -0.92 + i * 0.031        // ring position, from -1 to 1
-    sweep:  1.62 + noise(i) * 0.28   // how far each arc wraps
-    reach:  0.18 + random(i) * 0.58  // length of the straight part
-    width:  0.0032
-    color:  palette[clamp(0.10 + i / 66, 0, 1)]
+  filaments as f {                 // thin lines, level sets of a drifting field
+    count: 30
+    scale: 1.1
+    warp: 0.45
+    drift: 0.020
+    width: 0.012
+    opacity: 0.16
+    color: palette[0.30]
+    dust: 0
+  }
+
+  strands 64 as s {                // the central motif, and it is optional
+    radius: -0.36 + i * 0.0115     // ring position, from -1 to 1
+    sweep:  1.62 + noise(i) * 0.26 // how far each arc wraps
+    reach:  0.16 + random(i) * 0.56 // length of the straight part
+    width:  0.0030
+    color:  palette[clamp(0.06 + i / 70, 0, 1)]
     dot:    1
   }
 }
 
-on cpu.load > 0.8 { s.tighten(0.03, over: 2s) }
-on ram.used > 0.9 { s.pulse(0.10, over: 600ms, ease: out_cubic) }
+on cpu.load > 0.55 { f.pulse(0.45, over: 3s) }
+on pointer.speed > 0.25 { f.pulse(0.35, over: 1.2s) }
 ```
+
+A scene can also be the two luminous layers alone: leave the `strands` family out, or pass
+`--bars none` to `ondine combine`, and the wallpaper has no central motif at all.
 
 ## Status
 
@@ -78,9 +92,9 @@ kquitapp6 systemsettings && systemsettings &   # the page is loaded by System Se
 
 ```
 ondine/
-  scenes/swirl/build/   compiled artifacts and manifest.json
-  scenes/swirl/scene.ond  the source, which ondined runs
-  current -> scenes/swirl
+  scenes/cachy/build/     compiled artifacts and manifest.json
+  scenes/cachy/scene.ond  the source, which ondined runs
+  current -> scenes/cachy
 ```
 
 The wallpaper reads `current/build/manifest.json` and `ondined` reads `current/scene.ond`, so
@@ -117,7 +131,7 @@ Two things no script can do for you:
 - A running plasmashell may still hold the previous wallpaper package. `ondine update` restarts
   it, but if the gallery looks stale, do it once by hand.
 
-Afterwards, `ondine signals` should print 17 lines and `ondine scenes` the ten scenes, each with
+Afterwards, `ondine signals` should print 17 lines and `ondine scenes` the thirty-two scenes, each with
 its thumbnail.
 
 ## Build and test from source
@@ -153,9 +167,10 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Twenty-one pieces ship as
-building blocks — five bundles of bars, four line fields, four skies, four palettes and four moods
-— and ten scenes are already composed from them.
+Hand-writing a scene is the point, but starting from one is nicer. Forty-seven pieces ship as
+building blocks — ten bundles of bars, nine line fields, eight skies, eleven palettes and nine
+moods — and thirty-two scenes are already composed from them. Every piece mixes with every other,
+and the layers are all optional, so the central motif can be left out entirely.
 
 ```sh
 ondine presets                    # every piece, by kind
@@ -168,14 +183,36 @@ ondine combine --recipe frost --lines rain --mood pulse --activate
 | --- | --- | --- | --- | --- | --- | --- |
 | `cachy` | cachy | topo | dust | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
 | `caustic` | rings | silk | sparse | ice | calm | rings under fine silk, cold light |
-| `nebula` | swirl | vein | nebula | aurora | night | the wide spiral, thick with faint stars |
+| `nebula` | halo | vein | nebula | aurora | night | a thin ring in thick stars, green fading to violet |
 | `emberfall` | blades | rain | spark | ember | pulse | long blades in the rain, sparks coming off them |
 | `tide` | rings | topo | sparse | aurora | live | rings and contour lines, the calmest live scene |
 | `frost` | summit | silk | dust | ice | calm | a crown of arcs over silk, almost still |
 | `moss` | cachy | vein | sparse | mint | night | the reference bundle with veins instead of contour lines |
 | `signal` | blades | rain | dust | aurora | pulse | blades and rain that react to everything |
-| `dusk` | swirl | silk | nebula | ember | night | the spiral over ember colours, very quiet |
+| `dusk` | fan | silk | nebula | ember | night | a fan of arcs over ember colours, very quiet |
 | `glacier` | summit | topo | spark | ice | live | arcs above contour lines, sparks overhead |
+| `polaris` | summit | still | beacon | abyss | night | a still crown over deep water, a few stars you can name |
+| `sakura` | — | silk | ash | sakura | calm | no motif at all: fine silk over ash-pink dust |
+| `dunes` | ladder | topo | sparse | dune | calm | parallel bars like ridges, warm contour lines behind |
+| `sunspot` | corona | river | spark | ember | storm | a tight corona in a river of light, the loudest scene |
+| `graphite` | spokes | grid | ash | mono | work | a grey burst over a ruled sheet, only the machine moves it |
+| `venom` | comet | web | embers | poison | pulse | acid comets crossing a web, embers blinking out |
+| `orchid` | — | contour | haze | sakura | listener | wide soft bands and no motif, it answers to music |
+| `midnight` | halo | vein | nebula | royal | night | a violet halo around the centre, gold in the stars |
+| `desert` | fan | contour | dust | dune | idle | a fan opening on sand, contour lines crawling |
+| `circuit` | ladder | grid | ash | abyss | focus | a ladder over a fine grid, it follows the pointer |
+| `halcyon` | halo | silk | beacon | ice | calm | a thin ring over silk, big stars, nothing in a hurry |
+| `solar` | corona | still | spark | ember | live | a corona with fixed lines, sparks coming off it |
+| `monsoon` | — | rain | haze | ice | storm | rain and haze, no motif, everything reacts at once |
+| `reef` | fan | river | embers | coral | listener | a fan under wandering lines, embers in coral light |
+| `prism` | blades | grid | spark | royal | live | blades over a grid in violet and gold |
+| `zen` | — | still | sparse | mono | idle | a few thick lines and a few stars, almost frozen |
+| `bloom` | rings | contour | ash | sakura | calm | concentric rings with wide pink bands between them |
+| `harbor` | ladder | rain | dust | abyss | work | a ladder in the rain, dust behind, tied to the machine |
+| `furnace` | comet | rain | embers | ember | storm | comets through rain, embers blinking, nothing calm |
+| `vellum` | — | silk | dust | dune | idle | silk on sand, no motif, the quietest of the lot |
+| `strobe` | blades | web | spark | poison | pulse | blades in a web of acid green, sparks everywhere |
+| `quiet` | summit | still | sparse | mono | idle | a short crown, thick fixed lines, very few stars |
 
 `ondine combine` writes the same `.ond` text you would write by hand, comments included: there is
 no hidden layer, `ondine check` accepts the result, and editing it afterwards is expected.
@@ -186,7 +223,7 @@ The wallpaper selector shows the same set as a gallery, so a scene can be judged
 instead of its name:
 
 ```sh
-ondine scenes install             # build the ten shipped scenes, thumbnails included
+ondine scenes install             # build the thirty-two shipped scenes, thumbnails included
 ```
 
 That writes `${XDG_DATA_HOME:-~/.local/share}/ondine/scenes/<name>`, each with a `preview.png`
@@ -394,7 +431,8 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
   frames move (`crates/ondine-cli/tests/`).
 - The QML bridge test (`scripts/test-plugin.sh`, `tests/plugin/`).
 - The wallpaper package plus a host render under Xvfb (`tests/plasma/`).
-- Scene geometry and palette checks (`tests/render/test_swirl.py`).
+- Scene geometry and palette checks (`tests/render/test_scene.py`, on a scene with no
+  central motif).
 - An installed prefix must be able to render (`tests/packaging/test_install.py`).
 
 ## Adding a signal

@@ -1,0 +1,43 @@
+scene "polaris" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // a handful of thick lines that never move
+  filaments as f {
+    count: 26
+    scale: 1.0
+    warp: 0.20
+    drift: 0.0
+    width: 0.016
+    opacity: 0.28
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // a few big bright stars, hard to miss
+  stars as st {
+    count: 140
+    size: 2.30
+    brightness: 0.75
+    twinkle: 0.65
+    color: palette[0.00]
+  }
+
+  // a short crown of arcs high on the frame
+  strands 36 as s {
+    radius: 0.10 + i * 0.021
+    sweep:  1.05 + noise(i) * 0.22
+    reach:  0.20 + random(i) * 0.40
+    width:  0.0034
+    color:  palette[clamp(0.20 + i / 40, 0, 1)]
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { f.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { f.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

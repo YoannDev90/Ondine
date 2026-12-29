@@ -7,9 +7,6 @@ use ondine_lang::{check, parse};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// Scenes written by hand rather than composed from a recipe.
-const HAND_WRITTEN: [&str; 1] = ["swirl"];
-
 fn scenes_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenes")
 }
@@ -44,9 +41,6 @@ fn every_preset_has_a_unique_name() {
     }
     let recipes: HashSet<&str> = RECIPES.iter().map(|recipe| recipe.name).collect();
     assert_eq!(recipes.len(), RECIPES.len(), "duplicate scene name");
-    for name in HAND_WRITTEN {
-        assert!(!recipes.contains(name), "{name} is hand written");
-    }
 }
 
 #[test]
@@ -134,8 +128,8 @@ fn the_scenes_directory_holds_nothing_unknown() {
             .and_then(|stem| stem.to_str())
             .expect("file name");
         assert!(
-            presets::recipe(stem).is_some() || HAND_WRITTEN.contains(&stem),
-            "{} is neither a recipe nor hand written",
+            presets::recipe(stem).is_some(),
+            "{} is not a recipe: run scripts/refresh-scenes.sh",
             path.display()
         );
     }

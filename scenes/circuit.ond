@@ -1,0 +1,45 @@
+scene "circuit" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // many nearly straight lines, a fine ruled sheet
+  filaments as f {
+    count: 140
+    scale: 4.2
+    warp: 0.02
+    drift: 0.045
+    width: 0.004
+    opacity: 0.10
+    color: palette[0.55]
+    dust: 0.25
+  }
+
+  // a fine grit of very small stars
+  stars as st {
+    count: 1800
+    size: 0.55
+    brightness: 0.30
+    twinkle: 0.20
+    color: palette[0.05]
+  }
+
+  // straight parallel bars, no arcs at all
+  strands 34 as s {
+    radius: -0.45 + i * 0.028
+    sweep:  0.02 + noise(i) * 0.01
+    reach:  0.35 + random(i) * 0.50
+    width:  0.0026
+    color:  palette[clamp(0.05 + i / 38, 0, 1)]
+  }
+}
+
+// focus: the pointer and the window, nothing else
+
+on pointer.speed > 0.25 { s.pulse(0.25, over: 1s) }
+
+on pointer.speed > 0.20 { f.glow(0.30, over: 0.8s) }
+on focus.changed > 0.5 { f.pulse(0.20, over: 1.5s) }
+
+on pointer.active > 0.5 { st.glow(0.18, over: 1s) }
+on focus.changed > 0.5 { st.pulse(0.25, over: 1.5s) }

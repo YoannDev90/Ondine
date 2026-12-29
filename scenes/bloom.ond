@@ -1,0 +1,43 @@
+scene "bloom" {
+  background: #0d060a
+  palette: [ #fff0f6, #ffb3d1, #ff6fa5, #c2306f, #5a1740, #1a0a14 ]
+  center: (0.42, 0.46)
+
+  // wide, soft bands, few and heavily bent
+  filaments as f {
+    count: 14
+    scale: 0.8
+    warp: 0.75
+    drift: 0.012
+    width: 0.020
+    opacity: 0.15
+    color: palette[0.35]
+    dust: 0
+  }
+
+  // a fine grit of very small stars
+  stars as st {
+    count: 1800
+    size: 0.55
+    brightness: 0.30
+    twinkle: 0.20
+    color: palette[0.05]
+  }
+
+  // sparse concentric rings, almost a target
+  strands 40 as s {
+    radius: -0.86 + i * 0.043
+    sweep:  2.10 + noise(i) * 0.40
+    reach:  0.05 + random(i) * 0.12
+    width:  0.0046
+    color:  palette[clamp(0.04 + i / 44, 0, 1)]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { f.pulse(0.20, over: 6s) }
+on time.day > 0.85 { f.tint(0.25, over: 30s) }
+on battery.level < 0.20 { f.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

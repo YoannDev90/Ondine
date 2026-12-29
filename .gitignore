@@ -12,7 +12,7 @@
 # python caches
 __pycache__/
 /demo/
-/tests/render/.swirl/
+/tests/render/.scene/
 
 # makepkg working copies
 /packaging/src/

@@ -1,0 +1,41 @@
+scene "quiet" {
+  background: #0a0a0c
+  palette: [ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]
+  center: (0.50, 0.50)
+
+  // a handful of thick lines that never move
+  filaments as f {
+    count: 26
+    scale: 1.0
+    warp: 0.20
+    drift: 0.0
+    width: 0.016
+    opacity: 0.28
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  // a short crown of arcs high on the frame
+  strands 36 as s {
+    radius: 0.10 + i * 0.021
+    sweep:  1.05 + noise(i) * 0.22
+    reach:  0.20 + random(i) * 0.40
+    width:  0.0034
+    color:  palette[clamp(0.20 + i / 40, 0, 1)]
+  }
+}
+
+// idle: almost nothing moves, only the battery and the end of the day
+
+on battery.level < 0.15 { f.glow(0.15, over: 15s) }
+
+on time.day > 0.90 { st.tint(0.20, over: 30s) }

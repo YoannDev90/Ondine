@@ -1,0 +1,32 @@
+scene "vellum" {
+  background: #0c0806
+  palette: [ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]
+  center: (0.66, 0.54)
+
+  // many fine lines, nearly straight, drifting slowly
+  filaments as f {
+    count: 72
+    scale: 2.4
+    warp: 0.10
+    drift: 0.050
+    width: 0.008
+    opacity: 0.26
+    color: palette[0.40]
+    dust: 0.20
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+}
+
+// idle: almost nothing moves, only the battery and the end of the day
+
+on battery.level < 0.15 { f.glow(0.15, over: 15s) }
+
+on time.day > 0.90 { st.tint(0.20, over: 30s) }

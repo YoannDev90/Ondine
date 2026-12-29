@@ -1,0 +1,46 @@
+scene "harbor" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // a dense curtain, falling fast
+  filaments as f {
+    count: 70
+    scale: 2.6
+    warp: 0.03
+    drift: 0.120
+    width: 0.009
+    opacity: 0.20
+    color: palette[0.30]
+    dust: 0.35
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+
+  // straight parallel bars, no arcs at all
+  strands 34 as s {
+    radius: -0.45 + i * 0.028
+    sweep:  0.02 + noise(i) * 0.01
+    reach:  0.35 + random(i) * 0.50
+    width:  0.0026
+    color:  palette[clamp(0.05 + i / 38, 0, 1)]
+  }
+}
+
+// work: the machine only: cpu, memory, disk and gpu
+
+on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }
+
+on cpu.load > 0.50 { f.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { f.glow(0.35, over: 3s) }
+on disk.used > 0.85 { f.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { f.pulse(0.25, over: 2s) }
+
+on cpu.load > 0.70 { st.pulse(0.15, over: 4s) }

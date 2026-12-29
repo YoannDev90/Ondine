@@ -90,9 +90,9 @@ on cpu.load > 0.8 { s.tighten(0.02, over: 2s) }
     assert!(message.contains("scenes"), "{message}");
 
     // The name lookup covers both layouts: the sources and the installed copy.
-    let resolved = ondine_cli::activate::resolve_name("swirl").expect("swirl resolves");
+    let resolved = ondine_cli::activate::resolve_name("cachy").expect("cachy resolves");
     assert!(
-        resolved.ends_with("swirl.ond") || resolved.ends_with("swirl/scene.ond"),
+        resolved.ends_with("cachy.ond") || resolved.ends_with("cachy/scene.ond"),
         "{}",
         resolved.display()
     );

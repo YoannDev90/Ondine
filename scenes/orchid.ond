@@ -1,0 +1,34 @@
+scene "orchid" {
+  background: #0d060a
+  palette: [ #fff0f6, #ffb3d1, #ff6fa5, #c2306f, #5a1740, #1a0a14 ]
+  center: (0.42, 0.46)
+
+  // wide, soft bands, few and heavily bent
+  filaments as f {
+    count: 14
+    scale: 0.8
+    warp: 0.75
+    drift: 0.012
+    width: 0.020
+    opacity: 0.15
+    color: palette[0.35]
+    dust: 0
+  }
+
+  // so many faint stars they shimmer as a veil
+  stars as st {
+    count: 3200
+    size: 0.45
+    brightness: 0.32
+    twinkle: 0.85
+    color: palette[0.12]
+  }
+}
+
+// listener: sound drives it: volume and whatever is playing
+
+on audio.volume > 0.40 { f.pulse(0.40, over: 0.6s) }
+on media.playing > 0.5 { f.pulse(0.30, over: 3s) }
+
+on media.playing > 0.5 { st.pulse(0.45, over: 3s) }
+on audio.volume > 0.70 { st.glow(0.25, over: 1s) }

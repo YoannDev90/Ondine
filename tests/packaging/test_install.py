@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCENE = ROOT / "scenes" / "swirl.ond"
+SCENE = ROOT / "scenes" / "cachy.ond"
 
 
 def have(name, extra=()):
@@ -56,7 +56,7 @@ def main() -> int:
         shipped = sorted(scene.name for scene in scenes.glob("*.ond"))
         source = sorted(scene.name for scene in (ROOT / "scenes").glob("*.ond"))
         assert shipped == source, f"shipped scenes: {shipped}"
-        assert {"cachy.ond", "swirl.ond"} <= set(shipped), shipped
+        assert {"cachy.ond", "vellum.ond"} <= set(shipped), shipped
 
         kwin = prefix / "share" / "kwin" / "scripts" / "ondine-focus"
         kwin_metadata = json.loads((kwin / "metadata.json").read_text(encoding="utf-8"))

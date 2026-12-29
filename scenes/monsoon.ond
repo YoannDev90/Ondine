@@ -1,0 +1,36 @@
+scene "monsoon" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // a dense curtain, falling fast
+  filaments as f {
+    count: 70
+    scale: 2.6
+    warp: 0.03
+    drift: 0.120
+    width: 0.009
+    opacity: 0.20
+    color: palette[0.30]
+    dust: 0.35
+  }
+
+  // so many faint stars they shimmer as a veil
+  stars as st {
+    count: 3200
+    size: 0.45
+    brightness: 0.32
+    twinkle: 0.85
+    color: palette[0.12]
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.35 { f.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { f.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { f.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }
+
+on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
+on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }

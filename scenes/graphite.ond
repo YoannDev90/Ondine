@@ -1,0 +1,46 @@
+scene "graphite" {
+  background: #0a0a0c
+  palette: [ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]
+  center: (0.50, 0.50)
+
+  // many nearly straight lines, a fine ruled sheet
+  filaments as f {
+    count: 140
+    scale: 4.2
+    warp: 0.02
+    drift: 0.045
+    width: 0.004
+    opacity: 0.10
+    color: palette[0.55]
+    dust: 0.25
+  }
+
+  // a fine grit of very small stars
+  stars as st {
+    count: 1800
+    size: 0.55
+    brightness: 0.30
+    twinkle: 0.20
+    color: palette[0.05]
+  }
+
+  // a burst of long bars leaving the centre, arcs barely begun
+  strands 120 as s {
+    radius: -0.42 + i * 0.0070
+    sweep:  0.12 + noise(i) * 0.10
+    reach:  0.35 + random(i) * 0.60
+    width:  0.0020
+    color:  palette[clamp(0.05 + i / 130, 0, 1)]
+  }
+}
+
+// work: the machine only: cpu, memory, disk and gpu
+
+on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }
+
+on cpu.load > 0.50 { f.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { f.glow(0.35, over: 3s) }
+on disk.used > 0.85 { f.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { f.pulse(0.25, over: 2s) }
+
+on cpu.load > 0.70 { st.pulse(0.15, over: 4s) }

@@ -1,0 +1,53 @@
+scene "strobe" {
+  background: #060a04
+  palette: [ #f4ffe0, #c6ff6b, #7fe03a, #3f9c1f, #1c4a12, #0a1405 ]
+  center: (0.44, 0.50)
+
+  // braided lines crossing each other, dust caught in them
+  filaments as f {
+    count: 64
+    scale: 2.9
+    warp: 0.62
+    drift: 0.018
+    width: 0.007
+    opacity: 0.13
+    color: palette[0.45]
+    dust: 0.40
+  }
+
+  // bright sparks blinking out of step
+  stars as st {
+    count: 700
+    size: 1.70
+    brightness: 0.62
+    twinkle: 0.90
+    color: palette[0.00]
+  }
+
+  // many thin blades, longer and faster than the bundle
+  strands 84 as s {
+    radius: -0.30 + i * 0.0085
+    sweep:  1.30 + noise(i) * 0.20
+    reach:  0.30 + random(i) * 0.55
+    width:  0.0022
+    color:  palette[clamp(0.10 + i / 92, 0, 1)]
+    dot:    1
+  }
+}
+
+// pulse: everything at once, the bars move with the CPU
+
+on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }
+on cpu.load > 0.90 { s.pulse(0.60, over: 0.4s) }
+
+on cpu.load > 0.55 { f.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { f.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { f.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { f.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { f.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { f.hold(0.40) }
+on ram.used < 0.80 { f.release() }
+
+on media.playing > 0.5 { st.pulse(0.40, over: 4s) }
+on focus.changed > 0.5 { st.pulse(0.30, over: 1s) }
+on pointer.active > 0.5 { st.glow(0.25, over: 2s) }
