@@ -48,8 +48,8 @@ ondine install-kwin                       # then enable "Ondine focus" in KWin S
 package version follows the commit (`0.1.0.r12.g7b60cf7`), so a pull always produces a new build;
 without that, `makepkg -si` finds the previous package file and reinstalls it. Force a rebuild with
 `makepkg -f -si` if you ever need to. It builds `--locked` from `Cargo.lock` and needs the network
-the first time for crates. Scenes land in `/usr/share/ondine/scenes`, so
-`ondine activate /usr/share/ondine/scenes/cachy.ond` works from anywhere.
+the first time for crates. Scenes land in `/usr/share/ondine/scenes`, so `ondine activate cachy`
+works from anywhere.
 
 Then: right click the desktop, *Configure Desktop and Wallpaper*, open the **Type** list and pick
 **Ondine**.
@@ -187,6 +187,24 @@ per scene, the one `ondined` evaluates marked with a check. Picking a tile chang
 screen shows; `ondine activate <name>` makes the choice global, daemon included. Any scene you
 activate afterwards gets a thumbnail too, and `ondine scenes preview <name>` re-renders one after
 an edit.
+
+Thumbnails are rendered by the Qt 6 `qml` runtime. Where Qt 5 is also installed — Arch and Debian
+put both on `PATH` — the Qt 5 `qml` is skipped in favour of `qml6`, `/usr/lib/qt6/bin/qml` or the
+bundled `qmlrun`, because Qt 5 rejects the versionless imports a scene needs. `ondine doctor`
+prints which runtime it found, `$QML` picks one by hand, and a scene whose thumbnail cannot be
+rendered still installs: the selector draws a name-only tile and the reason is printed once.
+
+`ondine activate` takes a name or a path: a bare name is looked up in the sources this build knows
+about, then in the installed scenes, so `ondine activate cachy` and
+`ondine activate /usr/share/ondine/scenes/cachy.ond` both work. Only one scene runs at a time —
+`current` is a single symlink — so to watch them all in turn:
+
+```sh
+ondine scenes | cut -d' ' -f1 | while read -r name; do
+    ondine activate "$name" --no-preview
+    sleep 8
+done
+```
 
 ## The language
 

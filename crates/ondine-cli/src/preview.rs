@@ -14,6 +14,7 @@ pub struct PreviewReport {
 pub enum PreviewError {
     Build(BuildError),
     QmlMissing,
+    QmlTooOld { path: PathBuf, version: Option<u32> },
     ImportRootMissing,
     InvalidRequest(String),
     Failed { status: i32, stderr: String },
@@ -29,6 +30,15 @@ impl fmt::Display for PreviewError {
             PreviewError::QmlMissing => write!(
                 f,
                 "qml not found: install qt6-declarative (Arch: pacman -S qt6-declarative) or set $QML"
+            ),
+            PreviewError::QmlTooOld { path, version } => write!(
+                f,
+                "the QML runtime at {} is Qt {}, and the preview needs Qt 6: install \
+                 qt6-declarative, or set $QML to the Qt 6 runtime",
+                path.display(),
+                version
+                    .map(|major| major.to_string())
+                    .unwrap_or_else(|| "5".to_string())
             ),
             PreviewError::ImportRootMissing => write!(
                 f,
@@ -65,25 +75,56 @@ impl From<BuildError> for PreviewError {
 const PREVIEW_TEMPLATE: &str = include_str!("../../../qml/preview/preview.qml");
 const MAX_FRAMES: u32 = 999;
 
-pub fn find_qml() -> Option<PathBuf> {
-    // `$QML` wins, but a stale value must not hide a working runner.
-    if let Some(value) = std::env::var_os("QML") {
-        let candidate = PathBuf::from(value);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
+/// The Qt major version a runner reports. `--version` is the cheap probe; a
+/// runner that does not answer it is treated as usable, and a wrong guess is
+/// caught again when the render fails.
+pub fn qml_major(runner: &Path) -> Option<u32> {
+    let output = Command::new(runner).arg("--version").output().ok()?;
+    if !output.status.success() {
+        return None;
     }
-    if let Some(paths) = std::env::var_os("PATH") {
-        for dir in std::env::split_paths(&paths) {
-            let candidate = dir.join("qml");
-            if candidate.is_file() {
-                return Some(candidate);
+    let text = format!(
+        "{} {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    text.split_whitespace().find_map(|word| {
+        let major = word.split('.').next()?.trim_start_matches('v');
+        major
+            .parse::<u32>()
+            .ok()
+            .filter(|major| (2..=9).contains(major))
+    })
+}
+
+/// The first candidate that is not Qt 5. Both are usually installed: `qml` on
+/// PATH is the Qt 5 one on Arch and Debian, and it rejects the versionless
+/// imports a Qt 6 scene needs ("Library import requires a version").
+pub fn choose_qml(candidates: &[PathBuf]) -> Option<PathBuf> {
+    candidates
+        .iter()
+        .find(|candidate| matches!(qml_major(candidate), None | Some(6..)))
+        .cloned()
+}
+
+/// Runners in the order they are trusted: Qt 6 names first, the generic `qml`
+/// last, because on a machine with both toolkits it is the old one.
+fn qml_candidates() -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    fn on_path(candidates: &mut Vec<PathBuf>, name: &str) {
+        if let Some(paths) = std::env::var_os("PATH") {
+            for dir in std::env::split_paths(&paths) {
+                candidates.push(dir.join(name));
             }
         }
     }
+    on_path(&mut candidates, "qml6");
+    candidates.extend([
+        PathBuf::from("/usr/lib/qt6/bin/qml"),
+        PathBuf::from("/usr/bin/qml6"),
+    ]);
     // `qml` is not shipped by every distribution, so the runner built from
     // `tools/qmlrun` is accepted too.
-    let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("qmlrun"));
@@ -92,11 +133,41 @@ pub fn find_qml() -> Option<PathBuf> {
     if let Some(root) = repo_root() {
         candidates.push(root.join("build-cpp/bin/qmlrun"));
     }
+    on_path(&mut candidates, "qml");
     candidates.extend([
-        PathBuf::from("/usr/lib/qt6/bin/qml"),
         PathBuf::from("/usr/bin/qml"),
+        PathBuf::from("/usr/lib/qt5/bin/qml"),
     ]);
-    candidates.into_iter().find(|candidate| candidate.is_file())
+    candidates
+}
+
+pub fn find_qml() -> Option<PathBuf> {
+    // `$QML` wins as it is: a user who points at a specific runtime is not
+    // second-guessed, and a stale value must not hide a working runner.
+    if let Some(value) = std::env::var_os("QML") {
+        let candidate = PathBuf::from(value);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    let existing: Vec<PathBuf> = qml_candidates()
+        .into_iter()
+        .filter(|candidate| candidate.is_file())
+        .collect();
+    choose_qml(&existing)
+}
+
+/// Any runner, Qt 5 included: the error message needs to name what was found.
+pub fn find_qml_any() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("QML") {
+        let candidate = PathBuf::from(value);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    qml_candidates()
+        .into_iter()
+        .find(|candidate| candidate.is_file())
 }
 
 /// The repository root when the binary runs from a cargo target directory,
@@ -171,7 +242,18 @@ pub fn run_preview(
         )));
     }
 
-    let qml = find_qml().ok_or(PreviewError::QmlMissing)?;
+    let qml = match find_qml() {
+        Some(qml) => qml,
+        None => {
+            return Err(match find_qml_any() {
+                Some(path) => PreviewError::QmlTooOld {
+                    version: qml_major(&path),
+                    path,
+                },
+                None => PreviewError::QmlMissing,
+            })
+        }
+    };
     let root = import_root().ok_or(PreviewError::ImportRootMissing)?;
 
     // The scene directory is handed to QML as a `file://` URL, so it must be
@@ -202,9 +284,18 @@ pub fn run_preview(
     let output = command.arg("-I").arg(&root).arg(&rendered).output()?;
 
     if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        // Qt 5 says exactly this about a versionless import, and the version
+        // probe may have missed an unusual runner: name the real problem.
+        if stderr.contains("requires a version") {
+            return Err(PreviewError::QmlTooOld {
+                version: qml_major(&qml),
+                path: qml.clone(),
+            });
+        }
         return Err(PreviewError::Failed {
             status: output.status.code().unwrap_or(-1),
-            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            stderr,
         });
     }
 

@@ -239,10 +239,41 @@ pub fn socket_path() -> PathBuf {
     PathBuf::from(runtime).join("ondine.sock")
 }
 
+/// The offscreen renderer the preview and the thumbnails need. A Qt 5 `qml` on
+/// PATH is the usual reason a scene cannot get a thumbnail.
+pub fn check_renderer() -> Check {
+    match crate::preview::find_qml() {
+        Some(runner) => Check::ok(
+            "renderer",
+            format!("{}: {}", version(&runner), runner.display()),
+        ),
+        None => match crate::preview::find_qml_any() {
+            Some(runner) => Check::failed(
+                "renderer",
+                format!("{}: {}, not Qt 6", runner.display(), version(&runner)),
+                "install qt6-declarative, or set $QML to the Qt 6 runtime",
+            ),
+            None => Check::failed(
+                "renderer",
+                "no QML runtime found".to_string(),
+                "install qt6-declarative (Arch: pacman -S qt6-declarative)",
+            ),
+        },
+    }
+}
+
+fn version(runner: &Path) -> String {
+    match crate::preview::qml_major(runner) {
+        Some(major) => format!("Qt {major}"),
+        None => "Qt version unknown".to_string(),
+    }
+}
+
 pub fn run() -> Vec<Check> {
     vec![
         check_wallpaper(),
         check_qml_module(),
+        check_renderer(),
         check_kwin(),
         check_scene(),
         check_daemon(),

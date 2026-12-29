@@ -1,4 +1,4 @@
-use ondine_cli::preview::{find_qml, import_root, run_preview};
+use ondine_cli::preview::{choose_qml, find_qml, import_root, qml_major, run_preview};
 use std::path::{Path, PathBuf};
 
 const SCENE: &str = r##"
@@ -54,6 +54,48 @@ fn tooling_ready() -> bool {
         return false;
     }
     true
+}
+
+/// A stand-in runner that only answers `--version`.
+fn write_runner(dir: &Path, name: &str, version: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join(name);
+    let body = if version.is_empty() {
+        "#!/bin/sh\nexit 2\n".to_string()
+    } else {
+        format!("#!/bin/sh\n[ \"$1\" = --version ] && echo \"QML runtime tool {version}\"\n")
+    };
+    std::fs::write(&path, body).unwrap();
+    let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+    permissions.set_mode(0o755);
+    std::fs::set_permissions(&path, permissions).unwrap();
+    path
+}
+
+#[test]
+fn a_qt5_runner_is_skipped_in_favour_of_a_qt6_one() {
+    let dir = temp_dir("runners");
+    let qt5 = write_runner(&dir, "qml", "5.15.17");
+    let qt6 = write_runner(&dir, "qml6", "6.8.2");
+    let quiet = write_runner(&dir, "qmlrun", "");
+
+    assert_eq!(qml_major(&qt5), Some(5));
+    assert_eq!(qml_major(&qt6), Some(6));
+    assert_eq!(
+        qml_major(&quiet),
+        None,
+        "a runner without --version is not guessed at"
+    );
+
+    // Both installed is the common case, and the Qt 5 one must not win.
+    assert_eq!(choose_qml(&[qt5.clone(), qt6.clone()]), Some(qt6.clone()));
+    assert_eq!(choose_qml(&[qt6.clone(), qt5.clone()]), Some(qt6));
+    assert_eq!(choose_qml(&[qt5]), None, "Qt 5 alone is not a choice");
+    // An unknown runner is better than none: qmlrun is ours and speaks Qt 6.
+    assert_eq!(
+        choose_qml(&[quiet.clone(), write_runner(&dir, "old", "5.9.1")]),
+        Some(quiet)
+    );
 }
 
 fn png_size(path: &Path) -> (u32, u32) {

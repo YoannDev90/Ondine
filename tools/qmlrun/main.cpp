@@ -11,8 +11,19 @@
 #include <QQuickWindow>
 #include <QUrl>
 
+#include <cstdio>
+
 int main(int argc, char *argv[])
 {
+    // Before the application object: ondine probes this to tell a Qt 6 runner
+    // from the Qt 5 `qml`, and that must work without a display.
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--version") == 0) {
+            printf("qmlrun (Qt %s)\n", qVersion());
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
 
     QQmlEngine engine;

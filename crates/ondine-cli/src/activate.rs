@@ -20,6 +20,7 @@ pub enum ActivateError {
     Build(BuildError),
     Io(std::io::Error),
     InvalidName(String),
+    UnknownName { name: String, looked: Vec<PathBuf> },
 }
 
 impl fmt::Display for ActivateError {
@@ -31,6 +32,17 @@ impl fmt::Display for ActivateError {
                 f,
                 "`{name}` is not a usable scene name: use letters, digits and dashes"
             ),
+            ActivateError::UnknownName { name, looked } => {
+                let dirs = looked
+                    .iter()
+                    .map(|dir| dir.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                write!(
+                    f,
+                    "no scene named `{name}` (looked in {dirs}); `ondine scenes` lists the installed ones"
+                )
+            }
         }
     }
 }
@@ -100,9 +112,72 @@ fn previous_generation(build_dir: &Path) -> u32 {
 
 /// Builds the scene into `<data>/scenes/<name>/build` and points `<data>/current`
 /// at it, so the host follows one stable path while generations keep advancing.
+/// The directories a bare name is looked up in: the sources this build knows
+/// about, then the installed scenes.
+pub fn name_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(root) = crate::preview::repo_root() {
+        dirs.push(root.join("scenes"));
+    }
+    if let Some(paths) = std::env::var_os("XDG_DATA_DIRS") {
+        for dir in std::env::split_paths(&paths) {
+            dirs.push(dir.join("ondine/scenes"));
+        }
+    }
+    dirs.push(PathBuf::from("/usr/share/ondine/scenes"));
+    if let Ok(root) = data_dir() {
+        dirs.push(root.join("scenes"));
+    }
+    dirs
+}
+
+/// `ondine activate cachy` rather than the path of a scene: a name is looked up
+/// as `<dir>/<name>.ond` in the shipped sources, then as `<dir>/<name>/scene.ond`
+/// in the installed ones.
+pub fn resolve_name(name: &str) -> Option<PathBuf> {
+    let name = slug(name)?;
+    for dir in name_dirs() {
+        let flat = dir.join(format!("{name}.ond"));
+        if flat.is_file() {
+            return Some(flat);
+        }
+        let installed = dir.join(&name).join(SOURCE_COPY);
+        if installed.is_file() {
+            return Some(installed);
+        }
+    }
+    None
+}
+
+/// A word without a separator: something to look up rather than a path.
+fn bare_name(path: &Path) -> Option<&str> {
+    let text = path.to_str()?;
+    if text.is_empty() || text.contains('/') {
+        return None;
+    }
+    Some(text)
+}
+
 pub fn activate(scene: &Path, name: Option<&str>) -> Result<Activation, ActivateError> {
+    // A bare name is looked up, so `ondine activate cachy` works as well as the
+    // path of the scene; the name it was asked for wins over the file name, so
+    // the installed copy `scenes/cachy/scene.ond` is not activated as `scene`.
+    let (scene, named) = if scene.is_file() {
+        (scene.to_path_buf(), None)
+    } else if let Some(wanted) = bare_name(scene) {
+        let found = resolve_name(wanted).ok_or_else(|| ActivateError::UnknownName {
+            name: wanted.to_string(),
+            looked: name_dirs(),
+        })?;
+        (found, Some(wanted.to_string()))
+    } else {
+        (scene.to_path_buf(), None)
+    };
+    let scene = scene.as_path();
+    let name = name.map(str::to_string).or(named);
+
     let name = match name {
-        Some(name) => slug(name).ok_or_else(|| ActivateError::InvalidName(name.to_string()))?,
+        Some(name) => slug(&name).ok_or_else(|| ActivateError::InvalidName(name.clone()))?,
         None => scene_name(scene)
             .ok_or_else(|| ActivateError::InvalidName(scene.display().to_string()))?,
     };

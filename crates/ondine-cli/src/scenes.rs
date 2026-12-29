@@ -78,6 +78,9 @@ pub struct Installed {
     pub scenes: Vec<InstalledScene>,
     pub built: usize,
     pub previews: usize,
+    /// Thumbnails that could not be rendered, with the reason. A scene without
+    /// one still works: the selector draws a name-only tile.
+    pub preview_failures: Vec<String>,
 }
 
 /// Builds every shipped scene into the data dir, so the wallpaper selector can
@@ -88,6 +91,7 @@ pub fn install(options: &InstallOptions) -> Result<Installed, String> {
 
     let mut built = 0;
     let mut previews = 0;
+    let mut preview_failures = Vec::new();
     for recipe in RECIPES {
         let target = root.join(recipe.name).join("scene.ond");
         let needs_build = options.force || !target.is_file();
@@ -104,14 +108,19 @@ pub fn install(options: &InstallOptions) -> Result<Installed, String> {
         // user asked not to or the scene already has one.
         let scene_dir = root.join(recipe.name);
         if !options.no_preview && (options.force || !preview_path(&scene_dir).is_file()) {
-            render_preview(&scene_dir)?;
-            previews += 1;
+            // One unusable renderer must not cost the user the scenes
+            // themselves, so a failure is reported and the loop goes on.
+            match render_preview(&scene_dir) {
+                Ok(_) => previews += 1,
+                Err(error) => preview_failures.push(format!("{}: {error}", recipe.name)),
+            }
         }
     }
     Ok(Installed {
         scenes: installed()?,
         built,
         previews,
+        preview_failures,
     })
 }
 

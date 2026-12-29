@@ -70,4 +70,30 @@ on cpu.load > 0.8 { s.tighten(0.02, over: 2s) }
     );
     let target = std::fs::read_link(root.join("current")).unwrap();
     assert_eq!(target, Path::new("scenes").join("swirl"));
+
+    // A bare name is looked up, so `ondine activate swirl` needs no path, and the
+    // installed copy is not activated under the name of its file, `scene`.
+    let by_name = ondine_cli::activate::activate(Path::new("swirl"), None).expect("by name");
+    assert_eq!(by_name.scene_dir, root.join("scenes").join("swirl"));
+    assert_eq!(by_name.generation, 2, "activating by name builds again");
+    let target = std::fs::read_link(root.join("current")).unwrap();
+    assert_eq!(target, Path::new("scenes").join("swirl"));
+
+    // An unknown name says where it looked, instead of "No such file".
+    let error = ondine_cli::activate::activate(Path::new("no-such-scene"), None)
+        .expect_err("an unknown name must fail");
+    let message = error.to_string();
+    assert!(
+        message.contains("no scene named `no-such-scene`"),
+        "{message}"
+    );
+    assert!(message.contains("scenes"), "{message}");
+
+    // The name lookup covers both layouts: the sources and the installed copy.
+    let resolved = ondine_cli::activate::resolve_name("swirl").expect("swirl resolves");
+    assert!(
+        resolved.ends_with("swirl.ond") || resolved.ends_with("swirl/scene.ond"),
+        "{}",
+        resolved.display()
+    );
 }

@@ -256,6 +256,17 @@ fn main() -> ExitCode {
                             installed.built,
                             installed.previews
                         );
+                        // One unusable renderer fails every scene the same way:
+                        // say it once, then count the rest.
+                        if let Some((first, rest)) = installed.preview_failures.split_first() {
+                            eprintln!("thumbnail skipped: {first}");
+                            if !rest.is_empty() {
+                                eprintln!(
+                                    "thumbnail skipped for {} more scenes, same reason",
+                                    rest.len()
+                                );
+                            }
+                        }
                         ExitCode::SUCCESS
                     }
                     Err(error) => {
