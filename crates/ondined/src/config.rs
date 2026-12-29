@@ -98,7 +98,10 @@ mod tests {
         assert_eq!(activated_scene(), None, "nothing activated yet");
 
         std::fs::write(root.join("current").join(SOURCE_COPY), "scene \"x\" { }").unwrap();
-        assert_eq!(activated_scene(), Some(root.join("current").join(SOURCE_COPY)));
+        assert_eq!(
+            activated_scene(),
+            Some(root.join("current").join(SOURCE_COPY))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

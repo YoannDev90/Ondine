@@ -15,10 +15,7 @@ fn encodes_forty_byte_frame() {
     assert_eq!(buffer.len(), FRAME_LEN);
     assert_eq!(buffer.len(), 40);
     assert_eq!(&buffer[0..4], b"ONDI");
-    assert_eq!(
-        u32::from_le_bytes(buffer[0..4].try_into().unwrap()),
-        MAGIC
-    );
+    assert_eq!(u32::from_le_bytes(buffer[0..4].try_into().unwrap()), MAGIC);
     assert_eq!(u16::from_le_bytes(buffer[4..6].try_into().unwrap()), 1);
     assert_eq!(u16::from_le_bytes(buffer[6..8].try_into().unwrap()), 6);
     assert!((f64::from_le_bytes(buffer[8..16].try_into().unwrap()) - 12.5).abs() < 1e-12);

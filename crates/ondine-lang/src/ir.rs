@@ -58,10 +58,14 @@ pub enum SignalId {
     GpuLoad,
     MediaPlaying,
     FocusChanged,
+    PointerX,
+    PointerY,
+    PointerSpeed,
+    PointerActive,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 13] = [
+    pub const ALL: [SignalId; 17] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -75,6 +79,10 @@ impl SignalId {
         SignalId::GpuLoad,
         SignalId::MediaPlaying,
         SignalId::FocusChanged,
+        SignalId::PointerX,
+        SignalId::PointerY,
+        SignalId::PointerSpeed,
+        SignalId::PointerActive,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -94,6 +102,10 @@ impl SignalId {
             SignalId::GpuLoad => 10,
             SignalId::MediaPlaying => 11,
             SignalId::FocusChanged => 12,
+            SignalId::PointerX => 13,
+            SignalId::PointerY => 14,
+            SignalId::PointerSpeed => 15,
+            SignalId::PointerActive => 16,
         }
     }
 
@@ -112,6 +124,10 @@ impl SignalId {
             SignalId::GpuLoad => "gpu.load",
             SignalId::MediaPlaying => "media.playing",
             SignalId::FocusChanged => "focus.changed",
+            SignalId::PointerX => "pointer.x",
+            SignalId::PointerY => "pointer.y",
+            SignalId::PointerSpeed => "pointer.speed",
+            SignalId::PointerActive => "pointer.active",
         }
     }
 
@@ -131,6 +147,10 @@ impl SignalId {
             SignalId::GpuLoad => "0..1 busy, gpu_busy_percent or nvidia-smi",
             SignalId::MediaPlaying => "1 while a player is playing, MPRIS",
             SignalId::FocusChanged => "1 for one tick after the active window changed",
+            SignalId::PointerX => "0..1 cursor across the desktop, KWin script",
+            SignalId::PointerY => "0..1 cursor across the desktop, KWin script",
+            SignalId::PointerSpeed => "0..1, 2 screen widths per second, KWin script",
+            SignalId::PointerActive => "1 while the desktop has focus, KWin script",
         }
     }
 

@@ -146,7 +146,8 @@ fn each_layer_only_hears_its_own_rules() {
 
 #[test]
 fn glow_and_tint_reach_the_layers_that_name_them() {
-    let glsl = compile("on audio.volume > 0.6 { st.glow(0.4) }\non time.day > 0.8 { f.tint(0.35) }");
+    let glsl =
+        compile("on audio.volume > 0.6 { st.glow(0.4) }\non time.day > 0.8 { f.tint(0.35) }");
     assert!(glsl.contains("vec3 s_react = vec3(0.0, ubuf.u_chan5, 0.0);"));
     assert!(glsl.contains("vec3 f_react = vec3(0.0, 0.0, ubuf.u_chan4);"));
     // No rule names the strands, so glow and tint never reach them.

@@ -66,9 +66,12 @@ const PREVIEW_TEMPLATE: &str = include_str!("../../../qml/preview/preview.qml");
 const MAX_FRAMES: u32 = 999;
 
 pub fn find_qml() -> Option<PathBuf> {
+    // `$QML` wins, but a stale value must not hide a working runner.
     if let Some(value) = std::env::var_os("QML") {
         let candidate = PathBuf::from(value);
-        return candidate.is_file().then_some(candidate);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
     }
     if let Some(paths) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&paths) {

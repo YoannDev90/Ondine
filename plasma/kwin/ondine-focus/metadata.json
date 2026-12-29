@@ -2,7 +2,7 @@
     "KPlugin": {
         "Id": "ondine-focus",
         "Name": "Ondine focus",
-        "Description": "Tells the Ondine daemon which window is active",
+        "Description": "Tells the Ondine daemon which window is active, and where the pointer is on the desktop",
         "Icon": "preferences-desktop-theme",
         "License": "MIT",
         "Version": "1.0"

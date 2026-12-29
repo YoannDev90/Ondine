@@ -58,7 +58,12 @@ fn tooling_ready() -> bool {
 
 fn png_size(path: &Path) -> (u32, u32) {
     let bytes = std::fs::read(path).unwrap();
-    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "not a PNG: {}", path.display());
+    assert_eq!(
+        &bytes[..8],
+        b"\x89PNG\r\n\x1a\n",
+        "not a PNG: {}",
+        path.display()
+    );
     let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
     (width, height)
@@ -132,7 +137,15 @@ fn preview_accepts_a_relative_output_directory() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_ondine"))
         .current_dir(&dir)
         .args([
-            "preview", "scene.ond", "--frames", "2", "--fps", "10", "--size", "160x90", "--out",
+            "preview",
+            "scene.ond",
+            "--frames",
+            "2",
+            "--fps",
+            "10",
+            "--size",
+            "160x90",
+            "--out",
             "frames",
         ])
         .output()

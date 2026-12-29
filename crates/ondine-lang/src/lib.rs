@@ -1,4 +1,3 @@
-
 pub mod ast;
 pub mod check;
 pub mod codegen;
@@ -6,9 +5,10 @@ pub mod error;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
+pub mod presets;
 
-pub use error::Diagnostic as LangDiagnostic;
 pub use check::check;
+pub use error::Diagnostic as LangDiagnostic;
 pub use parser::parse;
 
 pub const COMPILER_VERSION: &str = env!("CARGO_PKG_VERSION");

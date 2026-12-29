@@ -1,5 +1,7 @@
-//! Active-window signal: the bundled KWin script calls a D-Bus method each time
-//! the focused window changes, and the daemon turns that into a one-tick pulse.
+//! What only the compositor knows: which window is focused, and where the
+//! pointer is while the desktop itself has focus. The bundled KWin script calls
+//! these D-Bus methods; the daemon turns the window changes into a one-tick pulse
+//! and keeps the pointer for the sampler.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,10 +16,19 @@ pub struct Window {
     pub caption: String,
 }
 
+/// Where the pointer is, as last reported while the desktop had focus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pointer {
+    pub x: f64,
+    pub y: f64,
+    pub active: bool,
+}
+
 #[derive(Clone, Default)]
 pub struct FocusState {
     pending: Arc<AtomicBool>,
     window: Arc<Mutex<Option<Window>>>,
+    pointer: Arc<Mutex<Option<Pointer>>>,
 }
 
 impl FocusState {
@@ -28,6 +39,36 @@ impl FocusState {
 
     pub fn window(&self) -> Option<Window> {
         self.window.lock().ok().and_then(|window| window.clone())
+    }
+
+    /// The last pointer reading, or `None` before the script ever reported one.
+    pub fn pointer(&self) -> Option<Pointer> {
+        self.pointer.lock().ok().and_then(|pointer| *pointer)
+    }
+
+    /// A report while the desktop has focus moves the pointer; a report with
+    /// `active == false` only clears the flag, so the position the scene last saw
+    /// is kept and nothing jumps when a window opens.
+    pub fn report_pointer(&self, x: f64, y: f64, active: bool) {
+        if let Ok(mut pointer) = self.pointer.lock() {
+            let previous = pointer.unwrap_or(Pointer {
+                x: 0.0,
+                y: 0.0,
+                active: false,
+            });
+            *pointer = Some(if active {
+                Pointer {
+                    x: x.clamp(0.0, 1.0),
+                    y: y.clamp(0.0, 1.0),
+                    active: true,
+                }
+            } else {
+                Pointer {
+                    active: false,
+                    ..previous
+                }
+            });
+        }
     }
 }
 
@@ -45,12 +86,29 @@ impl FocusService {
         self.state.pending.store(true, Ordering::SeqCst);
     }
 
+    /// Called by the KWin script as `Pointer(x, y, active)`, at most about
+    /// thirty times a second, and once with `active = false` when a window takes
+    /// the focus.
+    fn pointer(&self, x: f64, y: f64, active: bool) {
+        self.state.report_pointer(x, y, active);
+    }
+
     #[zbus(property)]
     fn active_window(&self) -> String {
         self.state
             .window()
             .map(|window| window.app_class)
             .unwrap_or_default()
+    }
+
+    /// `(x, y, active)`, so `ondine signals` can show the pointer it cannot
+    /// sample itself.
+    #[zbus(property)]
+    fn pointer_position(&self) -> (f64, f64, bool) {
+        self.state
+            .pointer()
+            .map(|pointer| (pointer.x, pointer.y, pointer.active))
+            .unwrap_or((0.0, 0.0, false))
     }
 }
 

@@ -48,10 +48,7 @@ impl Ticker {
             *target = *source as f32;
         }
         values[ondine_lang::ir::Channel::Phase.index()] = self.vm.phase() as f32;
-        Frame {
-            time: now,
-            values,
-        }
+        Frame { time: now, values }
     }
 
     pub fn vm(&self) -> &Vm {

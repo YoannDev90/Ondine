@@ -15,6 +15,30 @@ pub const NET_FULL_SCALE: f64 = 12_500_000.0;
 pub const TEMP_COLD_C: f64 = 20.0;
 /// Temperature mapped to `1.0`.
 pub const TEMP_HOT_C: f64 = 100.0;
+/// Screen widths per second that maps to `1.0` on `pointer.speed`.
+pub const POINTER_FULL_SPEED: f64 = 2.0;
+/// How quickly `pointer.speed` forgets a flick, as a time constant in seconds.
+const POINTER_SPEED_TAU: f64 = 0.25;
+
+/// One reading of the pointer, as the KWin script reports it. `x` and `y` are
+/// `0..1` across the whole desktop; `active` is false once a window has focus,
+/// and the daemon keeps the last position so the values never jump.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PointerSample {
+    pub x: f64,
+    pub y: f64,
+    pub active: bool,
+}
+
+/// Distance covered in `seconds`, in screen widths per second, mapped to `0..1`.
+/// A negative or zero interval carries no information and reports no motion.
+pub fn pointer_speed(previous: (f64, f64), next: (f64, f64), seconds: f64) -> f64 {
+    if seconds <= 0.0 {
+        return 0.0;
+    }
+    let (dx, dy) = (next.0 - previous.0, next.1 - previous.1);
+    clamp_unit(dx.hypot(dy) / seconds / POINTER_FULL_SPEED)
+}
 
 fn clamp_unit(value: f64) -> f64 {
     if value.is_nan() {
@@ -225,8 +249,7 @@ pub fn read_gpu_load(sysfs: &Path) -> Option<f64> {
             continue;
         }
         let path = card.path().join("device").join("gpu_busy_percent");
-        let Some(percent) = read(path).and_then(|text| text.trim().parse::<f64>().ok())
-        else {
+        let Some(percent) = read(path).and_then(|text| text.trim().parse::<f64>().ok()) else {
             continue;
         };
         let load = clamp_unit(percent / 100.0);
@@ -277,7 +300,10 @@ pub fn read_media_playing() -> Option<f64> {
     let names: Vec<String> = bus.call("ListNames", &()).ok()?;
 
     let mut statuses = Vec::new();
-    for name in names.iter().filter(|name| name.starts_with("org.mpris.MediaPlayer2.")) {
+    for name in names
+        .iter()
+        .filter(|name| name.starts_with("org.mpris.MediaPlayer2."))
+    {
         let Ok(player) = zbus::blocking::Proxy::new(
             &connection,
             name.as_str(),
@@ -327,6 +353,8 @@ pub struct Sampler {
     audio: Option<(Instant, f64)>,
     gpu: Option<(Instant, f64)>,
     media: Option<(Instant, f64)>,
+    pointer: Option<((f64, f64), Instant)>,
+    pointer_speed: f64,
 }
 
 impl Sampler {
@@ -337,11 +365,26 @@ impl Sampler {
             audio: None,
             gpu: None,
             media: None,
+            pointer: None,
+            pointer_speed: 0.0,
         }
     }
 
-    pub fn poll(&mut self) -> SignalValues {
+    /// Samples every source. `pointer` is the last report from the KWin script,
+    /// or `None` when nothing owns the D-Bus name.
+    pub fn poll(&mut self, pointer: Option<PointerSample>) -> SignalValues {
         let mut values = SignalValues::default();
+
+        if let Some(pointer) = pointer {
+            values.set(SignalId::PointerX, clamp_unit(pointer.x));
+            values.set(SignalId::PointerY, clamp_unit(pointer.y));
+            values.set(
+                SignalId::PointerActive,
+                if pointer.active { 1.0 } else { 0.0 },
+            );
+            self.track_pointer(pointer);
+            values.set(SignalId::PointerSpeed, self.pointer_speed);
+        }
 
         if let Some(stat) = read("/proc/stat") {
             if let Some(previous) = &self.previous_stat {
@@ -399,6 +442,32 @@ impl Sampler {
         }
 
         values
+    }
+
+    /// Motion only counts while the desktop is focused: a pointer that stops
+    /// moving loses speed with a time constant, and a pointer hidden behind a
+    /// window drops to rest at once.
+    fn track_pointer(&mut self, pointer: PointerSample) {
+        let now = Instant::now();
+        let elapsed = self.pointer.and_then(|(_, at)| {
+            let seconds = now.duration_since(at).as_secs_f64();
+            (seconds > 0.0).then_some(seconds)
+        });
+        let position = (pointer.x, pointer.y);
+        let decay = match elapsed {
+            Some(seconds) => (-seconds / POINTER_SPEED_TAU).exp(),
+            None => 0.0,
+        };
+        self.pointer_speed *= decay;
+        if pointer.active {
+            if let (Some(((px, py), _)), Some(seconds)) = (self.pointer, elapsed) {
+                let instant = pointer_speed((px, py), position, seconds);
+                self.pointer_speed = self.pointer_speed.max(instant);
+            }
+            self.pointer = Some((position, now));
+        } else {
+            self.pointer_speed = 0.0;
+        }
     }
 
     /// `wpctl` forks, so it is asked at most once a second.

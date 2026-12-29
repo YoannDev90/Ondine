@@ -23,7 +23,10 @@ fn install_kwin_copies_the_script_into_the_data_dir() {
             .expect("metadata is json");
     assert_eq!(metadata["KPlugin"]["Id"], "ondine-focus");
     let main_js = std::fs::read_to_string(script.join("contents/code/main.js")).unwrap();
-    assert!(main_js.contains("callDBus"), "the script must talk to the daemon");
+    assert!(
+        main_js.contains("callDBus"),
+        "the script must talk to the daemon"
+    );
     assert!(String::from_utf8_lossy(&output.stdout).contains("KWin Scripts"));
 
     let again = Command::new(env!("CARGO_BIN_EXE_ondine"))

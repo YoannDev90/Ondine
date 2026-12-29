@@ -16,8 +16,20 @@ fn energies(output: &str) -> Vec<(f64, f64)> {
     output
         .lines()
         .filter_map(|line| {
-            let time = line.split("\"t\":").nth(1)?.split(',').next()?.parse().ok()?;
-            let energy = line.split("\"v\":[").nth(1)?.split(',').next()?.parse().ok()?;
+            let time = line
+                .split("\"t\":")
+                .nth(1)?
+                .split(',')
+                .next()?
+                .parse()
+                .ok()?;
+            let energy = line
+                .split("\"v\":[")
+                .nth(1)?
+                .split(',')
+                .next()?
+                .parse()
+                .ok()?;
             Some((time, energy))
         })
         .collect()

@@ -77,8 +77,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 i += 1;
                 col += 1;
             }
-            if chars.get(i) == Some(&'.') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())
-            {
+            if chars.get(i) == Some(&'.') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
                 text.push('.');
                 i += 1;
                 col += 1;

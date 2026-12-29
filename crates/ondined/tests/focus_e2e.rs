@@ -42,6 +42,7 @@ scene "focus" {
 }
 
 on focus.changed > 0.5 { s.pulse(0.6, over: 0.4s) }
+on pointer.active > 0.5 { s.glow(0.5, over: 0.4s) }
 "##,
     )
     .unwrap();
@@ -58,7 +59,13 @@ on focus.changed > 0.5 { s.pulse(0.6, over: 0.4s) }
     .unwrap();
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_ondined"))
-        .args(["--config", config.to_str().unwrap(), "--scene", scene.to_str().unwrap(), "--print"])
+        .args([
+            "--config",
+            config.to_str().unwrap(),
+            "--scene",
+            scene.to_str().unwrap(),
+            "--print",
+        ])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -73,6 +80,10 @@ on focus.changed > 0.5 { s.pulse(0.6, over: 0.4s) }
     target
         .call::<_, _, ()>("Focus", &("firefox", "Test"))
         .expect("Focus call");
+    // The desktop has focus, so the script reports where the pointer is.
+    target
+        .call::<_, _, ()>("Pointer", &(0.5, 0.5, true))
+        .expect("Pointer call");
 
     std::thread::sleep(Duration::from_millis(700));
     let _ = child.kill();
@@ -82,19 +93,42 @@ on focus.changed > 0.5 { s.pulse(0.6, over: 0.4s) }
     }
     let _ = child.wait();
 
-    let energies: Vec<f64> = output
+    let frames: Vec<Vec<f64>> = output
         .lines()
         .filter_map(|line| line.split("\"v\":[").nth(1))
-        .filter_map(|rest| rest.split(',').next())
-        .filter_map(|value| value.parse::<f64>().ok())
+        .map(|rest| {
+            rest.trim_end_matches('}')
+                .trim_end_matches(']')
+                .split(',')
+                .filter_map(|value| value.parse::<f64>().ok())
+                .collect::<Vec<f64>>()
+        })
+        .filter(|values| values.len() == 6)
         .collect();
+    assert!(!frames.is_empty(), "expected frames, got none");
+    let channel =
+        |index: usize| -> Vec<f64> { frames.iter().map(|values| values[index]).collect() };
+    let energies = channel(0);
+    let glows = channel(5);
 
-    assert!(energies.len() >= 10, "expected frames, got {}", energies.len());
+    assert!(
+        energies.len() >= 10,
+        "expected frames, got {}",
+        energies.len()
+    );
     let peak = energies.iter().cloned().fold(f64::MIN, f64::max);
-    assert!(peak > 0.15, "focus pulse never reached the frames: {energies:?}");
+    assert!(
+        peak > 0.15,
+        "focus pulse never reached the frames: {energies:?}"
+    );
     assert!(
         energies.iter().any(|energy| *energy < 0.05),
         "the pulse should decay back to rest: {energies:?}"
+    );
+    let glow = glows.iter().cloned().fold(f64::MIN, f64::max);
+    assert!(
+        glow > 0.15,
+        "the pointer report never reached the glow channel: {glows:?}"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

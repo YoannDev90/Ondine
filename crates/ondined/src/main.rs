@@ -1,7 +1,7 @@
 use clap::Parser;
 use ondine_lang::ir::Program;
 use ondine_lang::{check, parse};
-use ondine_signals::Sampler;
+use ondine_signals::{PointerSample, Sampler};
 use ondined::config::{activated_scene, default_config_path, Config};
 use ondined::focus::{spawn as spawn_focus, FocusState};
 use ondined::serve::{serve_http, serve_unix, State};
@@ -76,7 +76,7 @@ async fn run(args: Args) -> Result<(), String> {
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
     let mut sampler = Sampler::new();
-    let focus = FocusState::default();
+    let kwin = FocusState::default();
 
     let (frames_tx, frames_rx) = broadcast::channel(16);
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -92,7 +92,7 @@ async fn run(args: Args) -> Result<(), String> {
         async move { serve_unix(&socket_path, frames_rx, shutdown).await }
     });
 
-    spawn_focus(focus.clone());
+    spawn_focus(kwin.clone());
 
     let http_server = tokio::spawn({
         let state = Arc::clone(&state);
@@ -135,8 +135,12 @@ async fn run(args: Args) -> Result<(), String> {
                 }
             }
         }
-        let mut signals = sampler.poll();
-        if focus.take_change() {
+        let mut signals = sampler.poll(kwin.pointer().map(|pointer| PointerSample {
+            x: pointer.x,
+            y: pointer.y,
+            active: pointer.active,
+        }));
+        if kwin.take_change() {
             signals.set(ondine_lang::ir::SignalId::FocusChanged, 1.0);
         }
         let frame = ticker.tick(&signals, now);

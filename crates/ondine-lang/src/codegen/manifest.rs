@@ -34,7 +34,12 @@ impl Manifest {
 
 pub fn hex(color: Rgba) -> String {
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
-    format!("#{:02x}{:02x}{:02x}", byte(color.r), byte(color.g), byte(color.b))
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        byte(color.r),
+        byte(color.g),
+        byte(color.b)
+    )
 }
 
 pub fn build(scene: &CheckedScene, hash: &str) -> Manifest {

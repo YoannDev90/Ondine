@@ -41,15 +41,21 @@ fn compare_or_update(name: &str, actual: &str) {
         std::fs::write(&path, actual).unwrap();
         return;
     }
-    let expected = std::fs::read_to_string(&path)
-        .unwrap_or_else(|_| panic!("missing golden file {} (run with UPDATE_GOLDEN=1)", path.display()));
+    let expected = std::fs::read_to_string(&path).unwrap_or_else(|_| {
+        panic!(
+            "missing golden file {} (run with UPDATE_GOLDEN=1)",
+            path.display()
+        )
+    });
     assert_eq!(expected, actual, "golden mismatch for {name}");
 }
 
 #[test]
 fn emits_uniform_block_with_qt_members() {
     let (_, generated) = build();
-    assert!(generated.glsl.contains("layout(std140, binding = 0) uniform buf"));
+    assert!(generated
+        .glsl
+        .contains("layout(std140, binding = 0) uniform buf"));
     assert!(generated.glsl.contains("mat4 qt_Matrix;"));
     assert!(generated.glsl.contains("float qt_Opacity;"));
     assert!(generated.glsl.contains("float u_chan5;"));
@@ -79,7 +85,10 @@ fn bakes_per_index_lookups_without_arrays() {
     let (_, generated) = build();
     assert!(generated.glsl.contains("float sweepAt(int i)"));
     assert!(generated.glsl.contains("float reachAt(int i)"));
-    assert!(!generated.glsl.contains("[COUNT] ="), "no dynamic array indexing");
+    assert!(
+        !generated.glsl.contains("[COUNT] ="),
+        "no dynamic array indexing"
+    );
 }
 
 #[test]
