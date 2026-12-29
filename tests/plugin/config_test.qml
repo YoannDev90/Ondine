@@ -56,8 +56,16 @@ Item {
             if (page.tr("Scene:") !== "Scene:") {
                 return root.leave(1, "tr() must fall back to the source string without i18n()");
             }
-            if (page.children.length < 6) {
-                return root.leave(1, "the form has " + page.children.length + " rows");
+            // Ki18n replaces a placeholder it never received with a visible
+            // marker, so the arguments must reach i18n() itself.
+            const filled = page.tr("Daemon running: %1 at %2 Hz, energy %3", "glacier", 30, 0.5);
+            if (filled !== "Daemon running: glacier at 30 Hz, energy 0.5") {
+                return root.leave(1, "tr() with arguments gives [" + filled + "]");
+            }
+            // The page is a column: the settings form, a separator, the section
+            // header and the grid area, in that order.
+            if (page.children.length !== 4) {
+                return root.leave(1, "the page has " + page.children.length + " sections");
             }
 
             // The gallery is the reason this page exists: every installed scene
@@ -72,6 +80,12 @@ Item {
             }
             if (model[0].label === "") {
                 return root.leave(1, "the follow-activation tile needs a label");
+            }
+            if (model[0].subtitle === "") {
+                return root.leave(1, "the follow-activation tile needs a subtitle");
+            }
+            if (model[1].subtitle !== "cpu.load") {
+                return root.leave(1, "alpha's subtitle is [" + model[1].subtitle + "]");
             }
 
             // Picking a tile must reach the KCM as a config change.

@@ -62,6 +62,23 @@ def test_config_page_matches_the_kcfg_schema():
     assert "/state" in page, "the page must report whether the daemon runs"
 
 
+def test_config_page_is_laid_out_like_plasmas_image_page():
+    """The page copies Plasma's image wallpaper page, so it looks native."""
+    page = (PACKAGE / "contents" / "ui" / "config.qml").read_text(encoding="utf-8")
+    assert "import org.kde.kcmutils as KCM" in page, "the KCM grid lives there"
+    assert "KCM.GridView" in page, "the thumbnails must be Plasma's grid"
+    assert "KCM.GridDelegate" in page, "the tiles must be Plasma's tile"
+    assert "Kirigami.Separator" in page
+    assert "Kirigami.InlineViewHeader" in page, "the section header carries the actions"
+    assert page.index("Kirigami.FormLayout") < page.index("KCM.GridView"), (
+        "the settings rows sit above the grid, as in Plasma's own page"
+    )
+    # A translated string with arguments must reach i18n() as arguments: Ki18n
+    # prints (18N_ARGUMENT_MISSING) for a placeholder it never received.
+    assert "i18n(message, ...args)" in page
+
+
+
 def test_main_qml_reads_the_configuration():
     text = (PACKAGE / "contents" / "ui" / "main.qml").read_text(encoding="utf-8")
     assert "configuration" in text

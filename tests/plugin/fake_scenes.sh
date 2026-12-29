@@ -6,6 +6,8 @@ DATA=$(mktemp -d "${TMPDIR:-/tmp}/ondine-scenes-XXXXXX")
 ROOT="$DATA/ondine/scenes"
 mkdir -p "$ROOT/alpha/build" "$ROOT/beta/build" "$ROOT/unbuilt"
 printf '{"generation":0,"hash":"x","layers":[],"background":"#000000"}\n' > "$ROOT/alpha/build/manifest.json"
+# The source is what the tile's subtitle is read from.
+printf 'scene "alpha" { }\non cpu.load > 0.5 { }\n' > "$ROOT/alpha/scene.ond"
 printf '{"generation":0,"hash":"y","layers":[],"background":"#000000"}\n' > "$ROOT/beta/build/manifest.json"
 # A real 1x1 PNG, so the gallery can decode it instead of logging an error.
 python3 - "$ROOT/alpha/preview.png" <<'PYTHON'

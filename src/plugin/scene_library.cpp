@@ -2,7 +2,10 @@
 #include "defaults.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantMap>
 
@@ -12,6 +15,31 @@ namespace {
 bool isBuilt(const QDir &sceneDir)
 {
     return QFileInfo::exists(sceneDir.filePath(QStringLiteral("build/manifest.json")));
+}
+
+/// The signals a scene reacts to, for the second line of its tile. The source
+/// is plain text and `on <signal>` is the only place a rule names one, so three
+/// of them are enough to say what the scene is about.
+QString signalsOf(const QDir &sceneDir)
+{
+    QFile source(sceneDir.filePath(QStringLiteral("scene.ond")));
+    if (!source.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    const QString text = QString::fromUtf8(source.readAll());
+    static const QRegularExpression rule(QStringLiteral("\\bon\\s+([A-Za-z_][A-Za-z0-9_.]*)"));
+    QStringList names;
+    QRegularExpressionMatchIterator matches = rule.globalMatch(text);
+    while (matches.hasNext()) {
+        const QString name = matches.next().captured(1);
+        if (!names.contains(name)) {
+            names.append(name);
+        }
+        if (names.size() == 3) {
+            break;
+        }
+    }
+    return names.join(QStringLiteral(" \u00b7 "));
 }
 } // namespace
 
@@ -59,6 +87,7 @@ void OndineSceneLibrary::reload()
         entry.insert(QStringLiteral("preview"),
                      preview.isFile() ? QUrl::fromLocalFile(preview.absoluteFilePath()).toString()
                                       : QString());
+        entry.insert(QStringLiteral("subtitle"), signalsOf(sceneDir));
         scenes.append(entry);
     }
 

@@ -313,11 +313,17 @@ A source that cannot be read stays at `0`; `battery.charging` on a desktop never
 
 ### Settings
 
-The wallpaper has a configuration page in System Settings: a gallery of every scene
-`ondine scenes install` built, with its thumbnail, then **Daemon endpoint** and **Daemon socket**
-(both empty by default, which means the standard paths). The page also reports whether the daemon
-is running, which scene it evaluates and the current energy, so a wallpaper that never moves says
-why.
+The wallpaper has a configuration page in System Settings, laid out like Plasma's own image
+wallpaper page: **Daemon endpoint** and **Daemon socket** on top (both empty by default, which
+means the standard paths), then a grid of every scene `ondine scenes install` built, with its
+thumbnail, its name and the signals it reacts to. **Follow activation** is the first tile and
+stands for an empty Scene, the scene `ondine activate` made current; the scene the daemon is
+evaluating right now says **Active** under its name. Hovering a tile offers its preview picture
+and its folder. The page also reports whether the daemon is running, which scene it evaluates and
+the current energy, so a wallpaper that never moves says why.
+
+Plasma loads the *installed* package, not this checkout: after changing the page, reinstall it
+(`sudo pacman -S ondine`, or `scripts/update.sh`) and reopen the settings.
 
 ### Active window
 
@@ -328,6 +334,8 @@ script:
 ondine install-kwin          # copies plasma/kwin/ondine-focus into the KWin scripts dir
 ```
 
+The script declares itself as a `KWin/Script` package, so Plasma lists it; if the list is empty,
+the copy in `~/.local/share/kwin/scripts` predates that metadata and needs reinstalling.
 Enable **Ondine focus** in System Settings → Window Management → KWin Scripts, then the
 script calls `org.ondine.Signals.Focus(class, caption)` each time the focused window
 changes and `ondined` turns that into a one-tick pulse. Captions stay in the daemon's

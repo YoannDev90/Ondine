@@ -1,10 +1,16 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 import org.ondine.bridge
 
-Kirigami.FormLayout {
+// Laid out like Plasma's own image wallpaper page: the settings rows on top,
+// then a separator, a section header and a grid of thumbnails that fills the
+// window. `KCM.GridDelegate` is the tile Plasma draws everywhere -- name under
+// the thumbnail, subtitle in small print, highlight border on the current one --
+// so the page looks native instead of approximating it.
+ColumnLayout {
     id: page
 
     // The wallpaper KCM assigns these four to every config page it loads; a page
@@ -19,7 +25,7 @@ Kirigami.FormLayout {
     signal configurationChanged()
 
     // An empty Scene follows whatever `ondine activate` made current.
-    property alias cfg_Scene: scenePicker.scene
+    property alias cfg_Scene: sceneChoice.scene
     property alias cfg_Endpoint: endpointField.text
     property alias cfg_SocketPath: socketField.text
 
@@ -27,18 +33,41 @@ Kirigami.FormLayout {
     property bool reachable: false
     property string status: page.tr("Looking for the daemon…")
 
+    spacing: 0
+
     // Hosts that do not install Plasma's KLocalizedContext (kcmshell6, our own
-    // preview, the package tests) have no i18n() at all.
-    function tr(message) {
-        return typeof i18n === "function" ? i18n(message) : message;
+    // preview, the package tests) have no i18n() at all. Arguments go through
+    // i18n() itself: translating first and calling .arg() after leaves the
+    // placeholder markers Ki18n inserts for arguments it never received.
+    function tr(message, ...args) {
+        if (typeof i18n === "function") {
+            return i18n(message, ...args);
+        }
+        return message.replace(/%(\d+)/g, function (match, number) {
+            const value = args[number - 1];
+            return value === undefined ? match : String(value);
+        });
     }
 
-    Component.onCompleted: loading = false
+    Component.onCompleted: {
+        loading = false;
+        // Align the columns with the rows the wallpaper KCM draws itself, the
+        // way Plasma's own wallpaper pages do.
+        if (typeof appearanceRoot !== "undefined" && parentLayout) {
+            twinFormLayouts.push(parentLayout);
+        }
+        page.syncCurrent();
+    }
 
     // The "follow the activation" entry comes first, exactly like the empty
     // Scene value it stands for.
     function galleryModel() {
-        const follow = { "name": "", "label": page.tr("Follow activation"), "preview": "" };
+        const follow = {
+            "name": "",
+            "label": page.tr("Follow activation"),
+            "subtitle": page.tr("Whichever scene ondine activate published"),
+            "preview": ""
+        };
         const entries = [follow];
         const scenes = SceneLibrary.scenes;
         for (let i = 0; i < scenes.length; ++i) {
@@ -46,200 +75,212 @@ Kirigami.FormLayout {
             entries.push({
                 "name": scene.name,
                 "label": scene.name,
+                "subtitle": scene.subtitle || "",
                 "preview": scene.preview
             });
         }
         return entries;
     }
 
-    onCfg_SceneChanged: if (!loading) page.configurationChanged()
+    function sceneIndex(name) {
+        const entries = page.galleryModel();
+        for (let i = 0; i < entries.length; ++i) {
+            if (entries[i].name === name) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    function syncCurrent() {
+        if (gridView && gridView.view) {
+            gridView.view.currentIndex = page.sceneIndex(sceneChoice.scene);
+        }
+    }
+
+    onCfg_SceneChanged: {
+        if (loading) {
+            return;
+        }
+        page.syncCurrent();
+        page.configurationChanged();
+    }
     onCfg_EndpointChanged: if (!loading) page.configurationChanged()
     onCfg_SocketPathChanged: if (!loading) page.configurationChanged()
 
     // The scene the user picked for this screen: "" follows the scene
     // `ondine activate` published, otherwise the name of a built scene.
     QtObject {
-        id: scenePicker
+        id: sceneChoice
         property string scene: ""
     }
 
-    // A gallery, not a drop-down: the whole point is seeing what each scene
-    // looks like before choosing it. `SceneLibrary` lists the built scenes and
-    // the thumbnail `ondine scenes install` rendered next to each one.
-    Item {
-        id: galleryFrame
-        Kirigami.FormData.isSection: true
+    Kirigami.FormLayout {
+        Layout.fillWidth: true
 
-        // Fixed cells, so the form can reserve exactly the room the rows need:
-        // a GridView cannot report its height before it is laid out.
-        readonly property real cellWidth: Kirigami.Units.gridUnit * 10
-        readonly property real previewHeight: Math.round(cellWidth * 9 / 16)
-        readonly property real cellHeight: previewHeight + Kirigami.Units.smallSpacing * 2
-        readonly property int columns: 3
-        readonly property int rows: Math.max(1, Math.ceil(gallery.model.length / columns))
+        QQC2.TextField {
+            id: endpointField
+            Kirigami.FormData.label: page.tr("Daemon endpoint:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: Defaults.endpoint
+        }
 
-        // A FormLayout sizes its children from their implicit size, so both
-        // pairs are set: the implicit one is what the row actually uses.
-        implicitWidth: cellWidth * columns
-        implicitHeight: cellHeight * rows
-        Layout.preferredWidth: implicitWidth
-        Layout.preferredHeight: implicitHeight
+        QQC2.TextField {
+            id: socketField
+            Kirigami.FormData.label: page.tr("Daemon socket:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: Defaults.socketPath
+        }
 
-        GridView {
-            id: gallery
+        RowLayout {
+            Kirigami.FormData.isSection: true
+            spacing: Kirigami.Units.smallSpacing
+
+            Kirigami.Icon {
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: implicitWidth
+                source: page.reachable ? "network-connect" : "network-disconnect"
+                color: page.reachable ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                wrapMode: Text.WordWrap
+                text: page.status
+                color: page.reachable ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+            }
+        }
+    }
+
+    Kirigami.Separator {
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+    }
+
+    Kirigami.InlineViewHeader {
+        Layout.fillWidth: true
+        text: page.tr("Scenes")
+        actions: [
+            Kirigami.Action {
+                icon.name: "view-refresh-symbolic"
+                text: page.tr("Refresh")
+                Accessible.name: page.tr("Look for newly installed scenes")
+                onTriggered: SceneLibrary.reload()
+            },
+            Kirigami.Action {
+                icon.name: "document-open-folder"
+                text: page.tr("Open Scene Folder")
+                Accessible.name: page.tr("Open the folder the scenes are built into")
+                enabled: SceneLibrary.directory !== ""
+                onTriggered: Qt.openUrlExternally("file://" + SceneLibrary.directory)
+            }
+        ]
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        Kirigami.Theme.inherit: false
+        Kirigami.Theme.colorSet: Kirigami.Theme.View
+        color: Kirigami.Theme.backgroundColor
+
+        KCM.GridView {
+            id: gridView
             anchors.fill: parent
-            cellWidth: galleryFrame.cellWidth
-            cellHeight: galleryFrame.cellHeight
-            interactive: false
-            clip: true
 
-            model: page.galleryModel()
+            framedView: false
 
-            delegate: Item {
+            view.model: page.galleryModel()
+
+            // Cell sizes from the screen's aspect ratio, as Plasma's image page
+            // does, so a tile has the shape of the wallpaper it stands for.
+            view.implicitCellWidth: {
+                const factor = Screen.width / Screen.height;
+                return factor * Kirigami.Units.gridUnit * 6 + Kirigami.Units.smallSpacing * 2;
+            }
+            view.implicitCellHeight: {
+                return Kirigami.Units.gridUnit * 6 + Kirigami.Units.smallSpacing * 2 + Kirigami.Units.gridUnit * 3;
+            }
+
+            view.reuseItems: true
+
+            view.delegate: KCM.GridDelegate {
                 id: tile
-                width: GridView.view.cellWidth
-                height: GridView.view.cellHeight
 
-                readonly property bool chosen: (modelData.name || "") === scenePicker.scene
-                readonly property bool active: modelData.name !== "" && modelData.name === SceneLibrary.activeScene
+                readonly property bool running: modelData.name !== ""
+                                                && modelData.name === SceneLibrary.activeScene
 
-                Rectangle {
-                    id: preview
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width - Kirigami.Units.smallSpacing * 2
-                    height: galleryFrame.previewHeight
-                    radius: Kirigami.Units.smallSpacing
-                    color: Kirigami.Theme.alternateBackgroundColor
-                    // Chosen is this screen, active is the daemon: they differ
-                    // until the user runs `ondine activate`. The border carries
-                    // the active one too, so it survives a missing icon theme.
-                    border.width: tile.chosen || tile.active ? 2 : 1
-                    border.color: tile.chosen ? Kirigami.Theme.highlightColor
-                                : tile.active ? Kirigami.Theme.positiveTextColor
-                                : Kirigami.Theme.disabledTextColor
-                    clip: true
+                text: modelData.label
+                subtitle: tile.running ? page.tr("Active") : modelData.subtitle
+                // Drawn here, not by the delegate: the follow-activation tile has
+                // no picture and still needs something to look at.
+                thumbnailAvailable: true
+
+                thumbnail: Item {
+                    anchors.fill: parent
 
                     Image {
-                        // Inset by the border: a child painted over the
-                        // rectangle would hide the outline that says which
-                        // scene this is.
                         anchors.fill: parent
-                        anchors.margins: preview.border.width
-                        source: modelData.preview || ""
+                        visible: modelData.preview !== ""
+                        source: modelData.preview
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        retainWhileLoading: true
+                        cache: false
                         smooth: true
                     }
 
                     Kirigami.Icon {
                         anchors.centerIn: parent
-                        visible: !modelData.preview
-                        implicitWidth: Kirigami.Units.iconSizes.medium
+                        visible: modelData.preview === ""
+                        implicitWidth: Kirigami.Units.iconSizes.large
                         implicitHeight: implicitWidth
                         source: modelData.name === "" ? "media-playback-start" : "preferences-desktop-wallpaper"
-                        opacity: 0.5
-                    }
-
-                    // Marks the scene the daemon is evaluating, which is not
-                    // necessarily the one this screen shows.
-                    Kirigami.Icon {
-                        visible: tile.active
-                        anchors.top: parent.top
-                        anchors.right: parent.right
-                        anchors.margins: Kirigami.Units.smallSpacing / 2
-                        implicitWidth: Kirigami.Units.iconSizes.small
-                        implicitHeight: implicitWidth
-                        source: "emblem-ok-symbolic"
+                        opacity: 0.6
                     }
                 }
 
-                // The name sits on the thumbnail: a strip under it would
-                // compete with the cell geometry, and Plasma's own tiles do
-                // the same.
-                Rectangle {
-                    anchors.bottom: preview.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: preview.width - preview.border.width * 2
-                    height: nameLabel.implicitHeight + Kirigami.Units.smallSpacing
-                    color: "#a0000000"
-
-                    QQC2.Label {
-                        id: nameLabel
-                        anchors.centerIn: parent
-                        width: parent.width - Kirigami.Units.smallSpacing
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        font: Kirigami.Theme.smallFont
-                        text: modelData.label
-                        color: "white"
+                // The two actions Plasma puts on its own wallpaper tiles, with
+                // the meaning they have here: the picture, and where it lives.
+                actions: [
+                    Kirigami.Action {
+                        icon.name: "document-open"
+                        text: page.tr("Open Preview")
+                        enabled: modelData.preview !== ""
+                        onTriggered: Qt.openUrlExternally(modelData.preview)
+                    },
+                    Kirigami.Action {
+                        icon.name: "document-open-folder"
+                        text: page.tr("Open Scene Folder")
+                        enabled: modelData.name !== ""
+                        onTriggered: Qt.openUrlExternally("file://" + SceneLibrary.directory + "/" + modelData.name)
                     }
+                ]
+
+                onClicked: {
+                    sceneChoice.scene = modelData.name;
+                    GridView.currentIndex = index;
                 }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: scenePicker.scene = modelData.name || ""
-                }
             }
-        }
-    }
-
-    QQC2.Label {
-        Layout.maximumWidth: Kirigami.Units.gridUnit * 30
-        Layout.bottomMargin: Kirigami.Units.smallSpacing
-        wrapMode: Text.WordWrap
-        font: Kirigami.Theme.smallFont
-        color: Kirigami.Theme.disabledTextColor
-        text: {
-            if (SceneLibrary.scenes.length === 0) {
-                return page.tr("No scene installed yet. Run `ondine scenes install` to add the shipped scenes, thumbnails included.");
-            }
-            if (scenePicker.scene === "") {
-                const active = SceneLibrary.activeScene;
-                return active === ""
-                    ? page.tr("This screen follows whatever `ondine activate` published.")
-                    : page.tr("This screen follows the activated scene, %1.").arg(active);
-            }
-            if (scenePicker.scene !== SceneLibrary.activeScene) {
-                return page.tr("This screen shows %1, but the daemon still evaluates %2, so the reactivity is that scene's. `ondine activate %1` makes the choice global.")
-                    .arg(scenePicker.scene).arg(SceneLibrary.activeScene);
-            }
-            return page.tr("Picking a tile chooses it for this screen; `ondine activate` changes it everywhere.");
-        }
-    }
-
-    QQC2.TextField {
-        id: endpointField
-        Kirigami.FormData.label: page.tr("Daemon endpoint:")
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-        placeholderText: Defaults.endpoint
-    }
-
-    QQC2.TextField {
-        id: socketField
-        Kirigami.FormData.label: page.tr("Daemon socket:")
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-        placeholderText: Defaults.socketPath
-    }
-
-    RowLayout {
-        Kirigami.FormData.isSection: true
-        spacing: Kirigami.Units.smallSpacing
-
-        Kirigami.Icon {
-            implicitWidth: Kirigami.Units.iconSizes.small
-            implicitHeight: implicitWidth
-            source: page.reachable ? "network-connect" : "network-disconnect"
-            color: page.reachable ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
         }
 
         QQC2.Label {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            anchors.centerIn: parent
+            width: Math.min(parent.width - Kirigami.Units.gridUnit * 4, Kirigami.Units.gridUnit * 30)
+            visible: SceneLibrary.scenes.length === 0
+            horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: page.status
-            color: page.reachable ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+            color: Kirigami.Theme.disabledTextColor
+            text: page.tr("No scene installed yet. Run `ondine scenes install` to add the shipped scenes, thumbnails included.")
+        }
+    }
+
+    Connections {
+        target: SceneLibrary
+        function onScenesChanged() {
+            page.syncCurrent();
         }
     }
 
@@ -261,17 +302,17 @@ Kirigami.FormLayout {
                 }
                 if (request.status !== 200) {
                     page.reachable = false;
-                    page.status = page.tr("No daemon at %1. Start it with: systemctl --user enable --now ondined").arg(base);
+                    page.status = page.tr("No daemon at %1. Start it with: systemctl --user enable --now ondined", base);
                     return;
                 }
                 try {
                     const state = JSON.parse(request.responseText);
                     const energy = state.channels ? state.channels.energy : 0;
                     page.reachable = true;
-                    page.status = page.tr("Daemon running: %1 at %2 Hz, energy %3")
-                        .arg(state.scene || page.tr("no scene"))
-                        .arg(state.rate_hz.toFixed(0))
-                        .arg(energy.toFixed(2));
+                    page.status = page.tr("Daemon running: %1 at %2 Hz, energy %3",
+                        state.scene || page.tr("no scene"),
+                        state.rate_hz.toFixed(0),
+                        energy.toFixed(2));
                 } catch (error) {
                     page.reachable = false;
                     page.status = page.tr("The daemon answered with something this page does not understand.");

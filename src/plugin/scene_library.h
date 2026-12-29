@@ -16,7 +16,8 @@ class OndineSceneLibrary : public QObject {
     QML_NAMED_ELEMENT(SceneLibrary)
     QML_SINGLETON
 
-    /// One entry per scene: `name`, `preview` (may be empty), `active`.
+    /// One entry per scene: `name`, `preview` (may be empty), `subtitle` (the
+    /// signals it reacts to, may be empty).
     Q_PROPERTY(QVariantList scenes READ scenes NOTIFY scenesChanged)
     Q_PROPERTY(QString directory READ directory NOTIFY scenesChanged)
     /// Name of the scene `ondine activate` made current, or empty.
