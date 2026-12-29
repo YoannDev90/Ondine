@@ -2,13 +2,14 @@ use crate::ast::{self, CmpOp, Expr, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, Channel, CheckedScene, CompiledAction, CompiledRule, Ease, FamilyTable, Program,
-    SignalId,
+    SignalId, StarTable, Target,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
 const FILAMENT_PARAMS: [&str; 8] = [
     "count", "scale", "warp", "drift", "width", "opacity", "color", "dust",
 ];
+const STAR_PARAMS: [&str; 5] = ["count", "size", "brightness", "twinkle", "color"];
 
 pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut errors = Vec::new();
@@ -133,9 +134,31 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         None => None,
     };
 
+    let stars = match &scene.stars {
+        Some(layer) => match check_stars(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let targets = [
+        (family.alias.as_str(), Target::Strands),
+        (
+            scene.filaments.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Filaments,
+        ),
+        (
+            scene.stars.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Stars,
+        ),
+    ];
     let mut program = Program::default();
     for rule in &scene.rules {
-        match compile_rule(rule, family, &ctx) {
+        match compile_rule(rule, &targets, &ctx) {
             Ok(compiled) => program.rules.push(compiled),
             Err(mut rule_errors) => errors.append(&mut rule_errors),
         }
@@ -153,12 +176,13 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         center: scene.center,
         family: table,
         filaments,
+        stars,
         program,
     })
 }
 
 fn check_filaments(
-    layer: &ast::Filaments,
+    layer: &ast::Layer,
     ctx: &EvalCtx,
 ) -> Result<crate::ir::FilamentTable, Vec<Diagnostic>> {
     let mut errors = Vec::new();
@@ -211,10 +235,18 @@ fn check_filaments(
     }
 
     if table.count < 1.0 {
-        errors.push(Diagnostic::new(layer.line, layer.col, "filaments count must be at least 1"));
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "filaments count must be at least 1",
+        ));
     }
     if table.scale <= 0.0 {
-        errors.push(Diagnostic::new(layer.line, layer.col, "filaments scale must be positive"));
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "filaments scale must be positive",
+        ));
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -225,7 +257,7 @@ fn check_filaments(
 
 fn compile_rule(
     rule: &ast::Rule,
-    family: &ast::Family,
+    targets: &[(&str, Target)],
     ctx: &EvalCtx,
 ) -> Result<CompiledRule, Vec<Diagnostic>> {
     let mut errors = Vec::new();
@@ -249,15 +281,28 @@ fn compile_rule(
 
     let mut actions = Vec::new();
     for action in &rule.actions {
-        if action.target != family.alias {
+        let target = targets
+            .iter()
+            .find(|(alias, _)| !alias.is_empty() && *alias == action.target)
+            .map(|(_, target)| *target);
+        let Some(target) = target else {
+            let known: Vec<&str> = targets
+                .iter()
+                .filter(|(alias, _)| !alias.is_empty())
+                .map(|(alias, _)| *alias)
+                .collect();
             errors.push(Diagnostic::new(
                 action.line,
                 action.col,
-                format!("unknown family '{}'", action.target),
+                format!(
+                    "unknown layer '{}' (known: {})",
+                    action.target,
+                    known.join(", ")
+                ),
             ));
             continue;
-        }
-        match compile_action(action, ctx) {
+        };
+        match compile_action(action, target, ctx) {
             Ok(compiled) => actions.push(compiled),
             Err(diagnostic) => errors.push(diagnostic),
         }
@@ -273,7 +318,11 @@ fn compile_rule(
     }
 }
 
-fn compile_action(action: &ast::Action, ctx: &EvalCtx) -> Result<CompiledAction, Diagnostic> {
+fn compile_action(
+    action: &ast::Action,
+    target: Target,
+    ctx: &EvalCtx,
+) -> Result<CompiledAction, Diagnostic> {
     let fail = |message: String| Diagnostic::new(action.line, action.col, message);
     let positional = action.positional();
 
@@ -285,69 +334,68 @@ fn compile_action(action: &ast::Action, ctx: &EvalCtx) -> Result<CompiledAction,
     };
 
     match action.name.as_str() {
-        "pulse" => {
-            if positional.is_empty() || positional.len() > 1 || action.args.len() > 3 {
-                return Err(fail(format!(
-                    "pulse expects 1 to 3 arguments, got {}",
-                    action.args.len()
-                )));
-            }
-            let value = first_value()?;
-            let decay_s = match action.named("over") {
-                Some(expr) => ctx.number(expr).map_err(fail)?,
-                None => 0.5,
-            };
-            let ease = match action.named("ease") {
-                Some(Expr::Name(name)) => Ease::from_name(name)
-                    .ok_or_else(|| fail(format!("unknown easing '{name}'")))?,
-                Some(_) => return Err(fail("ease takes an easing name".to_string())),
-                None => Ease::Linear,
-            };
-            Ok(CompiledAction {
-                channel: Channel::Energy,
-                kind: ActionKind::Push {
-                    value,
-                    decay_s,
-                    ease,
-                },
-            })
-        }
-        "tighten" => {
-            if positional.len() != 1 {
-                return Err(fail(format!(
-                    "tighten expects 1 to 2 arguments, got {}",
-                    action.args.len()
-                )));
-            }
-            let value = first_value()?;
-            let decay_s = match action.named("over") {
-                Some(expr) => ctx.number(expr).map_err(fail)?,
-                None => 0.5,
-            };
-            Ok(CompiledAction {
-                channel: Channel::Spread,
-                kind: ActionKind::Push {
-                    value,
-                    decay_s,
-                    ease: Ease::OutSine,
-                },
-            })
-        }
+        "pulse" => push(action, target, Channel::Energy, Ease::Linear, ctx),
+        "tighten" => push(action, target, Channel::Spread, Ease::OutSine, ctx),
+        "glow" => push(action, target, Channel::Glow, Ease::Linear, ctx),
+        "tint" => push(action, target, Channel::Tint, Ease::Linear, ctx),
         "hold" => {
             let value = first_value()?;
             Ok(CompiledAction {
+                target,
                 channel: Channel::Energy,
                 kind: ActionKind::Hold(value),
             })
         }
         "release" => Ok(CompiledAction {
+            target,
             channel: Channel::Energy,
             kind: ActionKind::Release,
         }),
         other => Err(fail(format!(
-            "unknown channel '{other}' (expected pulse, tighten, hold or release)"
+            "unknown channel '{other}' (expected pulse, tighten, glow, tint, hold or release)"
         ))),
     }
+}
+
+/// The actions that raise a channel and let it decay: `pulse`, `tighten`, `glow`
+/// and `tint`. All of them take one value, an optional `over` and an optional
+/// `ease`.
+fn push(
+    action: &ast::Action,
+    target: Target,
+    channel: Channel,
+    default_ease: Ease,
+    ctx: &EvalCtx,
+) -> Result<CompiledAction, Diagnostic> {
+    let fail = |message: String| Diagnostic::new(action.line, action.col, message);
+    let positional = action.positional();
+    if positional.len() != 1 {
+        return Err(fail(format!(
+            "{} expects one value, an optional 'over' and an optional 'ease'",
+            action.name
+        )));
+    }
+    let value = ctx.number(positional[0]).map_err(fail)?;
+    let decay_s = match action.named("over") {
+        Some(expr) => ctx.number(expr).map_err(fail)?,
+        None => 0.5,
+    };
+    let ease = match action.named("ease") {
+        Some(Expr::Name(name)) => {
+            Ease::from_name(name).ok_or_else(|| fail(format!("unknown easing '{name}'")))?
+        }
+        Some(_) => return Err(fail("ease takes an easing name".to_string())),
+        None => default_ease,
+    };
+    Ok(CompiledAction {
+        target,
+        channel,
+        kind: ActionKind::Push {
+            value,
+            decay_s,
+            ease,
+        },
+    })
 }
 
 struct EvalCtx<'a> {
@@ -392,7 +440,10 @@ impl EvalCtx<'_> {
                     if values.len() == n {
                         Ok(())
                     } else {
-                        Err(format!("{name} expects {n} arguments, got {}", values.len()))
+                        Err(format!(
+                            "{name} expects {n} arguments, got {}",
+                            values.len()
+                        ))
                     }
                 };
                 match name.as_str() {
@@ -495,3 +546,70 @@ fn affine_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<(f64, f64), S
 
 #[allow(dead_code)]
 fn _assert_public_types(_: CmpOp) {}
+
+fn check_stars(layer: &ast::Layer, ctx: &EvalCtx) -> Result<StarTable, Vec<Diagnostic>> {
+    let mut errors = Vec::new();
+
+    for (name, _) in &layer.params {
+        if !STAR_PARAMS.contains(&name.as_str()) {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!(
+                    "unknown stars parameter '{name}' (expected one of {})",
+                    STAR_PARAMS.join(", ")
+                ),
+            ));
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+
+    let mut table = StarTable::default();
+    for (name, expr) in &layer.params {
+        let (line, col) = (layer.line, layer.col);
+        match name.as_str() {
+            "color" => match ctx.at(0.0).color(expr) {
+                Ok(color) => table.color = color,
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+            field => match constant(expr, ctx) {
+                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
+                    line,
+                    col,
+                    format!("stars '{field}' cannot be negative"),
+                )),
+                Ok(value) => match field {
+                    "count" => table.count = value,
+                    "size" => table.size = value,
+                    "brightness" => table.brightness = value,
+                    "twinkle" => table.twinkle = value,
+                    _ => unreachable!("validated above"),
+                },
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+        }
+    }
+
+    if table.count < 1.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "stars count must be at least 1",
+        ));
+    }
+    if table.size <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "stars size must be positive",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}

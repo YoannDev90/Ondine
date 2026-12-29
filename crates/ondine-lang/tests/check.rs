@@ -109,8 +109,8 @@ fn rejects_wrong_arity() {
 }
 
 #[test]
-fn rejects_undeclared_family_target() {
-    expect_error("\non cpu.load > 0.5 { t.pulse(1) }", "unknown family");
+fn rejects_undeclared_layer_target() {
+    expect_error("\non cpu.load > 0.5 { t.pulse(1) }", "unknown layer 't'");
 }
 
 #[test]

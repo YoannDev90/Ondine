@@ -68,29 +68,23 @@ pub struct Family {
 
 impl Family {
     pub fn param(&self, name: &str) -> Option<&Expr> {
-        self.params
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, e)| e)
+        self.params.iter().find(|(n, _)| n == name).map(|(_, e)| e)
     }
 }
 
-/// The thin-line layer: level sets of a drifting noise field, drawn behind the
-/// strands. Unlike a family there is no index, so every parameter is constant.
+/// A layer written as `<keyword> as <alias> { ... }`: the filaments and the
+/// stars. Unlike a family there is no index, so every parameter is constant.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Filaments {
+pub struct Layer {
     pub alias: String,
     pub params: Vec<(String, Expr)>,
     pub line: u32,
     pub col: u32,
 }
 
-impl Filaments {
+impl Layer {
     pub fn param(&self, name: &str) -> Option<&Expr> {
-        self.params
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, e)| e)
+        self.params.iter().find(|(n, _)| n == name).map(|(_, e)| e)
     }
 }
 
@@ -136,6 +130,7 @@ pub struct Scene {
     pub palette: Vec<Rgba>,
     pub center: (f64, f64),
     pub families: Vec<Family>,
-    pub filaments: Option<Filaments>,
+    pub filaments: Option<Layer>,
+    pub stars: Option<Layer>,
     pub rules: Vec<Rule>,
 }

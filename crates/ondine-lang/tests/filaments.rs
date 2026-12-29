@@ -51,8 +51,8 @@ fn bakes_the_filament_layer_constants() {
 #[test]
 fn draws_the_layer_behind_the_strands() {
     let glsl = emit(SCENE);
-    assert!(glsl.contains("vec3 filaments(vec3 bg, vec2 px, float unit)"));
-    assert!(glsl.contains("vec3 canvas = filaments(bg, px, unit);"));
+    assert!(glsl.contains("vec3 filaments(vec3 bg, vec2 px, float unit, vec3 react)"));
+    assert!(glsl.contains("vec3 canvas = filaments(bg, px, unit, f_react);"));
     assert!(glsl.contains("vec3 rgb = mix(canvas, ink, cover);"));
     assert!(glsl.contains("float fbm(vec2 p)"));
 }
@@ -83,7 +83,9 @@ fn parameters_must_not_depend_on_i() {
     let source = SCENE.replace("count: 90", "count: 90 + i");
     let errors = check(&parse(&source).expect("parses")).expect_err("i is rejected");
     assert!(
-        errors.iter().any(|e| e.to_string().contains("must be constant")),
+        errors
+            .iter()
+            .any(|e| e.to_string().contains("must be constant")),
         "{errors:?}"
     );
 }

@@ -11,3 +11,5 @@ cargo build --quiet --manifest-path "$ROOT/Cargo.toml" -p ondine-cli
     --frames 4 --fps 12 --size 480x270 --out "$OUT"
 python3 "$ROOT/tests/render/test_not_blank.py" "$OUT"
 python3 "$ROOT/tests/render/test_filaments.py"
+python3 "$ROOT/tests/render/test_stars.py"
+python3 "$ROOT/tests/render/test_frozen.py"

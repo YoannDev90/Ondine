@@ -1,5 +1,7 @@
 use ondine_lang::ast::CmpOp;
-use ondine_lang::ir::{ActionKind, Channel, CompiledAction, CompiledRule, Program, SignalId};
+use ondine_lang::ir::{
+    ActionKind, Channel, CompiledAction, CompiledRule, Program, SignalId, Target,
+};
 use ondine_signals::{cpu_used_fraction, mem_used_fraction};
 use ondine_vm::SignalValues;
 use ondined::config::Config;
@@ -71,6 +73,7 @@ fn hold_program(channel: Channel, value: f64) -> Program {
             source: SignalId::CpuLoad,
             condition: Some((CmpOp::Gt, 0.5)),
             actions: vec![CompiledAction {
+                target: Target::Strands,
                 channel,
                 kind: ActionKind::Hold(value),
             }],

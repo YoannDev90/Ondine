@@ -616,7 +616,9 @@ vec4 paletteAt(float t) {
 
 
 float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
 float sdSegment(vec2 p, vec2 a, vec2 b) {
@@ -655,14 +657,21 @@ void main() {
     vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);
     vec2 centered = (px - CENTER * ubuf.u_res) / unit;
 
-    float rot = ubuf.u_chan2 * 0.2;
+    float e0 = 0.0;
+    float e1 = 0.0;
+    float e2 = 0.0;
+    float e3 = ubuf.u_chan3;
+    float e4 = 0.0;
+    float e5 = 0.0;
+
+    float rot = e2 * 0.2;
     float cr = cos(rot);
     float sr = sin(rot);
     vec2 q = vec2(cr * centered.x - sr * centered.y, sr * centered.x + cr * centered.y);
-    q.y -= ubuf.u_chan0 * 0.02 * sin(q.x * 8.0 + ubuf.u_time * 1.5);
+    q.y -= e0 * 0.02 * sin(q.x * 8.0 + ubuf.u_time * 1.5);
 
-    float scale = 1.0 + ubuf.u_chan3 * 0.05;
-    float extraReach = ubuf.u_chan1 * 0.2;
+    float scale = 1.0 + e3 * 0.05;
+    float extraReach = e1 * 0.2;
 
     float indexH = (q.y / scale - RADIUS_A) / RADIUS_B;
     float indexUp = (length(q) / scale - RADIUS_A) / RADIUS_B;
@@ -680,8 +689,11 @@ void main() {
     consider(indexDown, q, scale, extraReach, best, bestIndex);
     consider(indexDown + 1.0, q, scale, extraReach, best, bestIndex);
 
-    float aa = fwidth(best) * 1.5 + 1e-5;
-    float cover = 1.0 - smoothstep(WIDTH - aa, WIDTH + aa, best);
+    // The distance field jumps where a bar hands over to its arc, and an
+    // unclamped fwidth then paints the whole scanline at half coverage. Cap the
+    // width at two pixels and drop the pixels that found no bar at all.
+    float aa = min(fwidth(best) * 1.5, 2.0 / unit) + 1e-5;
+    float cover = best < 1e8 ? 1.0 - smoothstep(WIDTH - aa, WIDTH + aa, best) : 0.0;
 
     float rEnd = (RADIUS_A + RADIUS_B * float(bestIndex)) * scale;
     vec2 dotCenter = vec2(reachAt(bestIndex) + extraReach, rEnd);
@@ -690,8 +702,8 @@ void main() {
         cover = max(cover, dotCover);
     }
 
-    float t = (float(bestIndex) + ubuf.u_chan4 * 3.0) / float(COUNT - 1);
-    vec3 ink = paletteAt(t).rgb * clamp(1.0 + ubuf.u_chan5, 0.0, 3.0);
+    float t = (float(bestIndex) + e4 * 3.0) / float(COUNT - 1);
+    vec3 ink = paletteAt(t).rgb * clamp(1.0 + e5, 0.0, 3.0);
 
     vec2 uv = px / ubuf.u_res;
     float grain = hash21(floor(px * 0.75)) * 0.02;

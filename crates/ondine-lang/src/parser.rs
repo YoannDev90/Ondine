@@ -1,10 +1,14 @@
-use crate::ast::{Action, CmpOp, Expr, Family, Filaments, Op, Rgba, Rule, Scene};
+use crate::ast::{Action, CmpOp, Expr, Family, Layer, Op, Rgba, Rule, Scene};
 use crate::error::Diagnostic;
 use crate::lexer::{tokenize, Spanned, Token};
 
 pub fn parse(src: &str) -> Result<Scene, Diagnostic> {
     let tokens = tokenize(src)?;
-    Parser { toks: tokens, pos: 0 }.parse_file()
+    Parser {
+        toks: tokens,
+        pos: 0,
+    }
+    .parse_file()
 }
 
 struct Parser {
@@ -123,6 +127,7 @@ impl Parser {
         let mut center = None;
         let mut families = Vec::new();
         let mut filaments = None;
+        let mut stars = None;
 
         loop {
             if self.eat_punct('}') {
@@ -145,7 +150,9 @@ impl Parser {
                                 break;
                             }
                             palette.push(self.take_color()?);
-                            if !self.eat_punct(',') && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(']'))) {
+                            if !self.eat_punct(',')
+                                && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(']')))
+                            {
                                 return Err(self.error("expected ',' or ']' in palette"));
                             }
                         }
@@ -167,7 +174,13 @@ impl Parser {
                         if filaments.is_some() {
                             return Err(self.error("only one filaments layer per scene"));
                         }
-                        filaments = Some(self.parse_filaments()?);
+                        filaments = Some(self.parse_layer("filaments")?);
+                    }
+                    "stars" => {
+                        if stars.is_some() {
+                            return Err(self.error("only one stars layer per scene"));
+                        }
+                        stars = Some(self.parse_layer("stars")?);
                     }
                     "text" => return Err(self.error("text layers are not supported yet")),
                     other => {
@@ -206,13 +219,14 @@ impl Parser {
             center: center.ok_or_else(|| Diagnostic::new(1, 1, "scene needs a center"))?,
             families,
             filaments,
+            stars,
             rules,
         })
     }
 
-    fn parse_filaments(&mut self) -> Result<Filaments, Diagnostic> {
+    fn parse_layer(&mut self, keyword: &str) -> Result<Layer, Diagnostic> {
         let (line, col) = self.here();
-        self.expect_ident("filaments")?;
+        self.expect_ident(keyword)?;
         self.expect_ident("as")?;
         let alias = self.take_ident()?;
         self.expect_punct('{')?;
@@ -223,7 +237,11 @@ impl Parser {
                 break;
             }
             match self.peek_ident().map(|s| s.to_string()) {
-                None => return Err(self.error("unexpected end of file inside the filaments block")),
+                None => {
+                    return Err(
+                        self.error(format!("unexpected end of file inside the {keyword} block"))
+                    )
+                }
                 Some(name) => {
                     self.pos += 1;
                     self.expect_punct(':')?;
@@ -234,7 +252,7 @@ impl Parser {
             }
         }
 
-        Ok(Filaments {
+        Ok(Layer {
             alias,
             params,
             line,
@@ -334,7 +352,10 @@ impl Parser {
             if self.eat_punct(')') {
                 break;
             }
-            let named = match (self.peek_ident().map(|s| s.to_string()), self.toks.get(self.pos + 1).map(|s| &s.token)) {
+            let named = match (
+                self.peek_ident().map(|s| s.to_string()),
+                self.toks.get(self.pos + 1).map(|s| &s.token),
+            ) {
                 (Some(label), Some(Token::Punct(':'))) => Some(label),
                 _ => None,
             };
@@ -345,7 +366,8 @@ impl Parser {
                 }
                 None => args.push((None, self.parse_expr()?)),
             }
-            if !self.eat_punct(',') && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(')')))
+            if !self.eat_punct(',')
+                && !matches!(self.peek().map(|s| &s.token), Some(Token::Punct(')')))
             {
                 return Err(self.error("expected ',' or ')' in the argument list"));
             }

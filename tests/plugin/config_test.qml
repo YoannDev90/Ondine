@@ -6,7 +6,14 @@ import org.ondine.bridge
 Item {
     id: root
 
+    property bool done: false
+    property int ticks: 0
+
     function leave(code, message) {
+        if (root.done) {
+            return;
+        }
+        root.done = true;
         console.log(code === 0 ? "CONFIG_OK" : "CONFIG_FAIL " + message);
         Qt.callLater(function () { Qt.exit(code); });
     }
@@ -17,10 +24,20 @@ Item {
         source: Qt.resolvedUrl("../../plasma/org.ondine.wallpaper/contents/ui/config.qml")
     }
 
+    // Repeats, so a page that never finishes loading fails the test instead of
+    // leaving it waiting on a timer that will not fire again.
     Timer {
-        interval: 0
+        interval: 40
+        repeat: true
         running: true
         onTriggered: {
+            root.ticks += 1;
+            if (loader.status === Loader.Loading) {
+                if (root.ticks > 250) {
+                    return root.leave(1, "the page did not load: " + loader.errorString());
+                }
+                return;
+            }
             if (loader.status !== Loader.Ready) {
                 return root.leave(1, "the page did not load: " + loader.errorString());
             }

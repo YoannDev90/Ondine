@@ -90,9 +90,11 @@ cmake -S . -B build-cpp && cmake --build build-cpp   # org.ondine.bridge QML mod
 ./scripts/test-all.sh                       # every suite
 ```
 
-Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+. When a
+Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+, and Kirigami for
+the config page (`qml6-module-org-kde-kirigami` on Debian, `kirigami` on Arch). When a
 distribution does not ship the `qml` tool, the runner built from `tools/qmlrun` is used
-instead (`QML=/path/to/qmlrun` overrides it). Optional:
+instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page test reports
+`CONFIG_FAIL the page did not load` and exits, so the suite never stalls on it. Optional:
 `ffmpeg` to encode preview clips, `xvfb-run` to render previews without a display.
 
 ## Commands
@@ -119,6 +121,7 @@ Scene keys:
 | `center` | `(x, y)` in 0..1, where the arcs bend |
 | `strands <n> as <alias> { ... }` | a family of `n` strokes |
 | `filaments as <alias> { ... }` | the thin flowing lines drawn behind the strokes |
+| `stars as <alias> { ... }` | the small blinking dots of the ground |
 
 Family parameters (all are expressions over `i`, from `0` to `n-1`):
 
@@ -149,23 +152,40 @@ There is no index, so every parameter is constant:
 | `color` | white | a colour from the palette |
 | `dust` | 0.35 | density of the specks over the layer, `0` disables them |
 
-The layer reacts to the same channels as the strokes: `energy` speeds the drift up, `glow`
-brightens the lines, `tint` cools their colour. That way a single rule moves both layers.
+Stars are the small dots of the ground. They hold their place and blink; nothing moves them.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `count` | 420 | cells of the sky; about half of them get a star |
+| `size` | 1.4 | radius in pixels at 1080p |
+| `brightness` | 0.6 | ink strength |
+| `twinkle` | 0.5 | depth of the blink, `0` freezes the sky |
+| `color` | white | a colour from the palette |
 
 Rules react to signals:
 
 ```ond
-on <signal> [> value | < value] { <alias>.<action>(...) }
+on <signal> [> value | < value] { <layer>.<action>(...) }
 ```
+
+A layer only listens to the rules that name it, and that is what keeps a scene still where it
+should be: leave `strands` out of every rule and the bars never move, no matter what the machine
+does or how long the wallpaper runs. Name it once and the whole family wakes up. The channels are
+shared inside a layer: `energy` speeds the drift of the filaments and deepens the blink of the
+stars, `glow` brightens whichever layer is named, `tint` cools its colour.
 
 | Action | Channel | Meaning |
 | --- | --- | --- |
 | `pulse(v, over: 600ms, ease: out_cubic)` | `energy` | a spike that decays over `over` |
 | `tighten(v, over: 2s)` | `spread` | a pull that decays over `over` |
+| `glow(v, over: 1s)` | `glow` | a brightness lift that decays over `over` |
+| `tint(v, over: 30s)` | `tint` | a colour shift that decays over `over` |
 | `hold(v)` | `energy` | pin the channel at `v` |
 | `release()` | `energy` | drop the hold |
 
-Channels available to scenes: `energy`, `reach`, `phase`, `spread`, `tint`, `glow`.
+Channels available to scenes: `energy`, `reach`, `phase`, `spread`, `tint`, `glow`. Each rule
+reaches only its own layer and channel: naming `st` in a `glow` rule leaves the strands and the
+filaments at zero.
 
 ## Signals
 
@@ -256,4 +276,5 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
-- One strand family per scene plus one optional filaments layer, no text layers yet.
+- One strand family per scene, plus one optional filaments layer and one optional stars layer;
+  no text layers yet, so a logo has to be baked into a scene that does not draw it.

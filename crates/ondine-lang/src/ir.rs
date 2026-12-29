@@ -226,8 +226,18 @@ pub enum ActionKind {
     Release,
 }
 
+/// What an action may steer. The strands are the logo, the two layers are the
+/// luminous ones; a scene that never names the strands keeps them still.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    Strands,
+    Filaments,
+    Stars,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CompiledAction {
+    pub target: Target,
     pub channel: Channel,
     pub kind: ActionKind,
 }
@@ -242,6 +252,18 @@ pub struct CompiledRule {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Program {
     pub rules: Vec<CompiledRule>,
+}
+
+impl Program {
+    /// True when a rule steers `channel` on `target`. A layer that no rule names
+    /// folds its channels to zero in the generated shader, so it cannot move at
+    /// all, and a layer named by one rule does not hear the others.
+    pub fn drives(&self, target: Target, channel: Channel) -> bool {
+        self.rules
+            .iter()
+            .flat_map(|rule| rule.actions.iter())
+            .any(|action| action.target == target && action.channel == channel)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -290,6 +312,30 @@ impl Default for FilamentTable {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StarTable {
+    /// Number of cells that may hold a star; the sky keeps about half of them.
+    pub count: f64,
+    /// Radius in pixels at the reference size.
+    pub size: f64,
+    pub brightness: f64,
+    /// Depth of the blink, 0 freezes the sky.
+    pub twinkle: f64,
+    pub color: Rgba,
+}
+
+impl Default for StarTable {
+    fn default() -> Self {
+        Self {
+            count: 420.0,
+            size: 1.4,
+            brightness: 0.6,
+            twinkle: 0.5,
+            color: Rgba::new(0.88, 1.0, 0.96, 1.0),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedScene {
     pub name: String,
@@ -298,5 +344,6 @@ pub struct CheckedScene {
     pub center: (f64, f64),
     pub family: FamilyTable,
     pub filaments: Option<FilamentTable>,
+    pub stars: Option<StarTable>,
     pub program: Program,
 }

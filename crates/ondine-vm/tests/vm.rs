@@ -1,10 +1,11 @@
 use ondine_lang::ir::{
-    ActionKind, Channel, CompiledAction, CompiledRule, Ease, Program, SignalId,
+    ActionKind, Channel, CompiledAction, CompiledRule, Ease, Program, SignalId, Target,
 };
 use ondine_vm::{SignalValues, Vm};
 
 fn pulse(value: f64, decay_s: f64, ease: Ease) -> CompiledAction {
     CompiledAction {
+        target: Target::Strands,
         channel: Channel::Energy,
         kind: ActionKind::Push {
             value,
@@ -43,10 +44,18 @@ fn pulse_rises_and_decays() {
     let high = signals(1.0, 0.0);
 
     vm.step(&high, 0.0);
-    assert!((vm.snapshot()[0] - 0.15).abs() < 1e-9, "{:?}", vm.snapshot());
+    assert!(
+        (vm.snapshot()[0] - 0.15).abs() < 1e-9,
+        "{:?}",
+        vm.snapshot()
+    );
 
     vm.step(&high, 0.25);
-    assert!((vm.snapshot()[0] - 0.075).abs() < 1e-9, "{:?}", vm.snapshot());
+    assert!(
+        (vm.snapshot()[0] - 0.075).abs() < 1e-9,
+        "{:?}",
+        vm.snapshot()
+    );
 
     vm.step(&high, 0.5);
     assert!(vm.snapshot()[0].abs() < 1e-9, "{:?}", vm.snapshot());
@@ -78,11 +87,18 @@ fn does_not_retrigger_while_high() {
     vm.step(&signals(1.0, 0.0), 0.0);
     vm.step(&signals(1.0, 0.0), 0.4);
     let decaying = vm.snapshot()[0];
-    assert!(decaying > 0.0 && decaying < 0.05, "kept decaying: {decaying}");
+    assert!(
+        decaying > 0.0 && decaying < 0.05,
+        "kept decaying: {decaying}"
+    );
 
     vm.step(&signals(0.0, 0.0), 0.45);
     vm.step(&signals(1.0, 0.0), 0.5);
-    assert!((vm.snapshot()[0] - 0.15).abs() < 1e-9, "{:?}", vm.snapshot());
+    assert!(
+        (vm.snapshot()[0] - 0.15).abs() < 1e-9,
+        "{:?}",
+        vm.snapshot()
+    );
 }
 
 #[test]
@@ -97,6 +113,7 @@ fn hold_overrides_pulse() {
             SignalId::RamUsed,
             Some(0.5),
             vec![CompiledAction {
+                target: Target::Strands,
                 channel: Channel::Energy,
                 kind: ActionKind::Hold(0.6),
             }],
@@ -120,6 +137,7 @@ fn release_clears_channel() {
             SignalId::CpuLoad,
             Some(0.5),
             vec![CompiledAction {
+                target: Target::Strands,
                 channel: Channel::Energy,
                 kind: ActionKind::Hold(0.6),
             }],
@@ -128,6 +146,7 @@ fn release_clears_channel() {
             SignalId::RamUsed,
             Some(0.5),
             vec![CompiledAction {
+                target: Target::Strands,
                 channel: Channel::Energy,
                 kind: ActionKind::Release,
             }],
@@ -153,6 +172,7 @@ fn spread_channel_is_independent() {
         source: SignalId::CpuLoad,
         condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
         actions: vec![CompiledAction {
+            target: Target::Strands,
             channel: Channel::Spread,
             kind: ActionKind::Push {
                 value: 0.3,
@@ -175,5 +195,8 @@ fn phase_advances_with_spin() {
     let start = vm.phase();
     vm.step(&signals(0.0, 0.0), 0.25);
     let delta = (vm.phase() - start).abs();
-    assert!((delta - std::f64::consts::FRAC_PI_2).abs() < 1e-6, "{delta}");
+    assert!(
+        (delta - std::f64::consts::FRAC_PI_2).abs() < 1e-6,
+        "{delta}"
+    );
 }
