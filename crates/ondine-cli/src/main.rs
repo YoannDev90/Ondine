@@ -62,6 +62,12 @@ enum Command {
     },
     /// Install the KWin script that reports the active window
     InstallKwin,
+    /// Pull, rebuild and reinstall from the checkout this package was built from
+    Update {
+        /// Passed to scripts/update.sh: `--dry-run`, `--branch NAME`
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Check that Plasma, the daemon and the scene all line up
     Doctor {
         /// Exit 0 even when something is missing
@@ -384,6 +390,17 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             } else {
                 ExitCode::SUCCESS
+            }
+        }
+        Command::Update { args } => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            match ondine_cli::update::run(&cwd, &args) {
+                // `run` only returns when it could not hand over.
+                Err(message) => {
+                    eprintln!("ondine update: {message}");
+                    ExitCode::FAILURE
+                }
+                Ok(()) => ExitCode::SUCCESS,
             }
         }
         Command::InstallKwin => match install_kwin() {

@@ -81,6 +81,37 @@ the next generation and the daemon re-reads the rules within a second. A daemon 
 `--scene` and no config runs whatever `activate` last published, which is what a fresh install
 does.
 
+## Updating
+
+The package is built from the checkout, so an update is a pull and a rebuild, plus a few steps
+that are easy to forget. One command does all of them:
+
+```sh
+ondine update                  # from anywhere, once the package is installed
+./scripts/update.sh            # the same thing from inside the checkout
+ondine update --dry-run        # print the steps instead of running them
+```
+
+It sets local edits aside (`makepkg` packages commits, not the working tree), pulls, runs
+`makepkg -f -si`, restarts `ondined`, rebuilds the scenes with their thumbnails, reinstalls the
+KWin script and restarts plasmashell. `-f` matters: without it `makepkg` reinstalls the package
+file of the previous build whenever the version did not change, which is how an old binary
+survives a pull.
+
+`ondine update` looks for the clone at `$ONDINE_CHECKOUT`, `~/Ondine`, `~/ondine`,
+`~/.local/share/ondine/checkout` and the working directory, and prints what it looked at when it
+finds nothing.
+
+Two things no script can do for you:
+
+- **KWin keeps the script it loaded in memory.** After an update that touches `plasma/kwin`, open
+  *System Settings → Window Management → KWin Scripts* and toggle **Ondine focus** off and on.
+- A running plasmashell may still hold the previous wallpaper package. `ondine update` restarts
+  it, but if the gallery looks stale, do it once by hand.
+
+Afterwards, `ondine signals` should print 17 lines and `ondine scenes` the ten scenes, each with
+its thumbnail.
+
 ## Build and test from source
 
 ```sh
@@ -109,6 +140,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
 | `ondine doctor` | check the wallpaper plugin, the QML module, the KWin script, the scene and the daemon |
+| `ondine update [--dry-run] [--branch N]` | pull, rebuild and reinstall from the checkout |
 | `ondined` | sample signals, run the rules, stream channels over `$XDG_RUNTIME_DIR/ondine.sock` |
 
 ## Presets, and a wallpaper you can see before choosing it
