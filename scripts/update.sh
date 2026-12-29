@@ -42,7 +42,9 @@ if [ -n "$BRANCH" ]; then
     run git checkout "$BRANCH"
 fi
 
-if [ -n "$(git status --porcelain)" ]; then
+# Only tracked changes block a pull; untracked files (a built package, a build
+# tree) never do, and stashing them would leave an empty stash to pop.
+if ! git diff --quiet || ! git diff --cached --quiet; then
     echo "local changes kept aside for the pull; they stay uncommitted"
     run git stash push --quiet --message "ondine update"
     [ "$DRY" = 1 ] || STASHED=1
