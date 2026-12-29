@@ -50,6 +50,10 @@ def main() -> int:
         assert json.loads(metadata.read_text(encoding="utf-8"))["KPlugin"]["Id"] == "org.ondine.wallpaper"
         assert (prefix / "lib" / "systemd" / "user" / "ondined.service").is_file()
 
+        scenes = prefix / "share" / "ondine" / "scenes"
+        shipped = sorted(scene.name for scene in scenes.glob("*.ond"))
+        assert shipped == ["cachy.ond", "swirl.ond"], f"shipped scenes: {shipped}"
+
         kwin = prefix / "share" / "kwin" / "scripts" / "ondine-focus"
         kwin_metadata = json.loads((kwin / "metadata.json").read_text(encoding="utf-8"))
         assert kwin_metadata["KPlugin"]["Id"] == "ondine-focus"

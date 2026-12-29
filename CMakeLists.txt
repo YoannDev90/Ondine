@@ -28,6 +28,9 @@ install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/plasma/kwin/ondine-focus
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/packaging/ondined.service
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/user
 )
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/scenes/
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/ondine/scenes
+        FILES_MATCHING PATTERN "*.ond")
 
 include(CTest)
 if(BUILD_TESTING)

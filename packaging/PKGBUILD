@@ -24,6 +24,16 @@ _git="${ONDINE_GIT:-file://$startdir/..}"
 source=("$pkgname::git+$_git")
 sha256sums=('SKIP')
 
+# The package tracks the checkout it is built from, so a pull must produce a
+# new version; otherwise makepkg -si finds the previous package file, decides it
+# is current and silently reinstalls the old binaries.
+pkgver() {
+    cd "$pkgname"
+    printf '%s.r%s.g%s' 0.1.0 \
+        "$(git rev-list --count HEAD)" \
+        "$(git rev-parse --short HEAD)"
+}
+
 prepare() {
     # Arch builds offline by default: vendor the crates with `cargo vendor` and
     # point crates-io at vendor/ in .cargo/config.toml if you need --frozen.
@@ -47,5 +57,4 @@ package() {
     install -Dm755 target/release/ondine "$pkgdir/usr/bin/ondine"
     install -Dm755 target/release/ondined "$pkgdir/usr/bin/ondined"
     DESTDIR="$pkgdir" cmake --install build --prefix /usr
-    install -Dm644 scenes/swirl.ond "$pkgdir/usr/share/ondine/scenes/swirl.ond"
 }

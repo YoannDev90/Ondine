@@ -44,8 +44,12 @@ ondine activate ../scenes/swirl.ond       # build the scene where the wallpaper 
 ondine install-kwin                       # then enable "Ondine focus" in KWin Scripts
 ```
 
-`makepkg` packages the checkout it sits in, so commit first and re-run it after a change.
-It builds `--locked` from `Cargo.lock` and needs the network the first time for crates.
+`makepkg` packages the checkout it sits in, so commit first and re-run it after a change. The
+package version follows the commit (`0.1.0.r12.g7b60cf7`), so a pull always produces a new build;
+without that, `makepkg -si` finds the previous package file and reinstalls it. Force a rebuild with
+`makepkg -f -si` if you ever need to. It builds `--locked` from `Cargo.lock` and needs the network
+the first time for crates. Scenes land in `/usr/share/ondine/scenes`, so
+`ondine activate /usr/share/ondine/scenes/cachy.ond` works from anywhere.
 
 Then: right click the desktop, *Configure Desktop and Wallpaper*, open the **Type** list and pick
 **Ondine**.
