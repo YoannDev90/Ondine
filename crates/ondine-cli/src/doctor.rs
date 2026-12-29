@@ -62,11 +62,19 @@ fn data_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-pub fn wallpaper_dir() -> Option<PathBuf> {
+/// Every copy Plasma could load, most specific first. Plasma takes the first
+/// one, so a per-user install keeps being used long after the package updated
+/// the copy in /usr/share.
+pub fn wallpaper_candidates() -> Vec<PathBuf> {
     data_dirs()
         .into_iter()
         .map(|dir| dir.join("plasma/wallpapers").join(WALLPAPER_ID))
-        .find(|dir| dir.is_dir())
+        .filter(|dir| dir.is_dir())
+        .collect()
+}
+
+pub fn wallpaper_dir() -> Option<PathBuf> {
+    wallpaper_candidates().into_iter().next()
 }
 
 /// A wallpaper package Plasma accepts needs its metadata and its main script.
@@ -105,7 +113,11 @@ fn check_package(dir: &Path) -> Result<(), String> {
 }
 
 pub fn check_wallpaper() -> Check {
-    let Some(dir) = wallpaper_dir() else {
+    check_wallpaper_in(&wallpaper_candidates())
+}
+
+fn check_wallpaper_in(dirs: &[PathBuf]) -> Check {
+    let Some(dir) = dirs.first() else {
         return Check::failed(
             "wallpaper",
             format!(
@@ -119,8 +131,26 @@ pub fn check_wallpaper() -> Check {
             "install the package: cd packaging && makepkg -si",
         );
     };
-    match check_package(&dir) {
-        Ok(()) => Check::ok("wallpaper", dir.display().to_string()),
+    match check_package(dir) {
+        Ok(()) if dirs.len() == 1 => Check::ok("wallpaper", dir.display().to_string()),
+        Ok(()) => {
+            let shadowed = dirs[1..]
+                .iter()
+                .map(|dir| dir.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            Check::failed(
+                "wallpaper",
+                format!(
+                    "{} shadows {shadowed}; Plasma only reads the first one",
+                    dir.display()
+                ),
+                format!(
+                    "delete the per-user copy so updates show up: rm -rf {}",
+                    dir.display()
+                ),
+            )
+        }
         Err(message) => Check::failed(
             "wallpaper",
             message,
@@ -306,6 +336,50 @@ mod tests {
         std::fs::write(dir.join("metadata.json"), "{\"KPlugin\":{}}").unwrap();
         let error = check_package(&dir).expect_err("no structure");
         assert!(error.contains("KPackageStructure"), "{error}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn install_package(root: &Path) -> PathBuf {
+        let dir = root.join("plasma/wallpapers").join(WALLPAPER_ID);
+        std::fs::create_dir_all(dir.join("contents/ui")).unwrap();
+        std::fs::write(
+            dir.join("metadata.json"),
+            format!("{{\"KPackageStructure\":\"Plasma/Wallpaper\",\"KPlugin\":{{\"Id\":\"{WALLPAPER_ID}\"}}}}"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("contents/ui/main.qml"),
+            "import QtQuick\nItem {}\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_per_user_copy_that_shadows_the_package_is_reported() {
+        let root = std::env::temp_dir().join(format!("ondine-shadow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let user = install_package(&root.join("user"));
+        let system = install_package(&root.join("system"));
+
+        let alone = check_wallpaper_in(std::slice::from_ref(&system));
+        assert!(alone.is_ok(), "{alone:?}");
+
+        let shadowed = check_wallpaper_in(&[user.clone(), system.clone()]);
+        assert!(!shadowed.is_ok(), "a shadowed package is worth a warning");
+        assert!(shadowed.detail.contains("shadows"), "{shadowed:?}");
+        assert!(
+            shadowed.detail.contains(&system.display().to_string()),
+            "the detail names what is hidden: {shadowed:?}"
+        );
+        assert!(
+            shadowed
+                .hint
+                .as_deref()
+                .unwrap_or_default()
+                .contains("rm -rf"),
+            "{shadowed:?}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

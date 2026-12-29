@@ -64,7 +64,15 @@ kpackagetool6 --type Plasma/Wallpaper --install ./plasma/org.ondine.wallpaper
 ```
 
 The last line installs the plugin for your user only, which is also the quickest way to tell a
-packaging problem from a Plasma one.
+packaging problem from a Plasma one — but it writes to
+`~/.local/share/plasma/wallpapers/org.ondine.wallpaper`, and Plasma reads the first package it
+finds, so that copy shadows `/usr/share` and keeps showing the page of the day it was installed.
+Delete it once you are done debugging (`ondine doctor` says when one is in the way):
+
+```sh
+rm -rf ~/.local/share/plasma/wallpapers/org.ondine.wallpaper
+kquitapp6 systemsettings && systemsettings &   # the page is loaded by System Settings
+```
 
 `ondine activate` writes to `${XDG_DATA_HOME:-~/.local/share}/ondine`:
 

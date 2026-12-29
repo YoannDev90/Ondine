@@ -64,6 +64,15 @@ cd "$ROOT/packaging"
 # when pkgver did not change, which is how an old binary survives an update.
 run makepkg -f -si
 
+# Plasma reads the first package it finds, and the per-user copy the README
+# suggests for debugging comes before /usr/share. Left in place, it keeps
+# showing the page of the day it was installed.
+USER_PACKAGE="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/org.ondine.wallpaper"
+if [ -d "$USER_PACKAGE" ]; then
+    printf '\nnote: %s shadows the packaged copy, and Plasma only reads it.\n' "$USER_PACKAGE" >&2
+    printf '      remove it to see the new settings page: rm -rf %s\n' "$USER_PACKAGE" >&2
+fi
+
 run systemctl --user restart ondined
 run ondine scenes install --force
 run ondine install-kwin
@@ -80,5 +89,7 @@ Updated. Two things a script cannot do for you:
 
   - KWin keeps the script it loaded in memory: toggle "Ondine focus" off and on
     in System Settings -> Window Management -> KWin Scripts to load the new one.
+  - System Settings keeps the wallpaper page it loaded: quit it (kquitapp6
+    systemsettings) and open it again to see the new one.
   - `ondine signals` should now print 17 lines; `ondine scenes` the ten scenes.
 MESSAGE
