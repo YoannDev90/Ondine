@@ -1,11 +1,15 @@
 {
+    "KPackageStructure": "KWin/Script",
     "KPlugin": {
         "Id": "ondine-focus",
         "Name": "Ondine focus",
         "Description": "Tells the Ondine daemon which window is active, and where the pointer is on the desktop",
         "Icon": "preferences-desktop-theme",
         "License": "MIT",
-        "Version": "1.0"
+        "Version": "1.0",
+        "ServiceTypes": [
+            "KWin/Script"
+        ]
     },
     "X-Plasma-API": "javascript",
     "X-Plasma-MainScript": "code/main.js"

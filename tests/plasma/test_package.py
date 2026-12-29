@@ -28,6 +28,19 @@ def test_metadata_declares_wallpaper_package():
     assert plugin["MimeTypes"] == []
 
 
+def test_kwin_script_declares_the_kwin_package_structure():
+    """Plasma 6 finds KWin scripts through KPackage, not ServiceTypes alone."""
+    metadata = json.loads(
+        (ROOT / "plasma" / "kwin" / "ondine-focus" / "metadata.json").read_text(encoding="utf-8")
+    )
+    assert metadata["KPackageStructure"] == "KWin/Script", (
+        "without it the KWin Scripts page does not list the script"
+    )
+    assert metadata["KPlugin"]["Id"] == "ondine-focus"
+    assert metadata["X-Plasma-API"] == "javascript"
+    assert metadata["X-Plasma-MainScript"] == "code/main.js"
+
+
 def test_main_qml_is_a_wallpaper_item_using_host():
     text = (PACKAGE / "contents" / "ui" / "main.qml").read_text(encoding="utf-8")
     assert "WallpaperItem" in text

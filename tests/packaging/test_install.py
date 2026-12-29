@@ -60,6 +60,7 @@ def main() -> int:
 
         kwin = prefix / "share" / "kwin" / "scripts" / "ondine-focus"
         kwin_metadata = json.loads((kwin / "metadata.json").read_text(encoding="utf-8"))
+        assert kwin_metadata["KPackageStructure"] == "KWin/Script"
         assert kwin_metadata["KPlugin"]["Id"] == "ondine-focus"
         main_js = (kwin / "contents" / kwin_metadata["X-Plasma-MainScript"]).read_text(encoding="utf-8")
         assert "org.ondine.Signals" in main_js, "the script must call the daemon interface"
