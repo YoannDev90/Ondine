@@ -111,13 +111,21 @@ Kirigami.FormLayout {
                     height: galleryFrame.previewHeight
                     radius: Kirigami.Units.smallSpacing
                     color: Kirigami.Theme.alternateBackgroundColor
-                    border.width: tile.chosen ? 2 : 1
+                    // Chosen is this screen, active is the daemon: they differ
+                    // until the user runs `ondine activate`. The border carries
+                    // the active one too, so it survives a missing icon theme.
+                    border.width: tile.chosen || tile.active ? 2 : 1
                     border.color: tile.chosen ? Kirigami.Theme.highlightColor
-                                              : Kirigami.Theme.disabledTextColor
+                                : tile.active ? Kirigami.Theme.positiveTextColor
+                                : Kirigami.Theme.disabledTextColor
                     clip: true
 
                     Image {
+                        // Inset by the border: a child painted over the
+                        // rectangle would hide the outline that says which
+                        // scene this is.
                         anchors.fill: parent
+                        anchors.margins: preview.border.width
                         source: modelData.preview || ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
