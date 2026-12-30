@@ -11,7 +11,7 @@ scene "open-sea" {
     glitter: 0.70
     haze:    0.40
     opacity: 0.95
-    color:   palette[0.25]
+    color:   palette[0.78]
     body:    0.40
   }
 
@@ -22,6 +22,12 @@ scene "open-sea" {
     brightness: 0.30
     twinkle: 0.20
     color: palette[0.05]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

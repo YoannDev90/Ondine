@@ -1,4 +1,4 @@
-use crate::ast::{CmpOp, Modifier, Rgba};
+use crate::ast::{CmpOp, Finish, Modifier, Rgba};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
@@ -555,5 +555,6 @@ pub struct CheckedScene {
     /// Folds applied to the sampling coordinate, in the order the scene wrote
     /// them.
     pub modifiers: Vec<Modifier>,
+    pub finish: Finish,
     pub program: Program,
 }

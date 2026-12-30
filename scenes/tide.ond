@@ -32,6 +32,12 @@ scene "tide" {
     width:  0.0046
     color:  palette[clamp(0.04 + i / 44, 0, 1)]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // live: the lines answer to the machine and to the pointer

@@ -11,7 +11,7 @@ scene "trench" {
     glitter: 0.25
     haze:    0.30
     opacity: 1.00
-    color:   palette[0.10]
+    color:   palette[0.95]
     body:    0.55
   }
 
@@ -22,6 +22,12 @@ scene "trench" {
     brightness: 0.55
     twinkle: 0.35
     color: palette[0.02]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

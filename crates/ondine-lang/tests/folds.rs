@@ -87,8 +87,10 @@ fn every_layer_sees_the_folded_frame() {
     let fold = glsl
         .find("px = fold_kaleidoscope(px, 6.000000);")
         .expect("fold");
-    let layers = glsl.find("filaments(bg, px, unit").expect("layer call");
-    assert!(fold < layers, "{glsl}");
+    // The layers live in shade(), which is handed the coordinate main() folded.
+    let shading = glsl.find("vec3 rgb = shade(px);").expect("shade call");
+    assert!(fold < shading, "{glsl}");
+    assert!(glsl.contains("vec3 shade(vec2 px)"), "{glsl}");
 }
 
 #[test]

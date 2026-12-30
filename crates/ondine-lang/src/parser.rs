@@ -1,4 +1,4 @@
-use crate::ast::{Action, CmpOp, Expr, Family, Layer, Modifier, Op, Rgba, Rule, Scene};
+use crate::ast::{Action, CmpOp, Expr, Family, Finish, Layer, Modifier, Op, Rgba, Rule, Scene};
 use crate::error::Diagnostic;
 use crate::lexer::{tokenize, Spanned, Token};
 
@@ -29,6 +29,38 @@ impl Parser {
     }
 
     /// Take a bare word, the way `mirror: x` names its axes.
+    /// The finish block: four named amounts, each optional.
+    fn parse_finish(&mut self) -> Result<Finish, Diagnostic> {
+        self.pos += 1;
+        self.expect_punct('{')?;
+        let mut finish = Finish::default();
+        loop {
+            if self.eat_punct('}') {
+                break;
+            }
+            let name = match self.peek_ident().map(|s| s.to_string()) {
+                Some(name) => name,
+                None => return Err(self.error("expected a finish term")),
+            };
+            self.pos += 1;
+            self.expect_punct(':')?;
+            let value = self.take_number()?;
+            match name.as_str() {
+                "bloom" => finish.bloom = value,
+                "vignette" => finish.vignette = value,
+                "grain" => finish.grain = value,
+                "aberration" => finish.aberration = value,
+                other => {
+                    return Err(self.error(format!(
+                    "unknown finish term '{other}' (expected bloom, vignette, grain or aberration)"
+                )))
+                }
+            }
+            self.eat_punct(',');
+        }
+        Ok(finish)
+    }
+
     fn take_value_ident(&mut self) -> Result<String, Diagnostic> {
         match self.peek_ident().map(|s| s.to_string()) {
             Some(name) => {
@@ -145,6 +177,7 @@ impl Parser {
         let mut crystal = None;
         let mut ocean = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
+        let mut finish = None;
 
         loop {
             if self.eat_punct('}') {
@@ -229,6 +262,12 @@ impl Parser {
                         }
                         ocean = Some(self.parse_layer("ocean")?);
                     }
+                    "finish" => {
+                        if finish.is_some() {
+                            return Err(self.error("only one finish block per scene"));
+                        }
+                        finish = Some(self.parse_finish()?);
+                    }
                     "mirror" => {
                         self.pos += 1;
                         self.expect_punct(':')?;
@@ -305,6 +344,7 @@ impl Parser {
             crystal,
             ocean,
             modifiers,
+            finish,
             rules,
         })
     }

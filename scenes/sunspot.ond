@@ -33,6 +33,12 @@ scene "sunspot" {
     color:  palette[clamp(0.15 + i / 44, 0, 1)]
     dot:    1
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // storm: everything at full strength, no easing left

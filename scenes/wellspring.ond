@@ -27,6 +27,12 @@ scene "wellspring" {
     body:     0.30
     refract:  0.20
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // storm: everything at full strength, no easing left

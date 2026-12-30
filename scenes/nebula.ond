@@ -32,6 +32,12 @@ scene "nebula" {
     width:  0.0018
     color:  palette[clamp(0.10 + i / 100, 0, 1)]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // night: a quiet scene that only cools as the day ends

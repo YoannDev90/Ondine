@@ -23,6 +23,12 @@ scene "zen" {
     twinkle: 0.35
     color: palette[0.02]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // idle: almost nothing moves, only the battery and the end of the day

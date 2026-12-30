@@ -652,9 +652,8 @@ void consider(float indexF, vec2 q, float scale, float extraReach, inout float b
     }
 }
 
-void main() {
+vec3 shade(vec2 px) {
     float unit = min(ubuf.u_res.x, ubuf.u_res.y);
-    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);
     vec2 centered = (px - CENTER * ubuf.u_res) / unit;
 
     float e0 = 0.0;
@@ -709,6 +708,11 @@ void main() {
     float grain = hash21(floor(px * 0.75)) * 0.02;
     vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;
     vec3 canvas = bg;
-    vec3 rgb = mix(canvas, ink, cover);
+    return mix(canvas, ink, cover);
+}
+
+void main() {
+    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);
+    vec3 rgb = shade(px);
     fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;
 }

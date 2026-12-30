@@ -32,6 +32,12 @@ scene "harbor" {
     width:  0.0026
     color:  palette[clamp(0.05 + i / 38, 0, 1)]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // work: the machine only: cpu, memory, disk and gpu

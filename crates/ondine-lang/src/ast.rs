@@ -138,6 +138,27 @@ pub enum Modifier {
     Polar,
 }
 
+/// The pass over the finished picture: light bleeding off the highlights, a
+/// vignette, film grain, and a slight colour split at the edges.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Finish {
+    pub bloom: f64,
+    pub vignette: f64,
+    pub grain: f64,
+    pub aberration: f64,
+}
+
+impl Default for Finish {
+    fn default() -> Self {
+        Self {
+            bloom: 0.0,
+            vignette: 0.0,
+            grain: 0.0,
+            aberration: 0.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scene {
     pub name: String,
@@ -153,5 +174,6 @@ pub struct Scene {
     pub crystal: Option<Layer>,
     pub ocean: Option<Layer>,
     pub modifiers: Vec<Modifier>,
+    pub finish: Option<Finish>,
     pub rules: Vec<Rule>,
 }

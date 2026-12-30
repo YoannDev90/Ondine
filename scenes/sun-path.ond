@@ -11,7 +11,7 @@ scene "sun-path" {
     glitter: 1.00
     haze:    0.55
     opacity: 0.85
-    color:   palette[0.15]
+    color:   palette[0.90]
     body:    0.25
   }
 
@@ -22,6 +22,12 @@ scene "sun-path" {
     brightness: 0.75
     twinkle: 0.65
     color: palette[0.00]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

@@ -32,6 +32,12 @@ scene "frost" {
     width:  0.0034
     color:  palette[clamp(0.20 + i / 40, 0, 1)]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // calm: only the slow signals, nothing flickers

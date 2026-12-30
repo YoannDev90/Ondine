@@ -32,6 +32,12 @@ scene "quiet" {
     width:  0.0034
     color:  palette[clamp(0.20 + i / 40, 0, 1)]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // idle: almost nothing moves, only the battery and the end of the day

@@ -36,6 +36,12 @@ scene "tidepool" {
     twinkle: 0.45
     color: palette[0.05]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // night: a quiet scene that only cools as the day ends

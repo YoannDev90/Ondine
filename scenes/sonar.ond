@@ -24,6 +24,12 @@ scene "sonar" {
     twinkle: 0.35
     color: palette[0.02]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // focus: the pointer and the window, nothing else

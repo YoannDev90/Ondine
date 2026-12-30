@@ -10,7 +10,7 @@ scene "drought" {
     edge:    0.018
     facet:   0.15
     opacity: 0.65
-    color:   palette[0.25]
+    color:   palette[0.78]
     body:    0.10
   }
 
@@ -21,6 +21,12 @@ scene "drought" {
     reach:  0.20 + random(i) * 0.40
     width:  0.0034
     color:  palette[clamp(0.20 + i / 40, 0, 1)]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

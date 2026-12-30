@@ -53,7 +53,7 @@ fn draws_the_layer_behind_the_strands() {
     let glsl = emit(SCENE);
     assert!(glsl.contains("vec3 filaments(vec3 bg, vec2 px, float unit, vec3 react)"));
     assert!(glsl.contains("vec3 canvas = filaments(bg, px, unit, f_react);"));
-    assert!(glsl.contains("vec3 rgb = mix(canvas, ink, cover);"));
+    assert!(glsl.contains("return mix(canvas, ink, cover);"));
     assert!(glsl.contains("float fbm(vec2 p)"));
 }
 

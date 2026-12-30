@@ -11,7 +11,7 @@ scene "fathom" {
     glitter: 0.55
     haze:    0.45
     opacity: 0.90
-    color:   palette[0.20]
+    color:   palette[0.82]
     body:    0.30
   }
 
@@ -22,6 +22,12 @@ scene "fathom" {
     brightness: 0.50
     twinkle: 0.45
     color: palette[0.05]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

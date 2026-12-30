@@ -25,6 +25,12 @@ scene "shatter" {
     color:   palette[0.40]
     body:    0.45
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // pulse: everything at once, the bars move with the CPU

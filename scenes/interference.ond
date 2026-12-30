@@ -24,6 +24,12 @@ scene "interference" {
     twinkle: 0.45
     color: palette[0.05]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // live: the lines answer to the machine and to the pointer

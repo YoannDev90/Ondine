@@ -194,6 +194,22 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
 
     check_modifiers(&scene.modifiers, &mut errors);
 
+    let finish = scene.finish.unwrap_or_default();
+    for (term, value) in [
+        ("bloom", finish.bloom),
+        ("vignette", finish.vignette),
+        ("grain", finish.grain),
+        ("aberration", finish.aberration),
+    ] {
+        if !(0.0..=1.0).contains(&value) {
+            errors.push(Diagnostic::new(
+                1,
+                1,
+                format!("finish {term} must be between 0 and 1"),
+            ));
+        }
+    }
+
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
         return Err(errors);
@@ -213,6 +229,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         crystal,
         ocean,
         modifiers: scene.modifiers.clone(),
+        finish,
         program,
     })
 }

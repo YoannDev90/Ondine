@@ -1591,11 +1591,11 @@ pub const CRYSTALS: [Crystals; 4] = [
         name: "frost",
         summary: "fine cells, edges only",
         body: "crystal as x {
-  scale:   9.00
+  scale:   8.00
   warp:    0.35
-  edge:    0.012
-  facet:   0.35
-  opacity: 0.55
+  edge:    0.022
+  facet:   0.40
+  opacity: 0.70
   color:   palette[0.50]
   body:    0.22
 }",
@@ -1622,7 +1622,7 @@ pub const CRYSTALS: [Crystals; 4] = [
   edge:    0.018
   facet:   0.15
   opacity: 0.65
-  color:   palette[0.25]
+  color:   palette[0.78]
   body:    0.10
 }",
     },
@@ -1653,7 +1653,7 @@ pub const OCEANS: [Oceans; 4] = [
   glitter: 0.55
   haze:    0.45
   opacity: 0.90
-  color:   palette[0.20]
+  color:   palette[0.82]
   body:    0.30
 }",
     },
@@ -1667,7 +1667,7 @@ pub const OCEANS: [Oceans; 4] = [
   glitter: 0.70
   haze:    0.40
   opacity: 0.95
-  color:   palette[0.25]
+  color:   palette[0.78]
   body:    0.40
 }",
     },
@@ -1681,7 +1681,7 @@ pub const OCEANS: [Oceans; 4] = [
   glitter: 1.00
   haze:    0.55
   opacity: 0.85
-  color:   palette[0.15]
+  color:   palette[0.90]
   body:    0.25
 }",
     },
@@ -1695,7 +1695,7 @@ pub const OCEANS: [Oceans; 4] = [
   glitter: 0.25
   haze:    0.30
   opacity: 1.00
-  color:   palette[0.10]
+  color:   palette[0.95]
   body:    0.55
 }",
     },
@@ -1882,6 +1882,14 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         out.push_str(&format!("\n  // {}\n", bars.summary));
         out.push_str(&indent(bars.body));
     }
+    // A stand-in for the glare of a real screen: the highlights bleed a little,
+    // the corners fall away, and a trace of grain keeps the gradients from
+    // banding on an 8-bit panel.
+    out.push_str("\n  finish {\n");
+    out.push_str("    bloom:    0.20\n");
+    out.push_str("    vignette: 0.24\n");
+    out.push_str("    grain:    0.03\n");
+    out.push_str("  }\n");
     out.push_str("}\n");
 
     out.push_str(&format!("\n// {}: {}\n", mood.name, mood.summary));

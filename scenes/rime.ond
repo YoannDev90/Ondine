@@ -5,11 +5,11 @@ scene "rime" {
 
   // fine cells, edges only
   crystal as x {
-    scale:   9.00
+    scale:   8.00
     warp:    0.35
-    edge:    0.012
-    facet:   0.35
-    opacity: 0.55
+    edge:    0.022
+    facet:   0.40
+    opacity: 0.70
     color:   palette[0.50]
     body:    0.22
   }
@@ -21,6 +21,12 @@ scene "rime" {
     brightness: 0.62
     twinkle: 0.90
     color: palette[0.00]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
   }
 }
 

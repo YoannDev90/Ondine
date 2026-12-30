@@ -33,6 +33,12 @@ scene "emberfall" {
     color:  palette[clamp(0.10 + i / 92, 0, 1)]
     dot:    1
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // pulse: everything at once, the bars move with the CPU

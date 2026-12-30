@@ -48,6 +48,12 @@ scene "deluge" {
     twinkle: 0.20
     color: palette[0.05]
   }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
 }
 
 // storm: everything at full strength, no easing left

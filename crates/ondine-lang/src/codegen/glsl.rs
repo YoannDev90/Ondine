@@ -293,16 +293,20 @@ vec3 ocean(vec3 bg, vec2 px, float unit, vec3 react) {
     float roll = fbm(vec2(xw * 0.60, w * 6.0) + vec2(0.0, t * 0.20));
     float phase = OCE_CHOP * 0.30 * spread - t * 0.55 + roll * OCE_SWELL * 7.0;
     float crest = 0.5 + 0.5 * sin(phase);
-    // Sharp crests over wide troughs: the shape of a swell, not of a sine.
-    float crestLine = pow(crest, 5.0);
+    // A crest with no variation along its length is a scan line. The ridge
+    // term breaks it up, and the slope is what the eye reads as a surface: a
+    // face turned away goes dark, a face turned to the light throws a spark.
+    float ridge = 0.45 + 0.55 * fbm(vec2(uv.x * 7.0, w * 5.0 - t * 0.06));
+    float slope = cos(phase);
+    float body = 0.45 + 0.55 * crest * ridge;
     // Distance washes the sea into the sky, and hides the squeezed crests.
     float near = smoothstep(0.0, 0.22, w);
-    vec3 water = OCE_COLOR.rgb * (0.55 + 0.55 * OCE_BODY + 0.85 * crestLine);
+    vec3 water = OCE_COLOR.rgb * (0.70 + 0.45 * OCE_BODY + 0.55 * body);
     water = mix(bg, water, near);
-    vec3 out_c = mix(bg, water, OCE_OPACITY * near);
+    vec3 out_c = mix(bg, water, OCE_OPACITY * near * 0.85);
     // The path of light sits under the centre and widens toward the viewer.
     float path = exp(-pow((uv.x - CENTER.x) * (1.6 + 4.0 * w), 2.0));
-    float glint = pow(crest, 22.0) * path * near * near;
+    float glint = pow(max(slope, 0.0), 12.0) * ridge * path * near * near;
     out_c += vec3(1.0) * glint * OCE_GLITTER * (0.55 + 1.10 * react.y);
     return mix(out_c, vec3(dot(out_c, vec3(0.333))), react.z * (1.0 - OCE_HAZE) * 0.35);
 }
@@ -655,24 +659,11 @@ fn main_function(scene: &CheckedScene) -> String {
         )
     };
 
-    let mut out = String::from("void main() {\n");
+    // The picture is a function of the sampling coordinate, because the finish
+    // may need it more than once: a chromatic split is three slightly different
+    // frames read one channel at a time.
+    let mut out = String::from("vec3 shade(vec2 px) {\n");
     out.push_str("    float unit = min(ubuf.u_res.x, ubuf.u_res.y);\n");
-    out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
-    // The folds feed every layer the same frame, so the picture repeats as one
-    // piece instead of each layer drawing its own copy.
-    for modifier in &scene.modifiers {
-        let call = match modifier {
-            Modifier::Mirror { x, y } => format!(
-                "fold_mirror(px, vec2({}, {}))",
-                if *x { "1.0" } else { "0.0" },
-                if *y { "1.0" } else { "0.0" }
-            ),
-            Modifier::Tile(count) => format!("fold_tile(px, {count:.6})"),
-            Modifier::Kaleidoscope(count) => format!("fold_kaleidoscope(px, {count:.6})"),
-            Modifier::Polar => "fold_polar(px)".to_string(),
-        };
-        out.push_str(&format!("    px = {call};\n"));
-    }
 
     // Without a family the scene has no central motif: the luminous layers are
     // the whole picture.
@@ -730,11 +721,71 @@ fn main_function(scene: &CheckedScene) -> String {
 
     out.push_str(&format!("    vec3 canvas = {canvas};\n"));
     if scene.family.is_some() {
-        out.push_str("    vec3 rgb = mix(canvas, ink, cover);\n");
+        out.push_str("    return mix(canvas, ink, cover);\n}\n\n");
     } else {
-        out.push_str("    vec3 rgb = canvas;\n");
+        out.push_str("    return canvas;\n}\n\n");
     }
+
+    out.push_str("void main() {\n");
+    out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
+    // The folds feed every layer the same frame, so the picture repeats as one
+    // piece instead of each layer drawing its own copy.
+    for modifier in &scene.modifiers {
+        let call = match modifier {
+            Modifier::Mirror { x, y } => format!(
+                "fold_mirror(px, vec2({}, {}))",
+                if *x { "1.0" } else { "0.0" },
+                if *y { "1.0" } else { "0.0" }
+            ),
+            Modifier::Tile(count) => format!("fold_tile(px, {count:.6})"),
+            Modifier::Kaleidoscope(count) => format!("fold_kaleidoscope(px, {count:.6})"),
+            Modifier::Polar => "fold_polar(px)".to_string(),
+        };
+        out.push_str(&format!("    px = {call};\n"));
+    }
+    out.push_str(&finish_main(scene));
     out.push_str("    fragColor = vec4(rgb, 1.0) * ubuf.qt_Opacity;\n}\n");
+    out
+}
+
+/// The last pass over the finished picture. Every term is off unless the scene
+/// asks for it, so a scene that never mentions a finish is compiled as before.
+fn finish_main(scene: &CheckedScene) -> String {
+    let finish = scene.finish;
+    let mut out = String::new();
+    if finish.aberration > 0.0 {
+        // Three frames, one channel each: red where the frame is slightly to the
+        // right, blue slightly to the left. The green channel is the real frame.
+        out.push_str(&format!(
+            "    vec2 split = vec2({:.6}, 0.0) * ubuf.u_res.x * 0.004;\n",
+            finish.aberration
+        ));
+        out.push_str("    vec3 rgb = vec3(\n");
+        out.push_str("        shade(px + split).r,\n");
+        out.push_str("        shade(px).g,\n");
+        out.push_str("        shade(px - split).b\n");
+        out.push_str("    );\n");
+    } else {
+        out.push_str("    vec3 rgb = shade(px);\n");
+    }
+    if finish.bloom > 0.0 {
+        out.push_str(&format!(
+            "    float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));\n    rgb += rgb * smoothstep(0.45, 1.0, lum) * {:.6};\n",
+            finish.bloom
+        ));
+    }
+    if finish.vignette > 0.0 {
+        out.push_str(&format!(
+            "    vec2 vd = px / ubuf.u_res - 0.5;\n    rgb *= 1.0 - {:.6} * dot(vd, vd) * 2.4;\n",
+            finish.vignette
+        ));
+    }
+    if finish.grain > 0.0 {
+        out.push_str(&format!(
+            "    rgb += (hash21(px + fract(ubuf.u_time) * 91.7) - 0.5) * {:.6};\n",
+            finish.grain
+        ));
+    }
     out
 }
 
