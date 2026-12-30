@@ -258,6 +258,10 @@ pub enum Target {
     Smoke,
     Crystal,
     Ocean,
+    Aurora,
+    Precip,
+    Ridge,
+    Bolt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -536,6 +540,149 @@ impl Default for OceanTable {
     }
 }
 
+/// Curtains of light hanging from a wobbling line, brightest where they fold.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AuroraTable {
+    /// Ribbons in the sky, 1 to 5.
+    pub ribbons: f64,
+    /// How far down a ribbon reaches, in screen heights.
+    pub fall: f64,
+    /// Sideways frequency of the fold.
+    pub scale: f64,
+    /// How far the fold swings a ribbon up and down.
+    pub sway: f64,
+    /// Where the highest ribbon hangs, in screen heights from the top.
+    pub top: f64,
+    /// Gap between two ribbons.
+    pub gap: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// Colour held low in the curtain, where the light is older.
+    pub body: f64,
+}
+
+impl Default for AuroraTable {
+    fn default() -> Self {
+        Self {
+            ribbons: 3.0,
+            fall: 0.42,
+            scale: 1.6,
+            sway: 0.16,
+            top: 0.10,
+            gap: 0.12,
+            opacity: 0.70,
+            color: Rgba::new(0.42, 1.0, 0.72, 1.0),
+            body: 0.45,
+        }
+    }
+}
+
+/// Fall in the air: rain or snow, from one parameter set.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PrecipTable {
+    /// Drops across the short side.
+    pub count: f64,
+    /// Speed of the fall, in cells per second.
+    pub speed: f64,
+    /// Sideways drift per unit of fall; 0 is straight down, 1 is 45 degrees.
+    pub slant: f64,
+    /// Half width of a drop, in cell units.
+    pub width: f64,
+    /// Length of the streak, in cell units; near zero gives round flakes.
+    pub length: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// How much the drops glint, and how unevenly.
+    pub body: f64,
+}
+
+impl Default for PrecipTable {
+    fn default() -> Self {
+        Self {
+            count: 42.0,
+            speed: 1.6,
+            slant: 0.18,
+            width: 0.035,
+            length: 0.55,
+            opacity: 0.5,
+            color: Rgba::new(0.78, 0.88, 1.0, 1.0),
+            body: 0.35,
+        }
+    }
+}
+
+/// Layers of hills, each one paler than the one in front of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RidgeTable {
+    /// How many ridges, 1 to 5.
+    pub layers: f64,
+    /// Height of the nearest ridge, in screen heights from the bottom.
+    pub height: f64,
+    /// How much higher each further ridge sits.
+    pub spread: f64,
+    /// Sideways frequency of the silhouette.
+    pub scale: f64,
+    /// How far the silhouette swings up and down.
+    pub sway: f64,
+    /// How fast the outline creeps; 0 pins it in place.
+    pub drift: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// How far the far ridges fade into the sky.
+    pub haze: f64,
+}
+
+impl Default for RidgeTable {
+    fn default() -> Self {
+        Self {
+            layers: 3.0,
+            height: 0.30,
+            spread: 0.09,
+            scale: 3.2,
+            sway: 0.42,
+            drift: 0.01,
+            opacity: 0.85,
+            color: Rgba::new(0.06, 0.09, 0.12, 1.0),
+            haze: 0.55,
+        }
+    }
+}
+
+/// A flash of lightning: a path down the sky that only exists while a rule
+/// fires, with a glow that fades faster than the bolt itself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoltTable {
+    /// Flashes per second.
+    pub rate: f64,
+    /// How far the path wanders from its column.
+    pub sway: f64,
+    /// How often the path kinks.
+    pub zigzag: f64,
+    /// Half thickness of the core, in screen widths.
+    pub width: f64,
+    /// How fast the afterglow dies, per flash.
+    pub decay: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// How much of the flash washes the whole sky.
+    pub body: f64,
+}
+
+impl Default for BoltTable {
+    fn default() -> Self {
+        Self {
+            rate: 0.35,
+            sway: 0.10,
+            zigzag: 14.0,
+            width: 0.0045,
+            decay: 5.0,
+            opacity: 0.9,
+            color: Rgba::new(0.86, 0.92, 1.0, 1.0),
+            body: 0.35,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct CheckedScene {
     pub name: String,
@@ -552,6 +699,10 @@ pub struct CheckedScene {
     pub smoke: Option<SmokeTable>,
     pub crystal: Option<CrystalTable>,
     pub ocean: Option<OceanTable>,
+    pub aurora: Option<AuroraTable>,
+    pub precip: Option<PrecipTable>,
+    pub ridge: Option<RidgeTable>,
+    pub bolt: Option<BoltTable>,
     /// Folds applied to the sampling coordinate, in the order the scene wrote
     /// them.
     pub modifiers: Vec<Modifier>,

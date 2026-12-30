@@ -1,8 +1,9 @@
 use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
-    ActionKind, CausticTable, Channel, CheckedScene, CompiledAction, CompiledRule, CrystalTable,
-    Ease, FamilyTable, OceanTable, Program, RippleTable, SignalId, SmokeTable, StarTable, Target,
+    ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
+    CompiledRule, CrystalTable, Ease, FamilyTable, OceanTable, PrecipTable, Program, RidgeTable,
+    RippleTable, SignalId, SmokeTable, StarTable, Target,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -46,11 +47,15 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         && scene.smoke.is_none()
         && scene.crystal.is_none()
         && scene.ocean.is_none()
+        && scene.aurora.is_none()
+        && scene.precip.is_none()
+        && scene.ridge.is_none()
+        && scene.bolt.is_none()
     {
         errors.push(Diagnostic::new(
             1,
             1,
-            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal or ocean",
+            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, or aurora",
         ));
         return Err(errors);
     }
@@ -150,6 +155,50 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         None => None,
     };
 
+    let aurora = match &scene.aurora {
+        Some(layer) => match check_aurora(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let precip = match &scene.precip {
+        Some(layer) => match check_precip(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let ridge = match &scene.ridge {
+        Some(layer) => match check_ridge(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let bolt = match &scene.bolt {
+        Some(layer) => match check_bolt(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
     let targets = [
         (
             family.as_ref().map_or("", |table| table.alias.as_str()),
@@ -182,6 +231,22 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         (
             scene.ocean.as_ref().map_or("", |l| l.alias.as_str()),
             Target::Ocean,
+        ),
+        (
+            scene.aurora.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Aurora,
+        ),
+        (
+            scene.precip.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Precip,
+        ),
+        (
+            scene.ridge.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Ridge,
+        ),
+        (
+            scene.bolt.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Bolt,
         ),
     ];
     let mut program = Program::default();
@@ -228,6 +293,10 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         smoke,
         crystal,
         ocean,
+        aurora,
+        precip,
+        ridge,
+        bolt,
         modifiers: scene.modifiers.clone(),
         finish,
         program,
@@ -446,6 +515,22 @@ const SMOKE_PARAMS: [&str; 8] = [
     "scale", "speed", "billow", "softness", "density", "opacity", "color", "body",
 ];
 
+const AURORA_PARAMS: [&str; 9] = [
+    "ribbons", "fall", "scale", "sway", "top", "gap", "opacity", "color", "body",
+];
+
+const PRECIP_PARAMS: [&str; 8] = [
+    "count", "speed", "slant", "width", "length", "opacity", "color", "body",
+];
+
+const RIDGE_PARAMS: [&str; 9] = [
+    "layers", "height", "spread", "scale", "sway", "drift", "opacity", "color", "haze",
+];
+
+const BOLT_PARAMS: [&str; 8] = [
+    "rate", "sway", "zigzag", "width", "decay", "opacity", "color", "body",
+];
+
 const CRYSTAL_PARAMS: [&str; 7] = ["scale", "warp", "edge", "facet", "opacity", "color", "body"];
 
 const OCEAN_PARAMS: [&str; 8] = [
@@ -627,6 +712,195 @@ fn check_ocean(layer: &ast::Layer, ctx: &EvalCtx) -> Result<OceanTable, Vec<Diag
             layer.line,
             layer.col,
             "ocean chop must be at least 1",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_precip(layer: &ast::Layer, ctx: &EvalCtx) -> Result<PrecipTable, Vec<Diagnostic>> {
+    allowed(layer, "precip", &PRECIP_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = PrecipTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let mixed = if name == "slant" {
+            match constant(expr, ctx) {
+                Ok(value) => Some(value),
+                Err(message) => {
+                    errors.push(Diagnostic::new(layer.line, layer.col, message));
+                    None
+                }
+            }
+        } else {
+            amount(layer, expr, ctx, "precip", name, &mut errors)
+        };
+        let Some(value) = mixed else {
+            continue;
+        };
+        match name.as_str() {
+            "count" => table.count = value,
+            "speed" => table.speed = value,
+            "slant" => table.slant = value,
+            "width" => table.width = value,
+            "length" => table.length = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if !(4.0..=160.0).contains(&table.count) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "precip count must be between 4 and 160 drops",
+        ));
+    }
+    if table.width <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "precip width must be greater than zero",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_ridge(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RidgeTable, Vec<Diagnostic>> {
+    allowed(layer, "ridge", &RIDGE_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = RidgeTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "ridge", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "layers" => table.layers = value,
+            "height" => table.height = value,
+            "spread" => table.spread = value,
+            "scale" => table.scale = value,
+            "sway" => table.sway = value,
+            "drift" => table.drift = value,
+            "opacity" => table.opacity = value,
+            "haze" => table.haze = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if !(1.0..=5.0).contains(&table.layers) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ridge layers must be between 1 and 5",
+        ));
+    }
+    if !(0.02..=0.95).contains(&table.height) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ridge height must be between 0.02 and 0.95",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_bolt(layer: &ast::Layer, ctx: &EvalCtx) -> Result<BoltTable, Vec<Diagnostic>> {
+    allowed(layer, "bolt", &BOLT_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = BoltTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "bolt", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "rate" => table.rate = value,
+            "sway" => table.sway = value,
+            "zigzag" => table.zigzag = value,
+            "width" => table.width = value,
+            "decay" => table.decay = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if table.rate <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "bolt rate must be greater than zero",
+        ));
+    }
+    if table.decay <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "bolt decay must be greater than zero",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_aurora(layer: &ast::Layer, ctx: &EvalCtx) -> Result<AuroraTable, Vec<Diagnostic>> {
+    allowed(layer, "aurora", &AURORA_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = AuroraTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "aurora", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "ribbons" => table.ribbons = value,
+            "fall" => table.fall = value,
+            "scale" => table.scale = value,
+            "sway" => table.sway = value,
+            "top" => table.top = value,
+            "gap" => table.gap = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if !(1.0..=5.0).contains(&table.ribbons) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "aurora ribbons must be between 1 and 5",
+        ));
+    }
+    if table.fall <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "aurora fall must be greater than zero",
         ));
     }
     if !errors.is_empty() {

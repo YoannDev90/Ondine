@@ -1,0 +1,45 @@
+scene "drizzle" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // four soft ridges fading into the air
+  ridge as g {
+    layers: 4
+    height: 0.22
+    spread: 0.10
+    scale:  2.6
+    sway:   0.30
+    haze:   0.70
+    opacity: 0.90
+    color:  palette[0.95]
+  }
+
+  // fine rain, barely falling
+  precip as p {
+    count:  70
+    speed:  1.10
+    slant:  0.12
+    width:  0.028
+    length: 0.40
+    opacity: 0.38
+    body:   0.25
+    color:  palette[0.05]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { p.pulse(0.20, over: 6s) }
+on time.day > 0.85 { p.tint(0.25, over: 30s) }
+on battery.level < 0.20 { p.glow(0.20, over: 10s) }
+
+on cpu.load > 0.80 { g.pulse(0.20, over: 6s) }
+on time.day > 0.85 { g.tint(0.25, over: 30s) }
+on battery.level < 0.20 { g.glow(0.20, over: 10s) }

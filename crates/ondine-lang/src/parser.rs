@@ -176,6 +176,10 @@ impl Parser {
         let mut smoke = None;
         let mut crystal = None;
         let mut ocean = None;
+        let mut aurora = None;
+        let mut precip = None;
+        let mut ridge = None;
+        let mut bolt = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
         let mut finish = None;
 
@@ -268,6 +272,30 @@ impl Parser {
                         }
                         finish = Some(self.parse_finish()?);
                     }
+                    "precip" => {
+                        if precip.is_some() {
+                            return Err(self.error("only one precip layer per scene"));
+                        }
+                        precip = Some(self.parse_layer("precip")?);
+                    }
+                    "ridge" => {
+                        if ridge.is_some() {
+                            return Err(self.error("only one ridge layer per scene"));
+                        }
+                        ridge = Some(self.parse_layer("ridge")?);
+                    }
+                    "bolt" => {
+                        if bolt.is_some() {
+                            return Err(self.error("only one bolt layer per scene"));
+                        }
+                        bolt = Some(self.parse_layer("bolt")?);
+                    }
+                    "aurora" => {
+                        if aurora.is_some() {
+                            return Err(self.error("only one aurora layer per scene"));
+                        }
+                        aurora = Some(self.parse_layer("aurora")?);
+                    }
                     "mirror" => {
                         self.pos += 1;
                         self.expect_punct(':')?;
@@ -343,6 +371,10 @@ impl Parser {
             smoke,
             crystal,
             ocean,
+            aurora,
+            precip,
+            ridge,
+            bolt,
             modifiers,
             finish,
             rules,

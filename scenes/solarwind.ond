@@ -1,0 +1,77 @@
+scene "solarwind" {
+  background: #07060f
+  palette: [ #f6f0ff, #c8a8ff, #8a5cf0, #4a2fa8, #d8b45a, #120c22 ]
+  center: (0.56, 0.50)
+
+  // many thin ribbons, high and quick
+  aurora as v {
+    ribbons: 5
+    top:     0.06
+    gap:     0.15
+    fall:    0.26
+    scale:   2.8
+    sway:    0.20
+    opacity: 0.55
+    color:   palette[0.25]
+    body:    0.30
+  }
+
+  // three sharp ranges, close and high
+  ridge as g {
+    layers: 3
+    height: 0.34
+    spread: 0.16
+    scale:  4.2
+    sway:   0.55
+    haze:   0.35
+    opacity: 0.95
+    color:  palette[0.95]
+  }
+
+  // a handful of thick lines that never move
+  filaments as f {
+    count: 26
+    scale: 1.0
+    warp: 0.20
+    drift: 0.0
+    width: 0.016
+    opacity: 0.28
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.35 { f.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { f.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { f.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { v.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { v.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { v.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { v.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { g.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { g.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { g.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { g.pulse(0.50, over: 0.8s) }
+
+on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
+on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }

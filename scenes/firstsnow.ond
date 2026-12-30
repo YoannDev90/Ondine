@@ -1,0 +1,43 @@
+scene "firstsnow" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // two low, wide, soft slopes
+  ridge as g {
+    layers: 2
+    height: 0.18
+    spread: 0.06
+    scale:  1.5
+    sway:   0.22
+    haze:   0.25
+    opacity: 0.85
+    color:  palette[0.90]
+  }
+
+  // slow round flakes
+  precip as p {
+    count:  30
+    speed:  0.30
+    slant:  0.06
+    width:  0.30
+    length: 0.26
+    opacity: 0.70
+    body:   0.20
+    color:  palette[0]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { p.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { p.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { g.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { g.glow(0.15, over: 8s) }

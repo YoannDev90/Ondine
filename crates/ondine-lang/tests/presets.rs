@@ -175,6 +175,10 @@ fn a_scene_without_stars_is_allowed_and_a_typo_is_explained() {
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mint",
         mood: "calm",
     };
@@ -211,6 +215,10 @@ fn a_scene_without_bars_is_composed_without_strands() {
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "calm",
     };
@@ -250,6 +258,10 @@ fn the_water_layers_inherit_the_mood() {
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "live",
     };

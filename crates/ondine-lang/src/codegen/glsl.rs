@@ -311,6 +311,141 @@ vec3 ocean(vec3 bg, vec2 px, float unit, vec3 react) {
     return mix(out_c, vec3(dot(out_c, vec3(0.333))), react.z * (1.0 - OCE_HAZE) * 0.35);
 }
 ";
+
+/// Curtains of light. A ribbon hangs from a line the noise swings up and down;
+/// below that line the light thins out, and the vertical streaks are what make
+/// it read as a curtain rather than a band.
+const AURORA: &str = "
+vec3 aurora(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 uv = px / ubuf.u_res;
+    float up = 1.0 - uv.y;                 // px counts down from the top of the screen
+    float t = ubuf.u_time * (0.20 + 0.45 * react.x);
+    vec3 glow = vec3(0.0);
+    for (int i = 0; i < 5; ++i) {
+        float fi = float(i);
+        if (fi >= AUR_RIBBONS) {
+            break;
+        }
+        // The line each ribbon hangs from, near the top of the frame.
+        float fold = fbm(vec2(uv.x * AUR_SCALE + fi * 9.7, t * 0.6 + fi * 3.1)) - 0.5;
+        float hang = 1.0 - (AUR_TOP + fi * AUR_GAP) + fold * 2.0 * AUR_SWAY;
+        // Nothing above the line; below it the curtain thins as it falls.
+        float drop = max(hang - up, 0.0);
+        float reach = smoothstep(0.0, AUR_FALL, drop);
+        float curtain = (1.0 - reach) * (1.0 - reach) * step(up, hang);
+        // Vertical streaks, fixed to the sky and sliding slowly.
+        float streak = 0.55 + 0.45 * fbm(vec2(uv.x * AUR_SCALE * 9.0 + fi * 4.3, t * 0.15));
+        float weight = 1.0 - fi / (AUR_RIBBONS + 0.5);
+        glow += AUR_COLOR.rgb * curtain * streak * weight;
+    }
+    // Ribbons overlap, so average them: three curtains crossing the same patch
+    // of sky must not add up to a white sheet.
+    glow /= AUR_RIBBONS;
+    glow *= AUR_OPACITY * (1.6 + 1.4 * react.y);
+    // A little of the colour washes the whole sky, oldest and dimmest at the
+    // bottom, so the curtains sit in air instead of on a blackboard.
+    vec3 wash = AUR_COLOR.rgb * AUR_BODY * 0.18 * AUR_OPACITY * (1.0 - up * 0.6);
+    return bg * (1.0 - 0.25 * AUR_OPACITY) + glow + wash;
+}
+";
+
+/// Rain or snow. The frame is cut into cells, one drop per cell, and the cell
+/// grid falls with time; a drop keeps its column but not its neighbours, so
+/// nothing repeats. Length separates the two weathers, not the code.
+const PRECIP: &str = "
+vec3 precip(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 uv = px / ubuf.u_res;
+    float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
+    float t = ubuf.u_time * PRE_SPEED * (0.7 + 0.6 * react.x);
+    // The grid is sheared as it falls, which is what gives rain its slant.
+    vec2 grid = vec2(PRE_COUNT * aspect, PRE_COUNT);
+    vec2 p = vec2(uv.x * grid.x, uv.y * grid.y + t);
+    p.x += t * PRE_SLANT;
+    vec2 id = floor(p);
+    vec2 f = fract(p) - 0.5;
+    // The drop sits somewhere in its own cell, fixed for that cell.
+    vec2 at = (vec2(hash21(id + 7.7), hash21(id + 2.3)) - 0.5) * 0.7;
+    vec2 d = f - at;
+    // One ellipse per drop, narrow across the fall and long along it: with a
+    // long axis it is a rain streak, with a short one a snowflake.
+    float r = length(vec2(d.x / max(PRE_WIDTH, 1e-4), d.y / max(PRE_LENGTH, 1e-4)));
+    float body = 1.0 - smoothstep(0.55, 1.0, r);
+    // Drops differ: some are brighter, the way a real shower catches light.
+    float glint = mix(1.0, 0.35 + 1.3 * hash21(id + 11.1), PRE_BODY);
+    float ink = body * glint * PRE_OPACITY;
+    return bg + PRE_COLOR.rgb * ink * (0.55 + 0.75 * react.y);
+}
+";
+
+/// Hills. Each ridge is a noise profile, and the ones behind sit higher and
+/// paler: that is all the depth a silhouette needs.
+const RIDGE: &str = "
+vec3 ridge(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 uv = px / ubuf.u_res;
+    float up = 1.0 - uv.y;                 // px counts down from the top of the screen
+    float t = ubuf.u_time * RID_DRIFT * (0.4 + 0.9 * react.x);
+    vec3 canvas = bg;
+    for (int i = 0; i < 5; ++i) {
+        float fi = float(i);
+        if (fi >= RID_LAYERS) {
+            break;
+        }
+        // The farthest ridge is painted first and the nearest last, so the
+        // dark ground in front covers the pale hills behind it.
+        float depth = RID_LAYERS > 1.0 ? (RID_LAYERS - 1.0 - fi) / (RID_LAYERS - 1.0) : 0.0;
+        // The far ridges are higher on the screen and gentler of outline.
+        // Folding the noise around its middle turns smooth dunes into peaks.
+        // fbm gathers around its middle, so stretch it before folding, or the
+        // skyline is a flat line with a wobble on it.
+        float n = clamp((fbm(vec2(uv.x * RID_SCALE * (1.0 - 0.6 * depth) + fi * 17.3, t + fi * 5.1)) - 0.47) * 2.6 + 0.5, 0.0, 1.0);
+        float peaks = 1.0 - abs(2.0 * n - 1.0);
+        float line = RID_HEIGHT + depth * RID_SPREAD + (peaks - 0.55) * RID_SWAY * (1.0 - 0.45 * depth);
+        float below = 1.0 - smoothstep(line - 0.0015, line + 0.0015, up);
+        // Distance turns rock into air: the far ridges take the sky's colour,
+        // and the haze pools at the foot of every slope.
+        vec3 air = bg * 0.7 + vec3(0.34, 0.38, 0.46);
+        float grain = 0.86 + 0.28 * fbm(vec2(uv.x * RID_SCALE * 7.0 + fi * 3.0, up * 4.0 + t));
+        vec3 rock = RID_COLOR.rgb * (0.55 + 0.40 * up) * grain;
+        vec3 hue = mix(rock, air, depth * RID_HAZE);
+        hue = mix(hue, air, (1.0 - smoothstep(0.0, 0.22, up)) * 0.30 * (1.0 - depth * 0.5));
+        canvas = mix(canvas, hue, below * RID_OPACITY);
+    }
+    return canvas;
+}
+";
+
+/// Lightning. The bolt only exists while a rule drives it, and it dies away
+/// faster than the sky it lights, which is what makes a flash read as one.
+const BOLT: &str = "
+vec3 bolt(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 uv = px / ubuf.u_res;
+    float up = 1.0 - uv.y;                 // px counts down from the top of the screen
+    float energy = clamp(react.x, 0.0, 1.0);
+    // One flash per BOL_RATE, with its own afterglow.
+    float clock = ubuf.u_time * BOL_RATE;
+    float seed = floor(clock);
+    float age = fract(clock);
+    float env = energy * exp(-age * BOL_DECAY);
+    if (env < 0.002) {
+        return bg;
+    }
+    // Where the flash starts, and the path it takes down the sky. The kinks
+    // come from noise sampled along the descent, so the bolt is a line, not a
+    // scribble.
+    float x0 = 0.15 + 0.70 * hash21(vec2(seed, 1.0));
+    float kink = vnoise(vec2(up * BOL_ZIGZAG, seed * 3.7)) - 0.5;
+    float kink2 = vnoise(vec2(up * BOL_ZIGZAG * 2.7, seed * 9.1)) - 0.5;
+    float x = x0 + (kink * 1.0 + kink2 * 0.5) * BOL_SWAY * 2.0;
+    float d = abs(uv.x - x);
+    // The bolt thins as it falls, the way a real one does.
+    float width = BOL_WIDTH * (1.35 - 0.55 * uv.y);
+    float core = 1.0 - smoothstep(width * 0.15, width, d);
+    // Three glows, tight to wide: the filament, its halo, and the sky.
+    float halo = exp(-d * 60.0) * 0.45 + exp(-d * 11.0) * 0.16;
+    bg += BOL_COLOR.rgb * BOL_BODY * env * 0.30 * exp(-d * 2.5);
+    return bg + BOL_COLOR.rgb * (core * 1.7 + halo) * env * BOL_OPACITY;
+}
+";
 /// The folds that repeat, mirror or wrap the frame. Each one maps the sampling
 /// coordinate onto the part of the frame it wants read, so a scene pays for a
 /// fold only when it asks for one and every layer sees the folded frame.
@@ -588,6 +723,48 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float OCE_BODY = {:.6};", ocean.body).unwrap();
         writeln!(out, "const vec4 OCE_COLOR = {};", vec4(ocean.color)).unwrap();
     }
+    if let Some(precip) = &scene.precip {
+        writeln!(out, "const float PRE_COUNT = {:.6};", precip.count).unwrap();
+        writeln!(out, "const float PRE_SPEED = {:.6};", precip.speed).unwrap();
+        writeln!(out, "const float PRE_SLANT = {:.6};", precip.slant).unwrap();
+        writeln!(out, "const float PRE_WIDTH = {:.6};", precip.width).unwrap();
+        writeln!(out, "const float PRE_LENGTH = {:.6};", precip.length).unwrap();
+        writeln!(out, "const float PRE_OPACITY = {:.6};", precip.opacity).unwrap();
+        writeln!(out, "const float PRE_BODY = {:.6};", precip.body).unwrap();
+        writeln!(out, "const vec4 PRE_COLOR = {};", vec4(precip.color)).unwrap();
+    }
+    if let Some(ridge) = &scene.ridge {
+        writeln!(out, "const float RID_LAYERS = {:.6};", ridge.layers).unwrap();
+        writeln!(out, "const float RID_HEIGHT = {:.6};", ridge.height).unwrap();
+        writeln!(out, "const float RID_SPREAD = {:.6};", ridge.spread).unwrap();
+        writeln!(out, "const float RID_SCALE = {:.6};", ridge.scale).unwrap();
+        writeln!(out, "const float RID_SWAY = {:.6};", ridge.sway).unwrap();
+        writeln!(out, "const float RID_DRIFT = {:.6};", ridge.drift).unwrap();
+        writeln!(out, "const float RID_OPACITY = {:.6};", ridge.opacity).unwrap();
+        writeln!(out, "const float RID_HAZE = {:.6};", ridge.haze).unwrap();
+        writeln!(out, "const vec4 RID_COLOR = {};", vec4(ridge.color)).unwrap();
+    }
+    if let Some(bolt) = &scene.bolt {
+        writeln!(out, "const float BOL_RATE = {:.6};", bolt.rate).unwrap();
+        writeln!(out, "const float BOL_SWAY = {:.6};", bolt.sway).unwrap();
+        writeln!(out, "const float BOL_ZIGZAG = {:.6};", bolt.zigzag).unwrap();
+        writeln!(out, "const float BOL_WIDTH = {:.6};", bolt.width).unwrap();
+        writeln!(out, "const float BOL_DECAY = {:.6};", bolt.decay).unwrap();
+        writeln!(out, "const float BOL_OPACITY = {:.6};", bolt.opacity).unwrap();
+        writeln!(out, "const float BOL_BODY = {:.6};", bolt.body).unwrap();
+        writeln!(out, "const vec4 BOL_COLOR = {};", vec4(bolt.color)).unwrap();
+    }
+    if let Some(aurora) = &scene.aurora {
+        writeln!(out, "const float AUR_RIBBONS = {:.6};", aurora.ribbons).unwrap();
+        writeln!(out, "const float AUR_FALL = {:.6};", aurora.fall).unwrap();
+        writeln!(out, "const float AUR_SCALE = {:.6};", aurora.scale).unwrap();
+        writeln!(out, "const float AUR_SWAY = {:.6};", aurora.sway).unwrap();
+        writeln!(out, "const float AUR_TOP = {:.6};", aurora.top).unwrap();
+        writeln!(out, "const float AUR_GAP = {:.6};", aurora.gap).unwrap();
+        writeln!(out, "const float AUR_OPACITY = {:.6};", aurora.opacity).unwrap();
+        writeln!(out, "const float AUR_BODY = {:.6};", aurora.body).unwrap();
+        writeln!(out, "const vec4 AUR_COLOR = {};", vec4(aurora.color)).unwrap();
+    }
     if let Some(stars) = &scene.stars {
         writeln!(out, "const float STAR_COUNT = {:.6};", stars.count).unwrap();
         writeln!(out, "const float STAR_SIZE = {:.6};", stars.size).unwrap();
@@ -607,6 +784,10 @@ pub fn emit(scene: &CheckedScene) -> String {
         || scene.smoke.is_some()
         || scene.crystal.is_some()
         || scene.ocean.is_some()
+        || scene.aurora.is_some()
+        || scene.precip.is_some()
+        || scene.ridge.is_some()
+        || scene.bolt.is_some()
     {
         out.push_str(NOISE);
     }
@@ -630,6 +811,18 @@ pub fn emit(scene: &CheckedScene) -> String {
     }
     if scene.crystal.is_some() {
         out.push_str(CRYSTAL);
+    }
+    if scene.aurora.is_some() {
+        out.push_str(AURORA);
+    }
+    if scene.precip.is_some() {
+        out.push_str(PRECIP);
+    }
+    if scene.ridge.is_some() {
+        out.push_str(RIDGE);
+    }
+    if scene.bolt.is_some() {
+        out.push_str(BOLT);
     }
     if scene.stars.is_some() {
         out.push_str(STARS);
@@ -713,6 +906,22 @@ fn main_function(scene: &CheckedScene) -> String {
     if scene.crystal.is_some() {
         out.push_str(&format!("    vec3 x_react = {};\n", react(Target::Crystal)));
         canvas = format!("crystal({canvas}, px, unit, x_react)");
+    }
+    if scene.aurora.is_some() {
+        out.push_str(&format!("    vec3 a_react = {};\n", react(Target::Aurora)));
+        canvas = format!("aurora({canvas}, px, unit, a_react)");
+    }
+    if scene.bolt.is_some() {
+        out.push_str(&format!("    vec3 b_react = {};\n", react(Target::Bolt)));
+        canvas = format!("bolt({canvas}, px, unit, b_react)");
+    }
+    if scene.ridge.is_some() {
+        out.push_str(&format!("    vec3 r_react = {};\n", react(Target::Ridge)));
+        canvas = format!("ridge({canvas}, px, unit, r_react)");
+    }
+    if scene.precip.is_some() {
+        out.push_str(&format!("    vec3 p_react = {};\n", react(Target::Precip)));
+        canvas = format!("precip({canvas}, px, unit, p_react)");
     }
     if scene.stars.is_some() {
         out.push_str(&format!("    vec3 s_react = {};\n", react(Target::Stars)));

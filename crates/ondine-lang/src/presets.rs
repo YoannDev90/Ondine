@@ -25,6 +25,11 @@ pub const CAUSTIC_ALIAS: &str = "c";
 pub const SMOKE_ALIAS: &str = "m";
 pub const CRYSTAL_ALIAS: &str = "x";
 pub const OCEAN_ALIAS: &str = "o";
+/// The sky and weather pieces: aurora, precipitation, hills and lightning.
+pub const AURORA_ALIAS: &str = "v";
+pub const PRECIP_ALIAS: &str = "p";
+pub const RIDGE_ALIAS: &str = "g";
+pub const BOLT_ALIAS: &str = "b";
 
 pub struct Bars {
     pub name: &'static str,
@@ -69,6 +74,30 @@ pub struct Crystals {
 }
 
 pub struct Oceans {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Auroras {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Precips {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Ridges {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Bolts {
     pub name: &'static str,
     pub summary: &'static str,
     body: &'static str,
@@ -762,6 +791,10 @@ pub struct Recipe {
     pub smoke: Option<&'static str>,
     pub crystal: Option<&'static str>,
     pub ocean: Option<&'static str>,
+    pub aurora: Option<&'static str>,
+    pub precip: Option<&'static str>,
+    pub ridge: Option<&'static str>,
+    pub bolt: Option<&'static str>,
     pub palette: &'static str,
     pub mood: &'static str,
 }
@@ -778,6 +811,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mint",
         mood: "live",
     },
@@ -792,6 +829,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "calm",
     },
@@ -806,6 +847,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "aurora",
         mood: "night",
     },
@@ -820,6 +865,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "pulse",
     },
@@ -834,6 +883,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "aurora",
         mood: "live",
     },
@@ -848,6 +901,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "calm",
     },
@@ -862,6 +919,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mint",
         mood: "night",
     },
@@ -876,6 +937,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "aurora",
         mood: "pulse",
     },
@@ -890,6 +955,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "night",
     },
@@ -904,8 +973,174 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "live",
+    },
+    Recipe {
+        name: "northern",
+        summary: "green curtains over black hills, stars behind",
+        bars: None,
+        lines: Some("still"),
+        sky: Some("dust"),
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: Some("veil"),
+        precip: None,
+        ridge: Some("hills"),
+        bolt: None,
+        palette: "aurora",
+        mood: "night",
+    },
+    Recipe {
+        name: "solarwind",
+        summary: "a storm of curtains, high and fast, violet at the edges",
+        bars: None,
+        lines: Some("still"),
+        sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: Some("drift"),
+        precip: None,
+        ridge: Some("alpine"),
+        bolt: None,
+        palette: "royal",
+        mood: "storm",
+    },
+    Recipe {
+        name: "monsoon",
+        summary: "rain driven sideways over a range, one flash far off",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: None,
+        precip: Some("downpour"),
+        ridge: Some("alpine"),
+        bolt: Some("distant"),
+        palette: "abyss",
+        mood: "storm",
+    },
+    Recipe {
+        name: "drizzle",
+        summary: "fine rain on a soft horizon, nothing else moves",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: None,
+        precip: Some("drizzle"),
+        ridge: Some("hills"),
+        bolt: None,
+        palette: "ice",
+        mood: "calm",
+    },
+    Recipe {
+        name: "firstsnow",
+        summary: "round flakes over dunes, the light going blue",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: None,
+        precip: Some("snowfall"),
+        ridge: Some("dunes"),
+        bolt: None,
+        palette: "ice",
+        mood: "night",
+    },
+    Recipe {
+        name: "thunderhead",
+        summary: "close lightning over open water, rain on top",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: Some("deep"),
+        aurora: None,
+        precip: Some("downpour"),
+        ridge: None,
+        bolt: Some("storm"),
+        palette: "mono",
+        mood: "storm",
+    },
+    Recipe {
+        name: "ashfall",
+        summary: "grey flakes drifting across a cliff, no weather left",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: Some("haze"),
+        crystal: None,
+        ocean: None,
+        aurora: None,
+        precip: Some("ash"),
+        ridge: Some("cliff"),
+        bolt: None,
+        palette: "mono",
+        mood: "idle",
+    },
+    Recipe {
+        name: "gloaming",
+        summary: "two quiet curtains and warm hills under the last light",
+        bars: None,
+        lines: None,
+        sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: Some("quiet"),
+        precip: None,
+        ridge: Some("dunes"),
+        bolt: None,
+        palette: "ember",
+        mood: "night",
+    },
+    Recipe {
+        name: "strike",
+        summary: "one thin strike for every pulse: the machine, drawn as lightning",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: Some("cliff"),
+        bolt: Some("tick"),
+        palette: "poison",
+        mood: "work",
     },
     Recipe {
         name: "polaris",
@@ -918,6 +1153,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "night",
     },
@@ -932,6 +1171,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "sakura",
         mood: "calm",
     },
@@ -946,6 +1189,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "calm",
     },
@@ -960,6 +1207,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "storm",
     },
@@ -974,6 +1225,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mono",
         mood: "work",
     },
@@ -988,6 +1243,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "poison",
         mood: "pulse",
     },
@@ -1002,6 +1261,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "sakura",
         mood: "listener",
     },
@@ -1016,6 +1279,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "royal",
         mood: "night",
     },
@@ -1030,6 +1297,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "idle",
     },
@@ -1044,6 +1315,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "focus",
     },
@@ -1058,6 +1333,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "calm",
     },
@@ -1072,11 +1351,15 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "live",
     },
     Recipe {
-        name: "monsoon",
+        name: "squall",
         summary: "rain and haze, no motif, everything reacts at once",
         bars: None,
         lines: Some("rain"),
@@ -1086,6 +1369,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "storm",
     },
@@ -1100,6 +1387,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "coral",
         mood: "listener",
     },
@@ -1114,6 +1405,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "royal",
         mood: "live",
     },
@@ -1128,6 +1423,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mono",
         mood: "idle",
     },
@@ -1142,6 +1441,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "sakura",
         mood: "calm",
     },
@@ -1156,6 +1459,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "work",
     },
@@ -1170,6 +1477,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "storm",
     },
@@ -1184,6 +1495,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "idle",
     },
@@ -1198,6 +1513,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "poison",
         mood: "pulse",
     },
@@ -1212,6 +1531,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mono",
         mood: "idle",
     },
@@ -1226,6 +1549,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "calm",
     },
@@ -1240,6 +1567,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "royal",
         mood: "live",
     },
@@ -1254,6 +1585,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "aurora",
         mood: "storm",
     },
@@ -1268,6 +1603,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "night",
     },
@@ -1282,6 +1621,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "poison",
         mood: "focus",
     },
@@ -1296,6 +1639,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mono",
         mood: "work",
     },
@@ -1310,6 +1657,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "storm",
     },
@@ -1324,6 +1675,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "sakura",
         mood: "calm",
     },
@@ -1338,6 +1693,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mint",
         mood: "listener",
     },
@@ -1352,6 +1711,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "coral",
         mood: "pulse",
     },
@@ -1366,6 +1729,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: Some("calm"),
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "calm",
     },
@@ -1380,6 +1747,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: Some("swell"),
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "storm",
     },
@@ -1394,6 +1765,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: Some("glitter"),
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "coral",
         mood: "listener",
     },
@@ -1408,6 +1783,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: None,
         ocean: Some("deep"),
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "night",
     },
@@ -1422,6 +1801,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: Some("plume"),
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "work",
     },
@@ -1436,6 +1819,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: Some("haze"),
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "mono",
         mood: "idle",
     },
@@ -1450,11 +1837,15 @@ pub const RECIPES: &[Recipe] = &[
         smoke: Some("billow"),
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ember",
         mood: "storm",
     },
     Recipe {
-        name: "ashfall",
+        name: "cinder",
         summary: "grain rising through the dark",
         bars: None,
         lines: None,
@@ -1464,6 +1855,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: Some("ash"),
         crystal: None,
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "abyss",
         mood: "night",
     },
@@ -1478,6 +1873,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: Some("frost"),
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "ice",
         mood: "calm",
     },
@@ -1492,6 +1891,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: Some("shard"),
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "aurora",
         mood: "pulse",
     },
@@ -1506,6 +1909,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: Some("crack"),
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "dune",
         mood: "focus",
     },
@@ -1520,6 +1927,10 @@ pub const RECIPES: &[Recipe] = &[
         smoke: None,
         crystal: Some("vitrail"),
         ocean: None,
+        aurora: None,
+        precip: None,
+        ridge: None,
+        bolt: None,
         palette: "royal",
         mood: "live",
     },
@@ -1701,6 +2112,245 @@ pub const OCEANS: [Oceans; 4] = [
     },
 ];
 
+pub const AURORAS: [Auroras; 4] = [
+    Auroras {
+        name: "veil",
+        summary: "broad low curtains across the northern sky",
+        body: "aurora as v {
+  ribbons: 3
+  top:     0.10
+  gap:     0.08
+  fall:    0.50
+  scale:   1.6
+  sway:    0.12
+  opacity: 0.70
+  color:   palette[0.35]
+  body:    0.45
+}",
+    },
+    Auroras {
+        name: "drift",
+        summary: "many thin ribbons, high and quick",
+        body: "aurora as v {
+  ribbons: 5
+  top:     0.06
+  gap:     0.15
+  fall:    0.26
+  scale:   2.8
+  sway:    0.20
+  opacity: 0.55
+  color:   palette[0.25]
+  body:    0.30
+}",
+    },
+    Auroras {
+        name: "solar",
+        summary: "a storm: wide curtains, low, lit from inside",
+        body: "aurora as v {
+  ribbons: 4
+  top:     0.16
+  gap:     0.12
+  fall:    0.62
+  scale:   1.2
+  sway:    0.16
+  opacity: 0.85
+  color:   palette[0.55]
+  body:    0.60
+}",
+    },
+    Auroras {
+        name: "quiet",
+        summary: "two ribbons and almost no light",
+        body: "aurora as v {
+  ribbons: 2
+  top:     0.08
+  gap:     0.20
+  fall:    0.34
+  scale:   2.0
+  sway:    0.09
+  opacity: 0.42
+  color:   palette[0.40]
+  body:    0.22
+}",
+    },
+];
+
+pub const PRECIPS: [Precips; 4] = [
+    Precips {
+        name: "drizzle",
+        summary: "fine rain, barely falling",
+        body: "precip as p {
+  count:  70
+  speed:  1.10
+  slant:  0.12
+  width:  0.028
+  length: 0.40
+  opacity: 0.38
+  body:   0.25
+  color:  palette[0.05]
+}",
+    },
+    Precips {
+        name: "downpour",
+        summary: "heavy rain driven sideways",
+        body: "precip as p {
+  count:  120
+  speed:  2.60
+  slant:  0.30
+  width:  0.026
+  length: 0.85
+  opacity: 0.52
+  body:   0.50
+  color:  palette[0.02]
+}",
+    },
+    Precips {
+        name: "snowfall",
+        summary: "slow round flakes",
+        body: "precip as p {
+  count:  30
+  speed:  0.30
+  slant:  0.06
+  width:  0.30
+  length: 0.26
+  opacity: 0.70
+  body:   0.20
+  color:  palette[0]
+}",
+    },
+    Precips {
+        name: "ash",
+        summary: "grey flakes drifting sideways, like ash",
+        body: "precip as p {
+  count:  22
+  speed:  0.16
+  slant:  -0.14
+  width:  0.22
+  length: 0.20
+  opacity: 0.40
+  body:   0.60
+  color:  palette[0.45]
+}",
+    },
+];
+
+pub const RIDGES: [Ridges; 4] = [
+    Ridges {
+        name: "hills",
+        summary: "four soft ridges fading into the air",
+        body: "ridge as g {
+  layers: 4
+  height: 0.22
+  spread: 0.10
+  scale:  2.6
+  sway:   0.30
+  haze:   0.70
+  opacity: 0.90
+  color:  palette[0.95]
+}",
+    },
+    Ridges {
+        name: "alpine",
+        summary: "three sharp ranges, close and high",
+        body: "ridge as g {
+  layers: 3
+  height: 0.34
+  spread: 0.16
+  scale:  4.2
+  sway:   0.55
+  haze:   0.35
+  opacity: 0.95
+  color:  palette[0.95]
+}",
+    },
+    Ridges {
+        name: "dunes",
+        summary: "two low, wide, soft slopes",
+        body: "ridge as g {
+  layers: 2
+  height: 0.18
+  spread: 0.06
+  scale:  1.5
+  sway:   0.22
+  haze:   0.25
+  opacity: 0.85
+  color:  palette[0.90]
+}",
+    },
+    Ridges {
+        name: "cliff",
+        summary: "one dark mass in front, nothing behind",
+        body: "ridge as g {
+  layers: 1
+  height: 0.42
+  scale:  6.0
+  sway:   0.35
+  haze:   0.0
+  opacity: 1.00
+  color:  palette[0.98]
+}",
+    },
+];
+
+pub const BOLTS: [Bolts; 4] = [
+    Bolts {
+        name: "distant",
+        summary: "a far storm, one flash at a time",
+        body: "bolt as b {
+  rate:    0.18
+  sway:    0.08
+  zigzag:  10
+  width:   0.0035
+  decay:   4.0
+  opacity: 0.80
+  body:    0.25
+  color:   palette[0]
+}",
+    },
+    Bolts {
+        name: "storm",
+        summary: "close lightning, branches wide",
+        body: "bolt as b {
+  rate:    0.45
+  sway:    0.18
+  zigzag:  16
+  width:   0.0060
+  decay:   6.0
+  opacity: 1.00
+  body:    0.45
+  color:   palette[0]
+}",
+    },
+    Bolts {
+        name: "summer",
+        summary: "warm sheet lightning behind the hills",
+        body: "bolt as b {
+  rate:    0.25
+  sway:    0.22
+  zigzag:  8
+  width:   0.0050
+  decay:   3.2
+  opacity: 0.70
+  body:    0.60
+  color:   palette[0.30]
+}",
+    },
+    Bolts {
+        name: "tick",
+        summary: "one thin strike per pulse: a signal made visible",
+        body: "bolt as b {
+  rate:    1.20
+  sway:    0.05
+  zigzag:  22
+  width:   0.0040
+  decay:   9.0
+  opacity: 1.00
+  body:    0.30
+  color:   palette[0]
+}",
+    },
+];
+
 pub fn bars(name: &str) -> Option<&'static Bars> {
     BARS.iter().find(|preset| preset.name == name)
 }
@@ -1733,6 +2383,22 @@ pub fn oceans(name: &str) -> Option<&'static Oceans> {
     OCEANS.iter().find(|preset| preset.name == name)
 }
 
+pub fn auroras(name: &str) -> Option<&'static Auroras> {
+    AURORAS.iter().find(|preset| preset.name == name)
+}
+
+pub fn precips(name: &str) -> Option<&'static Precips> {
+    PRECIPS.iter().find(|preset| preset.name == name)
+}
+
+pub fn ridges(name: &str) -> Option<&'static Ridges> {
+    RIDGES.iter().find(|preset| preset.name == name)
+}
+
+pub fn bolts(name: &str) -> Option<&'static Bolts> {
+    BOLTS.iter().find(|preset| preset.name == name)
+}
+
 pub fn palette(name: &str) -> Option<&'static Palette> {
     PALETTES.iter().find(|preset| preset.name == name)
 }
@@ -1758,6 +2424,10 @@ pub struct Composition<'a> {
     pub smoke: Option<&'a str>,
     pub crystal: Option<&'a str>,
     pub ocean: Option<&'a str>,
+    pub aurora: Option<&'a str>,
+    pub precip: Option<&'a str>,
+    pub ridge: Option<&'a str>,
+    pub bolt: Option<&'a str>,
     pub palette: &'a str,
     pub mood: &'a str,
 }
@@ -1774,6 +2444,10 @@ impl<'a> From<&'a Recipe> for Composition<'a> {
             smoke: recipe.smoke,
             crystal: recipe.crystal,
             ocean: recipe.ocean,
+            aurora: recipe.aurora,
+            precip: recipe.precip,
+            ridge: recipe.ridge,
+            bolt: recipe.bolt,
             palette: recipe.palette,
             mood: recipe.mood,
         }
@@ -1834,6 +2508,32 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         ),
         None => None,
     };
+    let aurora = match composition.aurora {
+        Some(name) => Some(
+            auroras(name)
+                .ok_or_else(|| unknown("auroras", name, AURORAS.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
+    let precip = match composition.precip {
+        Some(name) => Some(
+            precips(name)
+                .ok_or_else(|| unknown("precips", name, PRECIPS.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
+    let ridge = match composition.ridge {
+        Some(name) => Some(
+            ridges(name).ok_or_else(|| unknown("ridges", name, RIDGES.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
+    let bolt = match composition.bolt {
+        Some(name) => Some(
+            bolts(name).ok_or_else(|| unknown("bolts", name, BOLTS.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
     let palette = palette(composition.palette).ok_or_else(|| {
         unknown(
             "palette",
@@ -1850,6 +2550,22 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
     out.push_str(&format!("  palette: {}\n", palette.colors));
     out.push_str(&format!("  center: {}\n", palette.center));
 
+    if let Some(aurora) = aurora {
+        out.push_str(&format!("\n  // {}\n", aurora.summary));
+        out.push_str(&indent(aurora.body));
+    }
+    if let Some(bolt) = bolt {
+        out.push_str(&format!("\n  // {}\n", bolt.summary));
+        out.push_str(&indent(bolt.body));
+    }
+    if let Some(ridge) = ridge {
+        out.push_str(&format!("\n  // {}\n", ridge.summary));
+        out.push_str(&indent(ridge.body));
+    }
+    if let Some(precip) = precip {
+        out.push_str(&format!("\n  // {}\n", precip.summary));
+        out.push_str(&indent(precip.body));
+    }
     if let Some(ocean) = ocean {
         out.push_str(&format!("\n  // {}\n", ocean.summary));
         out.push_str(&indent(ocean.body));
@@ -1904,6 +2620,10 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         (ocean.is_some(), retarget(mood.lines, OCEAN_ALIAS)),
         (smoke.is_some(), retarget(mood.lines, SMOKE_ALIAS)),
         (crystal.is_some(), retarget(mood.lines, CRYSTAL_ALIAS)),
+        (aurora.is_some(), retarget(mood.lines, AURORA_ALIAS)),
+        (precip.is_some(), retarget(mood.lines, PRECIP_ALIAS)),
+        (ridge.is_some(), retarget(mood.lines, RIDGE_ALIAS)),
+        (bolt.is_some(), retarget(mood.lines, BOLT_ALIAS)),
         (sky.is_some(), mood.sky.to_string()),
     ];
     for (present, rules) in groups {

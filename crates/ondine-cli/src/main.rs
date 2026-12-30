@@ -42,6 +42,13 @@ enum ScenesAction {
 enum Command {
     /// Parse and check a scene without building it
     Check { scene: PathBuf },
+    /// Print the fragment shader a scene compiles to, without qsb
+    Glsl {
+        scene: PathBuf,
+        /// Write to a file instead of stdout
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Compile a scene into shader and manifest artifacts
     Build {
         scene: PathBuf,
@@ -120,6 +127,18 @@ enum Command {
         /// Ocean piece: a sea in perspective, or `none`
         #[arg(long)]
         ocean: Option<String>,
+        /// Aurora piece: curtains of light, or `none`
+        #[arg(long)]
+        aurora: Option<String>,
+        /// Precipitation piece: rain or snow, or `none`
+        #[arg(long)]
+        precip: Option<String>,
+        /// Ridge piece: layers of hills, or `none`
+        #[arg(long)]
+        ridge: Option<String>,
+        /// Bolt piece: lightning, or `none`
+        #[arg(long)]
+        bolt: Option<String>,
         /// Palette piece (default: mint)
         #[arg(long)]
         palette: Option<String>,
@@ -187,6 +206,42 @@ fn parse_size(value: &str) -> Result<(u32, u32), String> {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
+        Command::Glsl { scene, out } => {
+            let source = match std::fs::read_to_string(&scene) {
+                Ok(source) => source,
+                Err(error) => {
+                    eprintln!("{}: {error}", scene.display());
+                    return ExitCode::FAILURE;
+                }
+            };
+            let parsed = match parse(&source) {
+                Ok(parsed) => parsed,
+                Err(error) => {
+                    eprintln!("{}:{error}", scene.display());
+                    return ExitCode::FAILURE;
+                }
+            };
+            let checked = match check(&parsed) {
+                Ok(checked) => checked,
+                Err(errors) => {
+                    for error in errors {
+                        eprintln!("{}:{error}", scene.display());
+                    }
+                    return ExitCode::FAILURE;
+                }
+            };
+            let generated = ondine_lang::codegen::codegen(&checked, &ondine_lang::scene_hash(&source));
+            match out {
+                Some(path) => {
+                    if let Err(error) = std::fs::write(&path, &generated.glsl) {
+                        eprintln!("{}: {error}", path.display());
+                        return ExitCode::FAILURE;
+                    }
+                }
+                None => print!("{}", generated.glsl),
+            }
+            ExitCode::SUCCESS
+        }
         Command::Check { scene } => {
             let source = match std::fs::read_to_string(&scene) {
                 Ok(source) => source,
@@ -329,7 +384,7 @@ fn main() -> ExitCode {
                         .collect();
                     if rows.is_empty() {
                         eprintln!(
-                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, smokes, crystals, oceans, palette, mood or scene"
+                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, smokes, crystals, oceans, auroras, precip, ridges, bolts, palette, mood or scene"
                         );
                         return ExitCode::FAILURE;
                     }
@@ -350,6 +405,10 @@ fn main() -> ExitCode {
             smoke,
             crystal,
             ocean,
+            aurora,
+            precip,
+            ridge,
+            bolt,
             palette,
             mood,
             name,
@@ -366,6 +425,10 @@ fn main() -> ExitCode {
                 smoke,
                 crystal,
                 ocean,
+                aurora,
+                precip,
+                ridge,
+                bolt,
                 palette,
                 mood,
                 name,

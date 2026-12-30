@@ -180,7 +180,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
 | `ondine activate <scene> [--name N] [--no-preview]` | build into the data dir and repoint `current` at it |
 | `ondine presets [--kind K] [--json]` | list the ready-made pieces a scene can be built from |
-| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--smoke S2] [--crystal C2] [--ocean O2] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
+| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--smoke S2] [--crystal C2] [--ocean O2] [--aurora A2] [--precip P2] [--ridge G2] [--bolt B2] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
 | `ondine scenes [install \| preview]` | list, install or re-render the scenes the wallpaper selector offers |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
@@ -190,10 +190,10 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Seventy-two pieces ship as
+Hand-writing a scene is the point, but starting from one is nicer. Eighty-four pieces ship as
 building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
-four smokes, four crystals, four oceans, eleven palettes and nine moods — and fifty-four scenes are
-already composed from them. Every piece mixes with every other, and the layers are all optional, so
+four smokes, four crystals, four oceans, four auroras, four precipitations, four ridges, four bolts,
+eleven palettes and nine moods — and sixty-three scenes are already composed from them. Every piece mixes with every other, and the layers are all optional, so
 the central motif can be left out entirely, and a scene can be nothing but water, or nothing but
 frost.
 
@@ -204,8 +204,8 @@ ondine combine --recipe nebula    # write that scene out and print where
 ondine combine --recipe frost --lines rain --mood pulse --activate
 ```
 
-| Scene | Bars | Lines | Sky | Ripple | Caustic | Smoke | Crystal | Ocean | Palette | Mood | Looks like |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scene | Bars | Lines | Sky | Ripple | Caustic | Smoke | Crystal | Ocean | Aurora | Precip | Ridge | Bolt | Palette | Mood | Looks like |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `cachy` | cachy | topo | dust | — | — | — | — | — | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
 | `caustic` | — | — | sparse | pond | shoal | — | — | — | ember | calm | light folding on the bottom of a hot spring, drops falling in |
 | `nebula` | halo | vein | nebula | — | — | — | — | — | aurora | night | a thin ring in thick stars, green fading to violet |
@@ -237,7 +237,16 @@ ondine combine --recipe frost --lines rain --mood pulse --activate
 | `furnace` | comet | rain | embers | — | — | — | — | — | ember | storm | comets through rain, embers blinking, nothing calm |
 | `vellum` | — | silk | dust | — | — | — | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
 | `strobe` | blades | web | spark | — | — | — | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
-| `quiet` | summit | still | sparse | — | — | — | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
+| `quiet` | summit | still | sparse | — | — | — | — | — | — | — | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
+| `northern` | — | still | dust | — | — | — | — | — | veil | — | hills | — | aurora | night | green curtains over black hills, stars behind |
+| `solarwind` | — | still | sparse | — | — | — | — | — | drift | — | alpine | — | royal | storm | a storm of curtains, high and fast, violet at the edges |
+| `squall` | — | — | — | — | — | — | — | — | — | downpour | alpine | distant | abyss | storm | rain driven sideways over a range, one flash far off |
+| `drizzle` | — | — | — | — | — | — | — | — | — | drizzle | hills | — | ice | calm | fine rain on a soft horizon, nothing else moves |
+| `firstsnow` | — | — | — | — | — | — | — | — | — | snowfall | dunes | — | ice | night | round flakes over dunes, the light going blue |
+| `thunderhead` | — | — | — | — | — | — | — | deep | — | downpour | — | storm | mono | storm | close lightning over open water, rain on top |
+| `cinder` | — | — | — | — | — | haze | — | — | — | ash | cliff | — | mono | idle | grey flakes drifting across a cliff, no weather left |
+| `gloaming` | — | — | sparse | — | — | — | — | — | quiet | — | dunes | — | ember | night | two quiet curtains and warm hills under the last light |
+| `strike` | — | — | — | — | — | — | — | — | — | — | cliff | tick | poison | work | one thin strike for every pulse: the machine, drawn as lightning |
 | `droplet` | — | — | sparse | pond | — | — | — | — | abyss | calm | small drops on still water, nothing else in the frame |
 | `interference` | — | — | dust | crossing | — | — | — | — | royal | live | nine sets of fronts cutting through each other |
 | `wellspring` | — | — | — | swell | mesh | — | — | — | aurora | storm | a coarse light web with one swell running through it |
@@ -317,6 +326,10 @@ Scene keys:
 | `smoke as <alias> { ... }` | a drifting volume that veils what is behind it |
 | `crystal as <alias> { ... }` | jittered cells with their boundaries lit |
 | `ocean as <alias> { ... }` | a sea in perspective, with a path of light |
+| `aurora as <alias> { ... }` | curtains of light hanging from the top of the sky |
+| `precip as <alias> { ... }` | rain or snow: one set of parameters, either weather |
+| `ridge as <alias> { ... }` | layers of hills, each one paler than the one in front |
+| `bolt as <alias> { ... }` | lightning, alive only while a rule drives it |
 | `mirror: x` / `tile: 2` / `polar` / `kaleidoscope: 6` | folds applied to the whole frame |
 | `finish { ... }` | bloom, vignette, grain and colour split over the finished picture |
 
@@ -401,6 +414,10 @@ perspective.
 | `smoke` | plumes that fold as they travel, lit on their rim |
 | `crystal` | jittered cells whose borders are lit: frost, shards, dry seams |
 | `ocean` | water in perspective, crests tightening toward the horizon |
+| `aurora` | ribbons of light whose lower edge thins out into the dark |
+| `precip` | thin streaks of rain, or round flakes, on a grid that falls |
+| `ridge` | folded noise silhouettes, hazed by distance |
+| `bolt` | a kinked path down the sky, with a glow that outlives it |
 
 Smoke is advected along a flow built from two noise fields, which is what makes it fold over itself
 instead of sliding across the frame. The rim catches the light and the flat middle does not.
@@ -615,7 +632,7 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
-- One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal and
-  ocean layers; no text layers yet, so a logo has to be baked into a scene that does not draw it.
+- One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal,
+  ocean, aurora, precipitation, ridge and bolt layers; no text layers yet, so a logo has to be baked into a scene that does not draw it.
 - The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
   in long exposure, and less so at noon.

@@ -1,0 +1,64 @@
+scene "thunderhead" {
+  background: #0a0a0c
+  palette: [ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]
+  center: (0.50, 0.50)
+
+  // close lightning, branches wide
+  bolt as b {
+    rate:    0.45
+    sway:    0.18
+    zigzag:  16
+    width:   0.0060
+    decay:   6.0
+    opacity: 1.00
+    body:    0.45
+    color:   palette[0]
+  }
+
+  // heavy rain driven sideways
+  precip as p {
+    count:  120
+    speed:  2.60
+    slant:  0.30
+    width:  0.026
+    length: 0.85
+    opacity: 0.52
+    body:   0.50
+    color:  palette[0.02]
+  }
+
+  // open water, almost no light
+  ocean as o {
+    horizon: 0.48
+    swell:   0.14
+    chop:    18
+    glitter: 0.25
+    haze:    0.30
+    opacity: 1.00
+    color:   palette[0.95]
+    body:    0.55
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.35 { o.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { o.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { o.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { o.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { p.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { p.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { p.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { p.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { b.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { b.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { b.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { b.pulse(0.50, over: 0.8s) }

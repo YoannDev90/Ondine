@@ -1,0 +1,56 @@
+scene "gloaming" {
+  background: #0d0606
+  palette: [ #fff3e0, #ffc07a, #ff8a4c, #e0492f, #7a1f2b, #1a0b0d ]
+  center: (0.62, 0.55)
+
+  // two ribbons and almost no light
+  aurora as v {
+    ribbons: 2
+    top:     0.08
+    gap:     0.20
+    fall:    0.34
+    scale:   2.0
+    sway:    0.09
+    opacity: 0.42
+    color:   palette[0.40]
+    body:    0.22
+  }
+
+  // two low, wide, soft slopes
+  ridge as g {
+    layers: 2
+    height: 0.18
+    spread: 0.06
+    scale:  1.5
+    sway:   0.22
+    haze:   0.25
+    opacity: 0.85
+    color:  palette[0.90]
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { v.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { v.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { g.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { g.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

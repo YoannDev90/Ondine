@@ -1,27 +1,42 @@
 scene "monsoon" {
-  background: #04080f
-  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
-  center: (0.58, 0.50)
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
 
-  // a dense curtain, falling fast
-  filaments as f {
-    count: 70
-    scale: 2.6
-    warp: 0.03
-    drift: 0.120
-    width: 0.009
-    opacity: 0.20
-    color: palette[0.30]
-    dust: 0.35
+  // a far storm, one flash at a time
+  bolt as b {
+    rate:    0.18
+    sway:    0.08
+    zigzag:  10
+    width:   0.0035
+    decay:   4.0
+    opacity: 0.80
+    body:    0.25
+    color:   palette[0]
   }
 
-  // so many faint stars they shimmer as a veil
-  stars as st {
-    count: 3200
-    size: 0.45
-    brightness: 0.32
-    twinkle: 0.85
-    color: palette[0.12]
+  // three sharp ranges, close and high
+  ridge as g {
+    layers: 3
+    height: 0.34
+    spread: 0.16
+    scale:  4.2
+    sway:   0.55
+    haze:   0.35
+    opacity: 0.95
+    color:  palette[0.95]
+  }
+
+  // heavy rain driven sideways
+  precip as p {
+    count:  120
+    speed:  2.60
+    slant:  0.30
+    width:  0.026
+    length: 0.85
+    opacity: 0.52
+    body:   0.50
+    color:  palette[0.02]
   }
 
   finish {
@@ -33,10 +48,17 @@ scene "monsoon" {
 
 // storm: everything at full strength, no easing left
 
-on cpu.load > 0.35 { f.pulse(0.55, over: 0.6s) }
-on net.rx > 0.10 { f.pulse(0.60, over: 0.4s) }
-on net.tx > 0.10 { f.pulse(0.45, over: 0.4s) }
-on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }
+on cpu.load > 0.35 { p.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { p.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { p.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { p.pulse(0.50, over: 0.8s) }
 
-on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
-on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }
+on cpu.load > 0.35 { g.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { g.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { g.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { g.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { b.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { b.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { b.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { b.pulse(0.50, over: 0.8s) }

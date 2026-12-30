@@ -1,0 +1,46 @@
+scene "strike" {
+  background: #060a04
+  palette: [ #f4ffe0, #c6ff6b, #7fe03a, #3f9c1f, #1c4a12, #0a1405 ]
+  center: (0.44, 0.50)
+
+  // one thin strike per pulse: a signal made visible
+  bolt as b {
+    rate:    1.20
+    sway:    0.05
+    zigzag:  22
+    width:   0.0040
+    decay:   9.0
+    opacity: 1.00
+    body:    0.30
+    color:   palette[0]
+  }
+
+  // one dark mass in front, nothing behind
+  ridge as g {
+    layers: 1
+    height: 0.42
+    scale:  6.0
+    sway:   0.35
+    haze:   0.0
+    opacity: 1.00
+    color:  palette[0.98]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// work: the machine only: cpu, memory, disk and gpu
+
+on cpu.load > 0.50 { g.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { g.glow(0.35, over: 3s) }
+on disk.used > 0.85 { g.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { g.pulse(0.25, over: 2s) }
+
+on cpu.load > 0.50 { b.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { b.glow(0.35, over: 3s) }
+on disk.used > 0.85 { b.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { b.pulse(0.25, over: 2s) }

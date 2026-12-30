@@ -1,0 +1,71 @@
+scene "northern" {
+  background: #060a12
+  palette: [ #e9fff7, #7dffd0, #35d6a8, #4f7bff, #6b3fa0, #0b1526 ]
+  center: (0.55, 0.48)
+
+  // broad low curtains across the northern sky
+  aurora as v {
+    ribbons: 3
+    top:     0.10
+    gap:     0.08
+    fall:    0.50
+    scale:   1.6
+    sway:    0.12
+    opacity: 0.70
+    color:   palette[0.35]
+    body:    0.45
+  }
+
+  // four soft ridges fading into the air
+  ridge as g {
+    layers: 4
+    height: 0.22
+    spread: 0.10
+    scale:  2.6
+    sway:   0.30
+    haze:   0.70
+    opacity: 0.90
+    color:  palette[0.95]
+  }
+
+  // a handful of thick lines that never move
+  filaments as f {
+    count: 26
+    scale: 1.0
+    warp: 0.20
+    drift: 0.0
+    width: 0.016
+    opacity: 0.28
+    color: palette[0.25]
+    dust: 0
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { f.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { f.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { v.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { v.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { g.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { g.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

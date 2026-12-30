@@ -1,27 +1,41 @@
 scene "ashfall" {
-  background: #02080b
-  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
-  center: (0.50, 0.52)
+  background: #0a0a0c
+  palette: [ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]
+  center: (0.50, 0.50)
 
-  // fast and grainy, rising
-  smoke as m {
-    scale:    3.60
-    speed:    0.24
-    billow:   0.80
-    softness: 0.16
-    density:  0.58
-    opacity:  0.30
-    color:    palette[0.20]
-    body:     0.42
+  // one dark mass in front, nothing behind
+  ridge as g {
+    layers: 1
+    height: 0.42
+    scale:  6.0
+    sway:   0.35
+    haze:   0.0
+    opacity: 1.00
+    color:  palette[0.98]
   }
 
-  // mid-sized stars that blink all the way out
-  stars as st {
-    count: 520
-    size: 1.10
-    brightness: 0.60
-    twinkle: 1.00
-    color: palette[0.02]
+  // grey flakes drifting sideways, like ash
+  precip as p {
+    count:  22
+    speed:  0.16
+    slant:  -0.14
+    width:  0.22
+    length: 0.20
+    opacity: 0.40
+    body:   0.60
+    color:  palette[0.45]
+  }
+
+  // thin veils across the whole frame
+  smoke as m {
+    scale:    1.10
+    speed:    0.04
+    billow:   0.60
+    softness: 0.45
+    density:  0.40
+    opacity:  0.22
+    color:    palette[0.55]
+    body:     0.22
   }
 
   finish {
@@ -31,10 +45,10 @@ scene "ashfall" {
   }
 }
 
-// night: a quiet scene that only cools as the day ends
+// idle: almost nothing moves, only the battery and the end of the day
 
-on time.day > 0.80 { m.tint(0.35, over: 30s) }
-on cpu.temp > 0.75 { m.glow(0.15, over: 8s) }
+on battery.level < 0.15 { m.glow(0.15, over: 15s) }
 
-on time.day > 0.80 { st.tint(0.30, over: 30s) }
-on media.playing > 0.5 { st.pulse(0.20, over: 8s) }
+on battery.level < 0.15 { p.glow(0.15, over: 15s) }
+
+on battery.level < 0.15 { g.glow(0.15, over: 15s) }
