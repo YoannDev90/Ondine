@@ -180,7 +180,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
 | `ondine activate <scene> [--name N] [--no-preview]` | build into the data dir and repoint `current` at it |
 | `ondine presets [--kind K] [--json]` | list the ready-made pieces a scene can be built from |
-| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
+| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--smoke S2] [--crystal C2] [--ocean O2] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
 | `ondine scenes [install \| preview]` | list, install or re-render the scenes the wallpaper selector offers |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
@@ -190,11 +190,12 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Fifty-six pieces ship as
-building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four
-caustics, eleven palettes and nine moods — and forty-two scenes are already composed from them.
-Every piece mixes with every other, and the layers are all optional, so the central motif can be
-left out entirely, and a scene can be nothing but water.
+Hand-writing a scene is the point, but starting from one is nicer. Seventy-two pieces ship as
+building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
+four smokes, four crystals, four oceans, eleven palettes and nine moods — and fifty-four scenes are
+already composed from them. Every piece mixes with every other, and the layers are all optional, so
+the central motif can be left out entirely, and a scene can be nothing but water, or nothing but
+frost.
 
 ```sh
 ondine presets                    # every piece, by kind
@@ -203,50 +204,62 @@ ondine combine --recipe nebula    # write that scene out and print where
 ondine combine --recipe frost --lines rain --mood pulse --activate
 ```
 
-| Scene | Bars | Lines | Sky | Ripple | Caustic | Palette | Mood | Looks like |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `cachy` | cachy | topo | dust | — | — | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
-| `caustic` | — | — | sparse | pond | shoal | ember | calm | light folding on the bottom of a hot spring, drops falling in |
-| `nebula` | halo | vein | nebula | — | — | aurora | night | a thin ring in thick stars, green fading to violet |
-| `emberfall` | blades | rain | spark | — | — | ember | pulse | long blades in the rain, sparks coming off them |
-| `tide` | rings | topo | sparse | — | — | aurora | live | rings and contour lines, the calmest live scene |
-| `frost` | summit | silk | dust | — | — | ice | calm | a crown of arcs over silk, almost still |
-| `moss` | cachy | vein | sparse | — | — | mint | night | the reference bundle with veins instead of contour lines |
-| `signal` | blades | rain | dust | — | — | aurora | pulse | blades and rain that react to everything |
-| `dusk` | fan | silk | nebula | — | — | ember | night | a fan of arcs over ember colours, very quiet |
-| `glacier` | summit | topo | spark | — | — | ice | live | arcs above contour lines, sparks overhead |
-| `polaris` | summit | still | beacon | — | — | abyss | night | a still crown over deep water, a few stars you can name |
-| `sakura` | — | silk | ash | — | — | sakura | calm | no motif at all: fine silk over ash-pink dust |
-| `dunes` | ladder | topo | sparse | — | — | dune | calm | parallel bars like ridges, warm contour lines behind |
-| `sunspot` | corona | river | spark | — | — | ember | storm | a tight corona in a river of light, the loudest scene |
-| `graphite` | spokes | grid | ash | — | — | mono | work | a grey burst over a ruled sheet, only the machine moves it |
-| `venom` | comet | web | embers | — | — | poison | pulse | acid comets crossing a web, embers blinking out |
-| `orchid` | — | contour | haze | — | — | sakura | listener | wide soft bands and no motif, it answers to music |
-| `midnight` | halo | vein | nebula | — | — | royal | night | a violet halo around the centre, gold in the stars |
-| `desert` | fan | contour | dust | — | — | dune | idle | a fan opening on sand, contour lines crawling |
-| `circuit` | ladder | grid | ash | — | — | abyss | focus | a ladder over a fine grid, it follows the pointer |
-| `halcyon` | halo | silk | beacon | — | — | ice | calm | a thin ring over silk, big stars, nothing in a hurry |
-| `solar` | corona | still | spark | — | — | ember | live | a corona with fixed lines, sparks coming off it |
-| `monsoon` | — | rain | haze | — | — | ice | storm | rain and haze, no motif, everything reacts at once |
-| `reef` | fan | river | embers | — | — | coral | listener | a fan under wandering lines, embers in coral light |
-| `prism` | blades | grid | spark | — | — | royal | live | blades over a grid in violet and gold |
-| `zen` | — | still | sparse | — | — | mono | idle | a few thick lines and a few stars, almost frozen |
-| `bloom` | rings | contour | ash | — | — | sakura | calm | concentric rings with wide pink bands between them |
-| `harbor` | ladder | rain | dust | — | — | abyss | work | a ladder in the rain, dust behind, tied to the machine |
-| `furnace` | comet | rain | embers | — | — | ember | storm | comets through rain, embers blinking, nothing calm |
-| `vellum` | — | silk | dust | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
-| `strobe` | blades | web | spark | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
-| `quiet` | summit | still | sparse | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
-| `droplet` | — | — | sparse | pond | — | abyss | calm | small drops on still water, nothing else in the frame |
-| `interference` | — | — | dust | crossing | — | royal | live | nine sets of fronts cutting through each other |
-| `wellspring` | — | — | — | swell | mesh | aurora | storm | a coarse light web with one swell running through it |
-| `tidepool` | — | — | dust | drizzle | pool | dune | night | steady drizzle over a shallow pool, dust in the water |
-| `sonar` | — | — | sparse | ping | — | poison | focus | one source, clean rings, the pointer sends more |
-| `mercury` | — | — | — | — | mesh | mono | work | slow liquid metal, coarse folds and no colour at all |
-| `deluge` | — | rain | ash | drizzle | underice | ice | storm | falling rain over a pond under ice, everything at once |
-| `wake` | — | — | — | swell | pool | sakura | calm | one long swell crossing a lit pool, warm and calm |
-| `lagoon` | — | silk | beacon | pond | pool | mint | listener | silk drifting over a lit pool, drops keeping time with the sound |
-| `vortex` | — | — | embers | crossing | shoal | coral | pulse | colliding fronts over a woven web, the loudest of the lot |
+| Scene | Bars | Lines | Sky | Ripple | Caustic | Smoke | Crystal | Ocean | Palette | Mood | Looks like |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cachy` | cachy | topo | dust | — | — | — | — | — | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
+| `caustic` | — | — | sparse | pond | shoal | — | — | — | ember | calm | light folding on the bottom of a hot spring, drops falling in |
+| `nebula` | halo | vein | nebula | — | — | — | — | — | aurora | night | a thin ring in thick stars, green fading to violet |
+| `emberfall` | blades | rain | spark | — | — | — | — | — | ember | pulse | long blades in the rain, sparks coming off them |
+| `tide` | rings | topo | sparse | — | — | — | — | — | aurora | live | rings and contour lines, the calmest live scene |
+| `frost` | summit | silk | dust | — | — | — | — | — | ice | calm | a crown of arcs over silk, almost still |
+| `moss` | cachy | vein | sparse | — | — | — | — | — | mint | night | the reference bundle with veins instead of contour lines |
+| `signal` | blades | rain | dust | — | — | — | — | — | aurora | pulse | blades and rain that react to everything |
+| `dusk` | fan | silk | nebula | — | — | — | — | — | ember | night | a fan of arcs over ember colours, very quiet |
+| `glacier` | summit | topo | spark | — | — | — | — | — | ice | live | arcs above contour lines, sparks overhead |
+| `polaris` | summit | still | beacon | — | — | — | — | — | abyss | night | a still crown over deep water, a few stars you can name |
+| `sakura` | — | silk | ash | — | — | — | — | — | sakura | calm | no motif at all: fine silk over ash-pink dust |
+| `dunes` | ladder | topo | sparse | — | — | — | — | — | dune | calm | parallel bars like ridges, warm contour lines behind |
+| `sunspot` | corona | river | spark | — | — | — | — | — | ember | storm | a tight corona in a river of light, the loudest scene |
+| `graphite` | spokes | grid | ash | — | — | — | — | — | mono | work | a grey burst over a ruled sheet, only the machine moves it |
+| `venom` | comet | web | embers | — | — | — | — | — | poison | pulse | acid comets crossing a web, embers blinking out |
+| `orchid` | — | contour | haze | — | — | — | — | — | sakura | listener | wide soft bands and no motif, it answers to music |
+| `midnight` | halo | vein | nebula | — | — | — | — | — | royal | night | a violet halo around the centre, gold in the stars |
+| `desert` | fan | contour | dust | — | — | — | — | — | dune | idle | a fan opening on sand, contour lines crawling |
+| `circuit` | ladder | grid | ash | — | — | — | — | — | abyss | focus | a ladder over a fine grid, it follows the pointer |
+| `halcyon` | halo | silk | beacon | — | — | — | — | — | ice | calm | a thin ring over silk, big stars, nothing in a hurry |
+| `solar` | corona | still | spark | — | — | — | — | — | ember | live | a corona with fixed lines, sparks coming off it |
+| `monsoon` | — | rain | haze | — | — | — | — | — | ice | storm | rain and haze, no motif, everything reacts at once |
+| `reef` | fan | river | embers | — | — | — | — | — | coral | listener | a fan under wandering lines, embers in coral light |
+| `prism` | blades | grid | spark | — | — | — | — | — | royal | live | blades over a grid in violet and gold |
+| `zen` | — | still | sparse | — | — | — | — | — | mono | idle | a few thick lines and a few stars, almost frozen |
+| `bloom` | rings | contour | ash | — | — | — | — | — | sakura | calm | concentric rings with wide pink bands between them |
+| `harbor` | ladder | rain | dust | — | — | — | — | — | abyss | work | a ladder in the rain, dust behind, tied to the machine |
+| `furnace` | comet | rain | embers | — | — | — | — | — | ember | storm | comets through rain, embers blinking, nothing calm |
+| `vellum` | — | silk | dust | — | — | — | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
+| `strobe` | blades | web | spark | — | — | — | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
+| `quiet` | summit | still | sparse | — | — | — | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
+| `droplet` | — | — | sparse | pond | — | — | — | — | abyss | calm | small drops on still water, nothing else in the frame |
+| `interference` | — | — | dust | crossing | — | — | — | — | royal | live | nine sets of fronts cutting through each other |
+| `wellspring` | — | — | — | swell | mesh | — | — | — | aurora | storm | a coarse light web with one swell running through it |
+| `tidepool` | — | — | dust | drizzle | pool | — | — | — | dune | night | steady drizzle over a shallow pool, dust in the water |
+| `sonar` | — | — | sparse | ping | — | — | — | — | poison | focus | one source, clean rings, the pointer sends more |
+| `mercury` | — | — | — | — | mesh | — | — | — | mono | work | slow liquid metal, coarse folds and no colour at all |
+| `deluge` | — | rain | ash | drizzle | underice | — | — | — | ice | storm | falling rain over a pond under ice, everything at once |
+| `wake` | — | — | — | swell | pool | — | — | — | sakura | calm | one long swell crossing a lit pool, warm and calm |
+| `lagoon` | — | silk | beacon | pond | pool | — | — | — | mint | listener | silk drifting over a lit pool, drops keeping time with the sound |
+| `vortex` | — | — | embers | crossing | shoal | — | — | — | coral | pulse | colliding fronts over a woven web, the loudest of the lot |
+| `fathom` | — | — | dust | — | — | — | — | calm | abyss | calm | a calm sea under a dusting of stars |
+| `open-sea` | — | — | ash | — | — | — | — | swell | ice | storm | long crests and a sky of falling ash |
+| `sun-path` | — | — | beacon | — | — | — | — | glitter | coral | listener | choppy water under a path of light |
+| `trench` | — | — | sparse | — | — | — | — | deep | abyss | night | open water and almost no light |
+| `plume` | — | silk | — | — | — | plume | — | — | dune | work | a column of smoke folding over silk |
+| `fog` | — | — | haze | — | — | haze | — | — | mono | idle | thin veils, everything softened |
+| `smoulder` | corona | — | — | — | — | billow | — | — | ember | storm | thick clouds lit from below |
+| `ashfall` | — | — | embers | — | — | ash | — | — | abyss | night | grain rising through the dark |
+| `rime` | — | — | spark | — | — | — | frost | — | ice | calm | frost drawn on the glass |
+| `shatter` | — | web | — | — | — | — | shard | — | aurora | pulse | wide facets, bright seams |
+| `drought` | summit | — | — | — | — | — | crack | — | dune | focus | dry seams and no fill at all |
+| `stained` | — | — | nebula | — | — | — | vitrail | — | royal | live | one colour per pane, lit from behind |
 
 `ondine combine` writes the same `.ond` text you would write by hand, comments included: there is
 no hidden layer, `ondine check` accepts the result, and editing it afterwards is expected.
@@ -301,6 +314,11 @@ Scene keys:
 | `stars as <alias> { ... }` | the small blinking dots of the ground |
 | `ripple as <alias> { ... }` | drops spreading on a water surface |
 | `caustic as <alias> { ... }` | the light web a moving surface throws on a pool floor |
+| `smoke as <alias> { ... }` | a drifting volume that veils what is behind it |
+| `crystal as <alias> { ... }` | jittered cells with their boundaries lit |
+| `ocean as <alias> { ... }` | a sea in perspective, with a path of light |
+| `mirror: x` / `tile: 2` / `polar` / `kaleidoscope: 6` | folds applied to the whole frame |
+| `finish { ... }` | bloom, vignette, grain and colour split over the finished picture |
 
 Family parameters (all are expressions over `i`, from `0` to `n-1`):
 
@@ -374,6 +392,87 @@ the folds, which is why it does not look like the contour lines of `filaments`.
 
 Both are luminous bodies rather than ink: they sit under the stars and over the lines, and a rule
 that names them drops one stone in the water (`pulse`) or brightens the whole web (`glow`).
+
+Three more families cover the shapes the catalogue had none of: a volume, a set of facets, and a
+perspective.
+
+| Layer | Shape |
+| --- | --- |
+| `smoke` | plumes that fold as they travel, lit on their rim |
+| `crystal` | jittered cells whose borders are lit: frost, shards, dry seams |
+| `ocean` | water in perspective, crests tightening toward the horizon |
+
+Smoke is advected along a flow built from two noise fields, which is what makes it fold over itself
+instead of sliding across the frame. The rim catches the light and the flat middle does not.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `scale` | 1.8 | noise frequency of the plume, in screen heights |
+| `speed` | 0.08 | how fast the volume travels |
+| `billow` | 0.9 | how far the flow curls the plume out of shape |
+| `softness` | 0.28 | width of the edge between smoke and air |
+| `density` | 0.46 | how much of the frame the plume covers |
+| `opacity` | 0.55 | ink strength |
+| `color` | pale blue | a colour from the palette |
+| `body` | 0.55 | how strongly the volume veils what is behind it |
+
+Crystal lights the border between two cells, which is the line where the two nearest seeds of a
+jittered grid are as far from the pixel as each other, and shades each facet by its own seed.
+Raise `scale` for frost and lower it for shards; raise `body` to fill the panes.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `scale` | 4.5 | cells across the short side, 1 to 24 |
+| `warp` | 0.45 | how far the cell edges are pushed out of true |
+| `edge` | 0.02 | half thickness of a lit border, in cell units |
+| `facet` | 0.45 | brightness difference between neighbouring facets |
+| `opacity` | 0.6 | ink strength |
+| `color` | pale cyan | a colour from the palette |
+| `body` | 0.35 | how much the facets fill rather than only their borders |
+
+Ocean squeezes its crests together by dividing by the distance from the horizon, and puts a path of
+light under `center`. The crests are shaded by their slope, so a face turned to the light throws a
+spark and a face turned away goes dark.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `horizon` | 0.62 | where the sea meets the sky, 0.05 to 0.95 |
+| `swell` | 0.16 | amplitude of the crests |
+| `chop` | 9 | crests between the horizon and the viewer |
+| `glitter` | 0.65 | strength of the path of light |
+| `haze` | 0.45 | how much distance washes the sea out |
+| `opacity` | 0.9 | ink strength |
+| `color` | dark teal | a colour from the palette; the sea wants the dark end |
+| `body` | 0.35 | light held deeper than the crests |
+
+### Folds
+
+A fold rewrites the sampling coordinate before any layer reads it, so the whole picture repeats as
+one piece instead of each layer drawing its own copy. Folds stack in the order they are written.
+
+```ond
+mirror: both        // one axis, or both
+tile: 3             // the frame repeated in a grid
+polar               // wrapped around the centre
+kaleidoscope: 6     // mirrored wedges
+```
+
+### The finish
+
+The finish is the last pass over the assembled picture. Every term is off unless the scene asks for
+it, and every term is between 0 and 1.
+
+```ond
+finish {
+  bloom:      0.20   // light bleeding off the highlights
+  vignette:   0.24   // the corners falling away
+  grain:      0.03   // film grain, which keeps gradients from banding
+  aberration: 0.15   // a colour split at the frame edges
+}
+```
+
+`aberration` reads the frame three times with a slight offset, one channel each, so it costs twice
+as much as the rest of the finish put together. Leave it out unless the picture is still.
 
 Rules react to signals:
 
@@ -516,5 +615,7 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
-- One strand family per scene, plus optional filaments, stars, ripple and caustic layers; no
-  text layers yet, so a logo has to be baked into a scene that does not draw it.
+- One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal and
+  ocean layers; no text layers yet, so a logo has to be baked into a scene that does not draw it.
+- The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
+  in long exposure, and less so at noon.
