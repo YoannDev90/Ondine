@@ -34,12 +34,12 @@ Item {
             root.ticks += 1;
             if (loader.status === Loader.Loading) {
                 if (root.ticks > 250) {
-                    return root.leave(1, "the page did not load: " + loader.errorString());
+                    return root.leave(1, "the page did not finish loading (status " + loader.status + ")");
                 }
                 return;
             }
             if (loader.status !== Loader.Ready) {
-                return root.leave(1, "the page did not load: " + loader.errorString());
+                return root.leave(1, "the page did not load (status " + loader.status + ")");
             }
             const page = loader.item;
             for (const name of ["configDialog", "wallpaperConfiguration", "parentLayout", "screen"]) {

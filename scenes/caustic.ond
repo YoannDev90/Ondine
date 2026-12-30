@@ -1,18 +1,31 @@
 scene "caustic" {
-  background: #04080f
-  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
-  center: (0.58, 0.50)
+  background: #0d0606
+  palette: [ #fff3e0, #ffc07a, #ff8a4c, #e0492f, #7a1f2b, #1a0b0d ]
+  center: (0.62, 0.55)
 
-  // many fine lines, nearly straight, drifting slowly
-  filaments as f {
-    count: 72
-    scale: 2.4
-    warp: 0.10
-    drift: 0.050
-    width: 0.008
-    opacity: 0.26
-    color: palette[0.40]
-    dust: 0.20
+  // dense fine web, small folds everywhere
+  caustic as c {
+    scale:     9.00
+    speed:     0.35
+    drift:     0.06
+    refract:   0.95
+    sharpness: 1.40
+    opacity:   0.50
+    color:     palette[0.45]
+    body:      0.25
+  }
+
+  // a few slow drops, wide calm fronts
+  ripple as r {
+    sources:  4
+    reach:    1.60
+    waves:   12
+    decay:    1.10
+    width:    0.050
+    opacity:  0.45
+    color:    palette[0.18]
+    body:     0.25
+    refract:  0.30
   }
 
   // few stars, each one larger and easier to see
@@ -23,21 +36,16 @@ scene "caustic" {
     twinkle: 0.35
     color: palette[0.02]
   }
-
-  // sparse concentric rings, almost a target
-  strands 40 as s {
-    radius: -0.86 + i * 0.043
-    sweep:  2.10 + noise(i) * 0.40
-    reach:  0.05 + random(i) * 0.12
-    width:  0.0046
-    color:  palette[clamp(0.04 + i / 44, 0, 1)]
-  }
 }
 
 // calm: only the slow signals, nothing flickers
 
-on cpu.load > 0.80 { f.pulse(0.20, over: 6s) }
-on time.day > 0.85 { f.tint(0.25, over: 30s) }
-on battery.level < 0.20 { f.glow(0.20, over: 10s) }
+on cpu.load > 0.80 { r.pulse(0.20, over: 6s) }
+on time.day > 0.85 { r.tint(0.25, over: 30s) }
+on battery.level < 0.20 { r.glow(0.20, over: 10s) }
+
+on cpu.load > 0.80 { c.pulse(0.20, over: 6s) }
+on time.day > 0.85 { c.tint(0.25, over: 30s) }
+on battery.level < 0.20 { c.glow(0.20, over: 10s) }
 
 on time.day > 0.85 { st.tint(0.25, over: 30s) }

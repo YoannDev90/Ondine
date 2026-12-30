@@ -1,0 +1,42 @@
+scene "wellspring" {
+  background: #060a12
+  palette: [ #e9fff7, #7dffd0, #35d6a8, #4f7bff, #6b3fa0, #0b1526 ]
+  center: (0.55, 0.48)
+
+  // coarse folds with thick light in them
+  caustic as c {
+    scale:     3.00
+    speed:     0.20
+    drift:     0.02
+    refract:   1.25
+    sharpness: 3.20
+    opacity:   0.60
+    color:     palette[0.50]
+    body:      0.20
+  }
+
+  // one heavy swell rolling out of the middle
+  ripple as r {
+    sources:  2
+    reach:    2.00
+    waves:    9
+    decay:    0.55
+    width:    0.070
+    opacity:  0.55
+    color:    palette[0.15]
+    body:     0.30
+    refract:  0.20
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.35 { r.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { r.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { r.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { r.pulse(0.50, over: 0.8s) }
+
+on cpu.load > 0.35 { c.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { c.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { c.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { c.pulse(0.50, over: 0.8s) }

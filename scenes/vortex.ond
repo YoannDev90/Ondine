@@ -1,0 +1,61 @@
+scene "vortex" {
+  background: #0b0608
+  palette: [ #fff0e8, #ffb08a, #ff6f61, #c73a52, #6a1f45, #180a12 ]
+  center: (0.60, 0.52)
+
+  // dense fine web, small folds everywhere
+  caustic as c {
+    scale:     9.00
+    speed:     0.35
+    drift:     0.06
+    refract:   0.95
+    sharpness: 1.40
+    opacity:   0.50
+    color:     palette[0.45]
+    body:      0.25
+  }
+
+  // nine sources whose fronts cut through each other
+  ripple as r {
+    sources:  9
+    reach:    1.20
+    waves:    12
+    decay:    1.60
+    width:    0.030
+    opacity:  0.42
+    color:    palette[0.22]
+    body:     0.12
+    refract:  0.45
+  }
+
+  // mid-sized stars that blink all the way out
+  stars as st {
+    count: 520
+    size: 1.10
+    brightness: 0.60
+    twinkle: 1.00
+    color: palette[0.02]
+  }
+}
+
+// pulse: everything at once, the bars move with the CPU
+
+on cpu.load > 0.55 { r.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { r.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { r.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { r.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { r.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { r.hold(0.40) }
+on ram.used < 0.80 { r.release() }
+
+on cpu.load > 0.55 { c.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { c.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { c.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { c.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { c.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { c.hold(0.40) }
+on ram.used < 0.80 { c.release() }
+
+on media.playing > 0.5 { st.pulse(0.40, over: 4s) }
+on focus.changed > 0.5 { st.pulse(0.30, over: 1s) }
+on pointer.active > 0.5 { st.glow(0.25, over: 2s) }

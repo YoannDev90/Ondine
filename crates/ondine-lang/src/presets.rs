@@ -1,13 +1,14 @@
 //! Ready-made scene pieces, and the recipes that combine them.
 //!
-//! A scene is three layers, a palette and a mood. Each of those is a preset: a
-//! piece of `.ond` text with its parameters already chosen. `ondine presets`
-//! lists them, `ondine combine` stitches any combination into a scene file, so a
-//! desktop can be re-styled without writing code, and the shipped scenes are
-//! recipes rendered by the same code (see the golden test).
+//! A scene is a handful of layers, a palette and a mood. Each of those is a
+//! preset: a piece of `.ond` text with its parameters already chosen. `ondine
+//! presets` lists them, `ondine combine` stitches any combination into a scene
+//! file, so a desktop can be re-styled without writing code, and the shipped
+//! scenes are recipes rendered by the same code (see the golden test).
 //!
 //! The alias each preset uses is fixed, because moods name their layers: `s` for
-//! the bars, `f` for the lines, `st` for the sky.
+//! the bars, `f` for the lines, `st` for the sky, `r` for the ripple and `c` for
+//! the caustic.
 
 /// Alias of the bars layer in every composed scene.
 pub const BARS_ALIAS: &str = "s";
@@ -15,6 +16,10 @@ pub const BARS_ALIAS: &str = "s";
 pub const LINES_ALIAS: &str = "f";
 /// Alias of the sky layer in every composed scene.
 pub const SKY_ALIAS: &str = "st";
+/// Alias of the ripple layer in every composed scene.
+pub const RIPPLE_ALIAS: &str = "r";
+/// Alias of the caustic layer in every composed scene.
+pub const CAUSTIC_ALIAS: &str = "c";
 
 pub struct Bars {
     pub name: &'static str,
@@ -29,6 +34,18 @@ pub struct Lines {
 }
 
 pub struct Sky {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Ripples {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
+pub struct Caustics {
     pub name: &'static str,
     pub summary: &'static str,
     body: &'static str,
@@ -388,6 +405,143 @@ pub const SKY: &[Sky] = &[
     },
 ];
 
+pub const RIPPLES: &[Ripples] = &[
+    Ripples {
+        name: "pond",
+        summary: "a few slow drops, wide calm fronts",
+        body: "ripple as r {
+  sources:  4
+  reach:    1.60
+  waves:   12
+  decay:    1.10
+  width:    0.050
+  opacity:  0.45
+  color:    palette[0.18]
+  body:     0.25
+  refract:  0.30
+}",
+    },
+    Ripples {
+        name: "crossing",
+        summary: "nine sources whose fronts cut through each other",
+        body: "ripple as r {
+  sources:  9
+  reach:    1.20
+  waves:    12
+  decay:    1.60
+  width:    0.030
+  opacity:  0.42
+  color:    palette[0.22]
+  body:     0.12
+  refract:  0.45
+}",
+    },
+    Ripples {
+        name: "drizzle",
+        summary: "constant small drops, tight rings everywhere",
+        body: "ripple as r {
+  sources:  10
+  reach:    0.70
+  waves:    14
+  decay:    2.20
+  width:    0.050
+  opacity:  0.35
+  color:    palette[0.25]
+  body:     0.10
+  refract:  0.55
+}",
+    },
+    Ripples {
+        name: "swell",
+        summary: "one heavy swell rolling out of the middle",
+        body: "ripple as r {
+  sources:  2
+  reach:    2.00
+  waves:    9
+  decay:    0.55
+  width:    0.070
+  opacity:  0.55
+  color:    palette[0.15]
+  body:     0.30
+  refract:  0.20
+}",
+    },
+    Ripples {
+        name: "ping",
+        summary: "a single source, clean rings, nothing else",
+        body: "ripple as r {
+  sources:  1
+  reach:    1.50
+  waves:    18
+  decay:    0.80
+  width:    0.030
+  opacity:  0.60
+  color:    palette[0.10]
+  body:     0.05
+  refract:  0.25
+}",
+    },
+];
+
+pub const CAUSTICS: &[Caustics] = &[
+    Caustics {
+        name: "pool",
+        summary: "wide soft web in shallow water",
+        body: "caustic as c {
+  scale:     4.50
+  speed:     0.25
+  drift:     0.04
+  refract:   0.75
+  sharpness: 2.50
+  opacity:   0.45
+  color:     palette[0.40]
+  body:      0.35
+}",
+    },
+    Caustics {
+        name: "shoal",
+        summary: "dense fine web, small folds everywhere",
+        body: "caustic as c {
+  scale:     9.00
+  speed:     0.35
+  drift:     0.06
+  refract:   0.95
+  sharpness: 1.40
+  opacity:   0.50
+  color:     palette[0.45]
+  body:      0.25
+}",
+    },
+    Caustics {
+        name: "mesh",
+        summary: "coarse folds with thick light in them",
+        body: "caustic as c {
+  scale:     3.00
+  speed:     0.20
+  drift:     0.02
+  refract:   1.25
+  sharpness: 3.20
+  opacity:   0.60
+  color:     palette[0.50]
+  body:      0.20
+}",
+    },
+    Caustics {
+        name: "underice",
+        summary: "slow and cold, the surface barely moving",
+        body: "caustic as c {
+  scale:     6.00
+  speed:     0.10
+  drift:     0.01
+  refract:   0.70
+  sharpness: 2.00
+  opacity:   0.35
+  color:     palette[0.55]
+  body:      0.45
+}",
+    },
+];
+
 pub const PALETTES: &[Palette] = &[
     Palette {
         name: "mint",
@@ -580,6 +734,8 @@ pub struct Recipe {
     pub bars: Option<&'static str>,
     pub lines: Option<&'static str>,
     pub sky: Option<&'static str>,
+    pub ripple: Option<&'static str>,
+    pub caustic: Option<&'static str>,
     pub palette: &'static str,
     pub mood: &'static str,
 }
@@ -591,16 +747,20 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("cachy"),
         lines: Some("topo"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "mint",
         mood: "live",
     },
     Recipe {
         name: "caustic",
-        summary: "rings under fine silk, cold light",
-        bars: Some("rings"),
-        lines: Some("silk"),
+        summary: "light folding on the bottom of a hot spring, drops falling in",
+        bars: None,
+        lines: None,
         sky: Some("sparse"),
-        palette: "ice",
+        ripple: Some("pond"),
+        caustic: Some("shoal"),
+        palette: "ember",
         mood: "calm",
     },
     Recipe {
@@ -609,6 +769,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("halo"),
         lines: Some("vein"),
         sky: Some("nebula"),
+        ripple: None,
+        caustic: None,
         palette: "aurora",
         mood: "night",
     },
@@ -618,6 +780,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("blades"),
         lines: Some("rain"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "ember",
         mood: "pulse",
     },
@@ -627,6 +791,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("rings"),
         lines: Some("topo"),
         sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
         palette: "aurora",
         mood: "live",
     },
@@ -636,6 +802,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("summit"),
         lines: Some("silk"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "ice",
         mood: "calm",
     },
@@ -645,6 +813,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("cachy"),
         lines: Some("vein"),
         sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
         palette: "mint",
         mood: "night",
     },
@@ -654,6 +824,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("blades"),
         lines: Some("rain"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "aurora",
         mood: "pulse",
     },
@@ -663,6 +835,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("fan"),
         lines: Some("silk"),
         sky: Some("nebula"),
+        ripple: None,
+        caustic: None,
         palette: "ember",
         mood: "night",
     },
@@ -672,6 +846,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("summit"),
         lines: Some("topo"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "ice",
         mood: "live",
     },
@@ -681,6 +857,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("summit"),
         lines: Some("still"),
         sky: Some("beacon"),
+        ripple: None,
+        caustic: None,
         palette: "abyss",
         mood: "night",
     },
@@ -690,6 +868,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: None,
         lines: Some("silk"),
         sky: Some("ash"),
+        ripple: None,
+        caustic: None,
         palette: "sakura",
         mood: "calm",
     },
@@ -699,6 +879,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("ladder"),
         lines: Some("topo"),
         sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
         palette: "dune",
         mood: "calm",
     },
@@ -708,6 +890,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("corona"),
         lines: Some("river"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "ember",
         mood: "storm",
     },
@@ -717,6 +901,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("spokes"),
         lines: Some("grid"),
         sky: Some("ash"),
+        ripple: None,
+        caustic: None,
         palette: "mono",
         mood: "work",
     },
@@ -726,6 +912,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("comet"),
         lines: Some("web"),
         sky: Some("embers"),
+        ripple: None,
+        caustic: None,
         palette: "poison",
         mood: "pulse",
     },
@@ -735,6 +923,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: None,
         lines: Some("contour"),
         sky: Some("haze"),
+        ripple: None,
+        caustic: None,
         palette: "sakura",
         mood: "listener",
     },
@@ -744,6 +934,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("halo"),
         lines: Some("vein"),
         sky: Some("nebula"),
+        ripple: None,
+        caustic: None,
         palette: "royal",
         mood: "night",
     },
@@ -753,6 +945,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("fan"),
         lines: Some("contour"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "dune",
         mood: "idle",
     },
@@ -762,6 +956,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("ladder"),
         lines: Some("grid"),
         sky: Some("ash"),
+        ripple: None,
+        caustic: None,
         palette: "abyss",
         mood: "focus",
     },
@@ -771,6 +967,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("halo"),
         lines: Some("silk"),
         sky: Some("beacon"),
+        ripple: None,
+        caustic: None,
         palette: "ice",
         mood: "calm",
     },
@@ -780,6 +978,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("corona"),
         lines: Some("still"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "ember",
         mood: "live",
     },
@@ -789,6 +989,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: None,
         lines: Some("rain"),
         sky: Some("haze"),
+        ripple: None,
+        caustic: None,
         palette: "ice",
         mood: "storm",
     },
@@ -798,6 +1000,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("fan"),
         lines: Some("river"),
         sky: Some("embers"),
+        ripple: None,
+        caustic: None,
         palette: "coral",
         mood: "listener",
     },
@@ -807,6 +1011,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("blades"),
         lines: Some("grid"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "royal",
         mood: "live",
     },
@@ -816,6 +1022,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: None,
         lines: Some("still"),
         sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
         palette: "mono",
         mood: "idle",
     },
@@ -825,6 +1033,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("rings"),
         lines: Some("contour"),
         sky: Some("ash"),
+        ripple: None,
+        caustic: None,
         palette: "sakura",
         mood: "calm",
     },
@@ -834,6 +1044,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("ladder"),
         lines: Some("rain"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "abyss",
         mood: "work",
     },
@@ -843,6 +1055,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("comet"),
         lines: Some("rain"),
         sky: Some("embers"),
+        ripple: None,
+        caustic: None,
         palette: "ember",
         mood: "storm",
     },
@@ -852,6 +1066,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: None,
         lines: Some("silk"),
         sky: Some("dust"),
+        ripple: None,
+        caustic: None,
         palette: "dune",
         mood: "idle",
     },
@@ -861,6 +1077,8 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("blades"),
         lines: Some("web"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "poison",
         mood: "pulse",
     },
@@ -870,8 +1088,120 @@ pub const RECIPES: &[Recipe] = &[
         bars: Some("summit"),
         lines: Some("still"),
         sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
         palette: "mono",
         mood: "idle",
+    },
+    Recipe {
+        name: "droplet",
+        summary: "small drops on still water, nothing else in the frame",
+        bars: None,
+        lines: None,
+        sky: Some("sparse"),
+        ripple: Some("pond"),
+        caustic: None,
+        palette: "abyss",
+        mood: "calm",
+    },
+    Recipe {
+        name: "interference",
+        summary: "nine sets of fronts cutting through each other",
+        bars: None,
+        lines: None,
+        sky: Some("dust"),
+        ripple: Some("crossing"),
+        caustic: None,
+        palette: "royal",
+        mood: "live",
+    },
+    Recipe {
+        name: "wellspring",
+        summary: "a coarse light web with one swell running through it",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: Some("swell"),
+        caustic: Some("mesh"),
+        palette: "aurora",
+        mood: "storm",
+    },
+    Recipe {
+        name: "tidepool",
+        summary: "steady drizzle over a shallow pool, dust in the water",
+        bars: None,
+        lines: None,
+        sky: Some("dust"),
+        ripple: Some("drizzle"),
+        caustic: Some("pool"),
+        palette: "dune",
+        mood: "night",
+    },
+    Recipe {
+        name: "sonar",
+        summary: "one source, clean rings, the pointer sends more",
+        bars: None,
+        lines: None,
+        sky: Some("sparse"),
+        ripple: Some("ping"),
+        caustic: None,
+        palette: "poison",
+        mood: "focus",
+    },
+    Recipe {
+        name: "mercury",
+        summary: "slow liquid metal, coarse folds and no colour at all",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: None,
+        caustic: Some("mesh"),
+        palette: "mono",
+        mood: "work",
+    },
+    Recipe {
+        name: "deluge",
+        summary: "falling rain over a pond under ice, everything at once",
+        bars: None,
+        lines: Some("rain"),
+        sky: Some("ash"),
+        ripple: Some("drizzle"),
+        caustic: Some("underice"),
+        palette: "ice",
+        mood: "storm",
+    },
+    Recipe {
+        name: "wake",
+        summary: "one long swell crossing a lit pool, warm and calm",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: Some("swell"),
+        caustic: Some("pool"),
+        palette: "sakura",
+        mood: "calm",
+    },
+    Recipe {
+        name: "lagoon",
+        summary: "silk drifting over a lit pool, drops keeping time with the sound",
+        bars: None,
+        lines: Some("silk"),
+        sky: Some("beacon"),
+        ripple: Some("pond"),
+        caustic: Some("pool"),
+        palette: "mint",
+        mood: "listener",
+    },
+    Recipe {
+        name: "vortex",
+        summary: "colliding fronts over a woven web, the loudest of the lot",
+        bars: None,
+        lines: None,
+        sky: Some("embers"),
+        ripple: Some("crossing"),
+        caustic: Some("shoal"),
+        palette: "coral",
+        mood: "pulse",
     },
 ];
 
@@ -885,6 +1215,14 @@ pub fn lines(name: &str) -> Option<&'static Lines> {
 
 pub fn sky(name: &str) -> Option<&'static Sky> {
     SKY.iter().find(|preset| preset.name == name)
+}
+
+pub fn ripples(name: &str) -> Option<&'static Ripples> {
+    RIPPLES.iter().find(|preset| preset.name == name)
+}
+
+pub fn caustics(name: &str) -> Option<&'static Caustics> {
+    CAUSTICS.iter().find(|preset| preset.name == name)
 }
 
 pub fn palette(name: &str) -> Option<&'static Palette> {
@@ -907,6 +1245,8 @@ pub struct Composition<'a> {
     pub bars: Option<&'a str>,
     pub lines: Option<&'a str>,
     pub sky: Option<&'a str>,
+    pub ripple: Option<&'a str>,
+    pub caustic: Option<&'a str>,
     pub palette: &'a str,
     pub mood: &'a str,
 }
@@ -918,6 +1258,8 @@ impl<'a> From<&'a Recipe> for Composition<'a> {
             bars: recipe.bars,
             lines: recipe.lines,
             sky: recipe.sky,
+            ripple: recipe.ripple,
+            caustic: recipe.caustic,
             palette: recipe.palette,
             mood: recipe.mood,
         }
@@ -945,6 +1287,20 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         }
         None => None,
     };
+    let ripple = match composition.ripple {
+        Some(name) => Some(
+            ripples(name)
+                .ok_or_else(|| unknown("ripples", name, RIPPLES.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
+    let caustic = match composition.caustic {
+        Some(name) => Some(
+            caustics(name)
+                .ok_or_else(|| unknown("caustics", name, CAUSTICS.iter().map(|p| p.name)))?,
+        ),
+        None => None,
+    };
     let palette = palette(composition.palette).ok_or_else(|| {
         unknown(
             "palette",
@@ -965,6 +1321,14 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         out.push_str(&format!("\n  // {}\n", lines.summary));
         out.push_str(&indent(lines.body));
     }
+    if let Some(caustic) = caustic {
+        out.push_str(&format!("\n  // {}\n", caustic.summary));
+        out.push_str(&indent(caustic.body));
+    }
+    if let Some(ripple) = ripple {
+        out.push_str(&format!("\n  // {}\n", ripple.summary));
+        out.push_str(&indent(ripple.body));
+    }
     if let Some(sky) = sky {
         out.push_str(&format!("\n  // {}\n", sky.summary));
         out.push_str(&indent(sky.body));
@@ -976,21 +1340,30 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
     out.push_str("}\n");
 
     out.push_str(&format!("\n// {}: {}\n", mood.name, mood.summary));
-    // A rule may only name a layer the scene has, so each group follows its layer.
+    // A rule may only name a layer the scene has, so each group follows its
+    // layer. The luminous layers all answer to the same signals, so the mood is
+    // written once for the filaments and pointed at the others by alias.
     let groups = [
-        (bars.is_some(), &mood.bars),
-        (lines.is_some(), &mood.lines),
-        (sky.is_some(), &mood.sky),
+        (bars.is_some(), mood.bars.to_string()),
+        (lines.is_some(), mood.lines.to_string()),
+        (ripple.is_some(), retarget(mood.lines, RIPPLE_ALIAS)),
+        (caustic.is_some(), retarget(mood.lines, CAUSTIC_ALIAS)),
+        (sky.is_some(), mood.sky.to_string()),
     ];
     for (present, rules) in groups {
         if !present || rules.trim().is_empty() {
             continue;
         }
         out.push('\n');
-        out.push_str(rules);
+        out.push_str(&rules);
         out.push('\n');
     }
     Ok(out)
+}
+
+/// The mood's filament rules aimed at another luminous layer.
+fn retarget(rules: &str, alias: &str) -> String {
+    rules.trim().replace("f.", &format!("{alias}."))
 }
 
 fn indent(body: &str) -> String {

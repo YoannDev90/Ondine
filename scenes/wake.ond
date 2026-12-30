@@ -1,0 +1,40 @@
+scene "wake" {
+  background: #0d060a
+  palette: [ #fff0f6, #ffb3d1, #ff6fa5, #c2306f, #5a1740, #1a0a14 ]
+  center: (0.42, 0.46)
+
+  // wide soft web in shallow water
+  caustic as c {
+    scale:     4.50
+    speed:     0.25
+    drift:     0.04
+    refract:   0.75
+    sharpness: 2.50
+    opacity:   0.45
+    color:     palette[0.40]
+    body:      0.35
+  }
+
+  // one heavy swell rolling out of the middle
+  ripple as r {
+    sources:  2
+    reach:    2.00
+    waves:    9
+    decay:    0.55
+    width:    0.070
+    opacity:  0.55
+    color:    palette[0.15]
+    body:     0.30
+    refract:  0.20
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { r.pulse(0.20, over: 6s) }
+on time.day > 0.85 { r.tint(0.25, over: 30s) }
+on battery.level < 0.20 { r.glow(0.20, over: 10s) }
+
+on cpu.load > 0.80 { c.pulse(0.20, over: 6s) }
+on time.day > 0.85 { c.tint(0.25, over: 30s) }
+on battery.level < 0.20 { c.glow(0.20, over: 10s) }

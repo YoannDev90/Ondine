@@ -35,8 +35,31 @@ on cpu.load > 0.55 { f.pulse(0.45, over: 3s) }
 on pointer.speed > 0.25 { f.pulse(0.35, over: 1.2s) }
 ```
 
-A scene can also be the two luminous layers alone: leave the `strands` family out, or pass
-`--bars none` to `ondine combine`, and the wallpaper has no central motif at all.
+A scene can also be the luminous layers alone: leave the `strands` family out, or pass
+`--bars none` to `ondine combine`, and the wallpaper has no central motif at all. Two more layers
+paint water rather than ink, `ripple` for drops spreading on a surface and `caustic` for the light
+web under it:
+
+```ond
+caustic as c {                   // the pool floor: bright folds, no rings
+  scale: 6
+  refract: 0.85
+  sharpness: 2
+  color: palette[0.45]
+  body: 0.3
+}
+
+ripple as r {                    // the surface: fronts crossing each other
+  sources: 5
+  reach: 1.35
+  waves: 8
+  refract: 0.4
+  color: palette[0.2]
+}
+
+on cpu.load > 0.65 { r.pulse(0.7, over: 2s) }   // a stone hits the water
+on net.rx   > 0.30 { c.pulse(0.4, over: 1.5s) } // and the light shifts
+```
 
 ## Status
 
@@ -131,8 +154,8 @@ Two things no script can do for you:
 - A running plasmashell may still hold the previous wallpaper package. `ondine update` restarts
   it, but if the gallery looks stale, do it once by hand.
 
-Afterwards, `ondine signals` should print 17 lines and `ondine scenes` the thirty-two scenes, each with
-its thumbnail.
+Afterwards, `ondine signals` should print 17 lines and `ondine scenes` the forty-two scenes, each
+with its thumbnail.
 
 ## Build and test from source
 
@@ -157,7 +180,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
 | `ondine activate <scene> [--name N] [--no-preview]` | build into the data dir and repoint `current` at it |
 | `ondine presets [--kind K] [--json]` | list the ready-made pieces a scene can be built from |
-| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
+| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
 | `ondine scenes [install \| preview]` | list, install or re-render the scenes the wallpaper selector offers |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
@@ -167,10 +190,11 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Forty-seven pieces ship as
-building blocks — ten bundles of bars, nine line fields, eight skies, eleven palettes and nine
-moods — and thirty-two scenes are already composed from them. Every piece mixes with every other,
-and the layers are all optional, so the central motif can be left out entirely.
+Hand-writing a scene is the point, but starting from one is nicer. Fifty-six pieces ship as
+building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four
+caustics, eleven palettes and nine moods — and forty-two scenes are already composed from them.
+Every piece mixes with every other, and the layers are all optional, so the central motif can be
+left out entirely, and a scene can be nothing but water.
 
 ```sh
 ondine presets                    # every piece, by kind
@@ -179,40 +203,50 @@ ondine combine --recipe nebula    # write that scene out and print where
 ondine combine --recipe frost --lines rain --mood pulse --activate
 ```
 
-| Scene | Bars | Lines | Sky | Palette | Mood | Looks like |
-| --- | --- | --- | --- | --- | --- | --- |
-| `cachy` | cachy | topo | dust | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
-| `caustic` | rings | silk | sparse | ice | calm | rings under fine silk, cold light |
-| `nebula` | halo | vein | nebula | aurora | night | a thin ring in thick stars, green fading to violet |
-| `emberfall` | blades | rain | spark | ember | pulse | long blades in the rain, sparks coming off them |
-| `tide` | rings | topo | sparse | aurora | live | rings and contour lines, the calmest live scene |
-| `frost` | summit | silk | dust | ice | calm | a crown of arcs over silk, almost still |
-| `moss` | cachy | vein | sparse | mint | night | the reference bundle with veins instead of contour lines |
-| `signal` | blades | rain | dust | aurora | pulse | blades and rain that react to everything |
-| `dusk` | fan | silk | nebula | ember | night | a fan of arcs over ember colours, very quiet |
-| `glacier` | summit | topo | spark | ice | live | arcs above contour lines, sparks overhead |
-| `polaris` | summit | still | beacon | abyss | night | a still crown over deep water, a few stars you can name |
-| `sakura` | — | silk | ash | sakura | calm | no motif at all: fine silk over ash-pink dust |
-| `dunes` | ladder | topo | sparse | dune | calm | parallel bars like ridges, warm contour lines behind |
-| `sunspot` | corona | river | spark | ember | storm | a tight corona in a river of light, the loudest scene |
-| `graphite` | spokes | grid | ash | mono | work | a grey burst over a ruled sheet, only the machine moves it |
-| `venom` | comet | web | embers | poison | pulse | acid comets crossing a web, embers blinking out |
-| `orchid` | — | contour | haze | sakura | listener | wide soft bands and no motif, it answers to music |
-| `midnight` | halo | vein | nebula | royal | night | a violet halo around the centre, gold in the stars |
-| `desert` | fan | contour | dust | dune | idle | a fan opening on sand, contour lines crawling |
-| `circuit` | ladder | grid | ash | abyss | focus | a ladder over a fine grid, it follows the pointer |
-| `halcyon` | halo | silk | beacon | ice | calm | a thin ring over silk, big stars, nothing in a hurry |
-| `solar` | corona | still | spark | ember | live | a corona with fixed lines, sparks coming off it |
-| `monsoon` | — | rain | haze | ice | storm | rain and haze, no motif, everything reacts at once |
-| `reef` | fan | river | embers | coral | listener | a fan under wandering lines, embers in coral light |
-| `prism` | blades | grid | spark | royal | live | blades over a grid in violet and gold |
-| `zen` | — | still | sparse | mono | idle | a few thick lines and a few stars, almost frozen |
-| `bloom` | rings | contour | ash | sakura | calm | concentric rings with wide pink bands between them |
-| `harbor` | ladder | rain | dust | abyss | work | a ladder in the rain, dust behind, tied to the machine |
-| `furnace` | comet | rain | embers | ember | storm | comets through rain, embers blinking, nothing calm |
-| `vellum` | — | silk | dust | dune | idle | silk on sand, no motif, the quietest of the lot |
-| `strobe` | blades | web | spark | poison | pulse | blades in a web of acid green, sparks everywhere |
-| `quiet` | summit | still | sparse | mono | idle | a short crown, thick fixed lines, very few stars |
+| Scene | Bars | Lines | Sky | Ripple | Caustic | Palette | Mood | Looks like |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cachy` | cachy | topo | dust | — | — | mint | live | the reference artwork: fixed bars, drifting lines, blinking stars |
+| `caustic` | — | — | sparse | pond | shoal | ember | calm | light folding on the bottom of a hot spring, drops falling in |
+| `nebula` | halo | vein | nebula | — | — | aurora | night | a thin ring in thick stars, green fading to violet |
+| `emberfall` | blades | rain | spark | — | — | ember | pulse | long blades in the rain, sparks coming off them |
+| `tide` | rings | topo | sparse | — | — | aurora | live | rings and contour lines, the calmest live scene |
+| `frost` | summit | silk | dust | — | — | ice | calm | a crown of arcs over silk, almost still |
+| `moss` | cachy | vein | sparse | — | — | mint | night | the reference bundle with veins instead of contour lines |
+| `signal` | blades | rain | dust | — | — | aurora | pulse | blades and rain that react to everything |
+| `dusk` | fan | silk | nebula | — | — | ember | night | a fan of arcs over ember colours, very quiet |
+| `glacier` | summit | topo | spark | — | — | ice | live | arcs above contour lines, sparks overhead |
+| `polaris` | summit | still | beacon | — | — | abyss | night | a still crown over deep water, a few stars you can name |
+| `sakura` | — | silk | ash | — | — | sakura | calm | no motif at all: fine silk over ash-pink dust |
+| `dunes` | ladder | topo | sparse | — | — | dune | calm | parallel bars like ridges, warm contour lines behind |
+| `sunspot` | corona | river | spark | — | — | ember | storm | a tight corona in a river of light, the loudest scene |
+| `graphite` | spokes | grid | ash | — | — | mono | work | a grey burst over a ruled sheet, only the machine moves it |
+| `venom` | comet | web | embers | — | — | poison | pulse | acid comets crossing a web, embers blinking out |
+| `orchid` | — | contour | haze | — | — | sakura | listener | wide soft bands and no motif, it answers to music |
+| `midnight` | halo | vein | nebula | — | — | royal | night | a violet halo around the centre, gold in the stars |
+| `desert` | fan | contour | dust | — | — | dune | idle | a fan opening on sand, contour lines crawling |
+| `circuit` | ladder | grid | ash | — | — | abyss | focus | a ladder over a fine grid, it follows the pointer |
+| `halcyon` | halo | silk | beacon | — | — | ice | calm | a thin ring over silk, big stars, nothing in a hurry |
+| `solar` | corona | still | spark | — | — | ember | live | a corona with fixed lines, sparks coming off it |
+| `monsoon` | — | rain | haze | — | — | ice | storm | rain and haze, no motif, everything reacts at once |
+| `reef` | fan | river | embers | — | — | coral | listener | a fan under wandering lines, embers in coral light |
+| `prism` | blades | grid | spark | — | — | royal | live | blades over a grid in violet and gold |
+| `zen` | — | still | sparse | — | — | mono | idle | a few thick lines and a few stars, almost frozen |
+| `bloom` | rings | contour | ash | — | — | sakura | calm | concentric rings with wide pink bands between them |
+| `harbor` | ladder | rain | dust | — | — | abyss | work | a ladder in the rain, dust behind, tied to the machine |
+| `furnace` | comet | rain | embers | — | — | ember | storm | comets through rain, embers blinking, nothing calm |
+| `vellum` | — | silk | dust | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
+| `strobe` | blades | web | spark | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
+| `quiet` | summit | still | sparse | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
+| `droplet` | — | — | sparse | pond | — | abyss | calm | small drops on still water, nothing else in the frame |
+| `interference` | — | — | dust | crossing | — | royal | live | nine sets of fronts cutting through each other |
+| `wellspring` | — | — | — | swell | mesh | aurora | storm | a coarse light web with one swell running through it |
+| `tidepool` | — | — | dust | drizzle | pool | dune | night | steady drizzle over a shallow pool, dust in the water |
+| `sonar` | — | — | sparse | ping | — | poison | focus | one source, clean rings, the pointer sends more |
+| `mercury` | — | — | — | — | mesh | mono | work | slow liquid metal, coarse folds and no colour at all |
+| `deluge` | — | rain | ash | drizzle | underice | ice | storm | falling rain over a pond under ice, everything at once |
+| `wake` | — | — | — | swell | pool | sakura | calm | one long swell crossing a lit pool, warm and calm |
+| `lagoon` | — | silk | beacon | pond | pool | mint | listener | silk drifting over a lit pool, drops keeping time with the sound |
+| `vortex` | — | — | embers | crossing | shoal | coral | pulse | colliding fronts over a woven web, the loudest of the lot |
 
 `ondine combine` writes the same `.ond` text you would write by hand, comments included: there is
 no hidden layer, `ondine check` accepts the result, and editing it afterwards is expected.
@@ -223,7 +257,7 @@ The wallpaper selector shows the same set as a gallery, so a scene can be judged
 instead of its name:
 
 ```sh
-ondine scenes install             # build the thirty-two shipped scenes, thumbnails included
+ondine scenes install             # build the forty-two shipped scenes, thumbnails included
 ```
 
 That writes `${XDG_DATA_HOME:-~/.local/share}/ondine/scenes/<name>`, each with a `preview.png`
@@ -265,6 +299,8 @@ Scene keys:
 | `strands <n> as <alias> { ... }` | a family of `n` strokes |
 | `filaments as <alias> { ... }` | the thin flowing lines drawn behind the strokes |
 | `stars as <alias> { ... }` | the small blinking dots of the ground |
+| `ripple as <alias> { ... }` | drops spreading on a water surface |
+| `caustic as <alias> { ... }` | the light web a moving surface throws on a pool floor |
 
 Family parameters (all are expressions over `i`, from `0` to `n-1`):
 
@@ -304,6 +340,40 @@ Stars are the small dots of the ground. They hold their place and blink; nothing
 | `brightness` | 0.6 | ink strength |
 | `twinkle` | 0.5 | depth of the blink, `0` freezes the sky |
 | `color` | white | a colour from the palette |
+
+A ripple is water: every source sends out rings that spread, thin out and fade, and where two
+fronts meet they add up instead of one hiding the other. `sources` is how many stones are in the
+water, each in its own cell of the frame, each with its own phase.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `sources` | 6 | drops in the water, 1 to 12 |
+| `reach` | 1.3 | how far one train of fronts travels, in screen heights |
+| `waves` | 9 | fronts per train; the spacing is `reach / waves` |
+| `decay` | 1.2 | how fast a front dies with distance |
+| `width` | 0.05 | half thickness of a front, in the gap between two of them |
+| `opacity` | 0.5 | ink strength |
+| `color` | pale blue | a colour from the palette |
+| `body` | 0.2 | colour soaked into the water under the fronts |
+| `refract` | 0.35 | how far the rings wobble away from a circle |
+
+A caustic is the other half of the same water: a wave field bent through the surface, and the
+bright curves are where the bending folds the light onto itself. It draws no rings at all, only
+the folds, which is why it does not look like the contour lines of `filaments`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `scale` | 6 | density of the wave field across the frame |
+| `speed` | 0.3 | how fast the field moves |
+| `drift` | 0.05 | sideways crawl of the whole field, in screen heights per second |
+| `refract` | 0.85 | how hard the surface bends the light; more means more folds |
+| `sharpness` | 2 | thickness of a bright curve, in pixels of its own gradient |
+| `opacity` | 0.55 | ink strength on the curves |
+| `color` | pale cyan | a colour from the palette |
+| `body` | 0.25 | colour of the water column itself |
+
+Both are luminous bodies rather than ink: they sit under the stars and over the lines, and a rule
+that names them drops one stone in the water (`pulse`) or brightens the whole web (`glow`).
 
 Rules react to signals:
 
@@ -446,5 +516,5 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
-- One strand family per scene, plus one optional filaments layer and one optional stars layer;
-  no text layers yet, so a logo has to be baked into a scene that does not draw it.
+- One strand family per scene, plus optional filaments, stars, ripple and caustic layers; no
+  text layers yet, so a logo has to be baked into a scene that does not draw it.

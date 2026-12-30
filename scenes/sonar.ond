@@ -1,0 +1,35 @@
+scene "sonar" {
+  background: #060a04
+  palette: [ #f4ffe0, #c6ff6b, #7fe03a, #3f9c1f, #1c4a12, #0a1405 ]
+  center: (0.44, 0.50)
+
+  // a single source, clean rings, nothing else
+  ripple as r {
+    sources:  1
+    reach:    1.50
+    waves:    18
+    decay:    0.80
+    width:    0.030
+    opacity:  0.60
+    color:    palette[0.10]
+    body:     0.05
+    refract:  0.25
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+}
+
+// focus: the pointer and the window, nothing else
+
+on pointer.speed > 0.20 { r.glow(0.30, over: 0.8s) }
+on focus.changed > 0.5 { r.pulse(0.20, over: 1.5s) }
+
+on pointer.active > 0.5 { st.glow(0.18, over: 1s) }
+on focus.changed > 0.5 { st.pulse(0.25, over: 1.5s) }

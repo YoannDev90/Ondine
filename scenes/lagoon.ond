@@ -1,0 +1,65 @@
+scene "lagoon" {
+  background: #05070d
+  palette: [ #eafff8, #9dffd4, #46e9b4, #16b9af, #1c5fa8, #101b30 ]
+  center: (0.60, 0.50)
+
+  // many fine lines, nearly straight, drifting slowly
+  filaments as f {
+    count: 72
+    scale: 2.4
+    warp: 0.10
+    drift: 0.050
+    width: 0.008
+    opacity: 0.26
+    color: palette[0.40]
+    dust: 0.20
+  }
+
+  // wide soft web in shallow water
+  caustic as c {
+    scale:     4.50
+    speed:     0.25
+    drift:     0.04
+    refract:   0.75
+    sharpness: 2.50
+    opacity:   0.45
+    color:     palette[0.40]
+    body:      0.35
+  }
+
+  // a few slow drops, wide calm fronts
+  ripple as r {
+    sources:  4
+    reach:    1.60
+    waves:   12
+    decay:    1.10
+    width:    0.050
+    opacity:  0.45
+    color:    palette[0.18]
+    body:     0.25
+    refract:  0.30
+  }
+
+  // a few big bright stars, hard to miss
+  stars as st {
+    count: 140
+    size: 2.30
+    brightness: 0.75
+    twinkle: 0.65
+    color: palette[0.00]
+  }
+}
+
+// listener: sound drives it: volume and whatever is playing
+
+on audio.volume > 0.40 { f.pulse(0.40, over: 0.6s) }
+on media.playing > 0.5 { f.pulse(0.30, over: 3s) }
+
+on audio.volume > 0.40 { r.pulse(0.40, over: 0.6s) }
+on media.playing > 0.5 { r.pulse(0.30, over: 3s) }
+
+on audio.volume > 0.40 { c.pulse(0.40, over: 0.6s) }
+on media.playing > 0.5 { c.pulse(0.30, over: 3s) }
+
+on media.playing > 0.5 { st.pulse(0.45, over: 3s) }
+on audio.volume > 0.70 { st.glow(0.25, over: 1s) }

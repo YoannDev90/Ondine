@@ -2,7 +2,9 @@
 //! rearrange it without writing a scene by hand.
 
 use crate::activate::{activate, data_dir, Activation};
-use ondine_lang::presets::{self, Composition, BARS, LINES, MOODS, PALETTES, RECIPES, SKY};
+use ondine_lang::presets::{
+    self, Composition, BARS, CAUSTICS, LINES, MOODS, PALETTES, RECIPES, RIPPLES, SKY,
+};
 use std::path::{Path, PathBuf};
 
 /// What a scene made only of defaults is called, and what it is made of.
@@ -34,6 +36,16 @@ pub fn catalogue() -> Vec<PresetRow> {
     }));
     rows.extend(SKY.iter().map(|preset| PresetRow {
         kind: "sky",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(RIPPLES.iter().map(|preset| PresetRow {
+        kind: "ripples",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(CAUSTICS.iter().map(|preset| PresetRow {
+        kind: "caustics",
         name: preset.name,
         summary: preset.summary,
     }));
@@ -108,6 +120,9 @@ pub struct CombineOptions {
     pub lines: Option<String>,
     /// `none` removes the layer, which is how a scene without stars is made.
     pub sky: Option<String>,
+    /// `none` removes the layer, which is how a scene without water is made.
+    pub ripple: Option<String>,
+    pub caustic: Option<String>,
     pub palette: Option<String>,
     pub mood: Option<String>,
     pub name: Option<String>,
@@ -142,6 +157,8 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             bars: Some(DEFAULT_BARS),
             lines: Some(DEFAULT_LINES),
             sky: Some(DEFAULT_SKY),
+            ripple: None,
+            caustic: None,
             palette: DEFAULT_PALETTE,
             mood: DEFAULT_MOOD,
         },
@@ -170,6 +187,16 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             None => base.lines,
         },
         sky,
+        ripple: match options.ripple.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.ripple,
+        },
+        caustic: match options.caustic.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.caustic,
+        },
         palette: options.palette.as_deref().unwrap_or(base.palette),
         mood: options.mood.as_deref().unwrap_or(base.mood),
     };

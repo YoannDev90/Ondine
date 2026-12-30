@@ -1,0 +1,35 @@
+scene "droplet" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // a few slow drops, wide calm fronts
+  ripple as r {
+    sources:  4
+    reach:    1.60
+    waves:   12
+    decay:    1.10
+    width:    0.050
+    opacity:  0.45
+    color:    palette[0.18]
+    body:     0.25
+    refract:  0.30
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { r.pulse(0.20, over: 6s) }
+on time.day > 0.85 { r.tint(0.25, over: 30s) }
+on battery.level < 0.20 { r.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

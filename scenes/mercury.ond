@@ -1,0 +1,24 @@
+scene "mercury" {
+  background: #0a0a0c
+  palette: [ #ffffff, #d0d4d8, #9aa0a8, #666c74, #33383e, #14171a ]
+  center: (0.50, 0.50)
+
+  // coarse folds with thick light in them
+  caustic as c {
+    scale:     3.00
+    speed:     0.20
+    drift:     0.02
+    refract:   1.25
+    sharpness: 3.20
+    opacity:   0.60
+    color:     palette[0.50]
+    body:      0.20
+  }
+}
+
+// work: the machine only: cpu, memory, disk and gpu
+
+on cpu.load > 0.50 { c.pulse(0.30, over: 2s) }
+on ram.used > 0.80 { c.glow(0.35, over: 3s) }
+on disk.used > 0.85 { c.pulse(0.15, over: 5s) }
+on gpu.load > 0.50 { c.pulse(0.25, over: 2s) }

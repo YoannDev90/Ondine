@@ -81,7 +81,7 @@ enum Command {
     },
     /// List the ready-made pieces a scene can be built from
     Presets {
-        /// Only one kind: bars, lines, sky, palette or mood
+        /// Only one kind: bars, lines, sky, ripples, caustics, palette, mood or scene
         #[arg(long)]
         kind: Option<String>,
         /// One JSON array instead of a table
@@ -102,6 +102,12 @@ enum Command {
         /// Sky piece, or `none`
         #[arg(long)]
         sky: Option<String>,
+        /// Ripple piece: drops spreading on a surface, or `none`
+        #[arg(long)]
+        ripple: Option<String>,
+        /// Caustic piece: the light web under a moving surface, or `none`
+        #[arg(long)]
+        caustic: Option<String>,
         /// Palette piece (default: mint)
         #[arg(long)]
         palette: Option<String>,
@@ -311,7 +317,7 @@ fn main() -> ExitCode {
                         .collect();
                     if rows.is_empty() {
                         eprintln!(
-                            "unknown kind `{kind}`: use bars, lines, sky, palette, mood or scene"
+                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, palette, mood or scene"
                         );
                         return ExitCode::FAILURE;
                     }
@@ -327,6 +333,8 @@ fn main() -> ExitCode {
             bars,
             lines,
             sky,
+            ripple,
+            caustic,
             palette,
             mood,
             name,
@@ -338,6 +346,8 @@ fn main() -> ExitCode {
                 bars,
                 lines,
                 sky,
+                ripple,
+                caustic,
                 palette,
                 mood,
                 name,

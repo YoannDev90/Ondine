@@ -1,0 +1,50 @@
+scene "tidepool" {
+  background: #0c0806
+  palette: [ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]
+  center: (0.66, 0.54)
+
+  // wide soft web in shallow water
+  caustic as c {
+    scale:     4.50
+    speed:     0.25
+    drift:     0.04
+    refract:   0.75
+    sharpness: 2.50
+    opacity:   0.45
+    color:     palette[0.40]
+    body:      0.35
+  }
+
+  // constant small drops, tight rings everywhere
+  ripple as r {
+    sources:  10
+    reach:    0.70
+    waves:    14
+    decay:    2.20
+    width:    0.050
+    opacity:  0.35
+    color:    palette[0.25]
+    body:     0.10
+    refract:  0.55
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+}
+
+// night: a quiet scene that only cools as the day ends
+
+on time.day > 0.80 { r.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { r.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { c.tint(0.35, over: 30s) }
+on cpu.temp > 0.75 { c.glow(0.15, over: 8s) }
+
+on time.day > 0.80 { st.tint(0.30, over: 30s) }
+on media.playing > 0.5 { st.pulse(0.20, over: 8s) }

@@ -2,7 +2,9 @@
 //! recipe must produce a scene the language accepts, and every shipped scene must
 //! be exactly what its recipe produces.
 
-use ondine_lang::presets::{self, Composition, BARS, LINES, MOODS, PALETTES, RECIPES, SKY};
+use ondine_lang::presets::{
+    self, Composition, BARS, CAUSTICS, LINES, MOODS, PALETTES, RECIPES, RIPPLES, SKY,
+};
 use ondine_lang::{check, parse};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,14 @@ fn every_preset_has_a_unique_name() {
         ),
         ("lines", LINES.iter().map(|preset| preset.name).collect()),
         ("sky", SKY.iter().map(|preset| preset.name).collect()),
+        (
+            "ripples",
+            RIPPLES.iter().map(|preset| preset.name).collect(),
+        ),
+        (
+            "caustics",
+            CAUSTICS.iter().map(|preset| preset.name).collect(),
+        ),
         (
             "palette",
             PALETTES.iter().map(|preset| preset.name).collect(),
@@ -67,6 +77,24 @@ fn every_preset_is_used_by_a_recipe() {
         assert!(
             RECIPES.iter().any(|recipe| recipe.sky == Some(preset.name)),
             "sky preset {} is in no scene",
+            preset.name
+        );
+    }
+    for preset in RIPPLES {
+        assert!(
+            RECIPES
+                .iter()
+                .any(|recipe| recipe.ripple == Some(preset.name)),
+            "ripples preset {} is in no scene",
+            preset.name
+        );
+    }
+    for preset in CAUSTICS {
+        assert!(
+            RECIPES
+                .iter()
+                .any(|recipe| recipe.caustic == Some(preset.name)),
+            "caustics preset {} is in no scene",
             preset.name
         );
     }
@@ -142,6 +170,8 @@ fn a_scene_without_stars_is_allowed_and_a_typo_is_explained() {
         bars: Some("cachy"),
         lines: None,
         sky: None,
+        ripple: None,
+        caustic: None,
         palette: "mint",
         mood: "calm",
     };
@@ -173,6 +203,8 @@ fn a_scene_without_bars_is_composed_without_strands() {
         bars: None,
         lines: Some("silk"),
         sky: Some("spark"),
+        ripple: None,
+        caustic: None,
         palette: "ice",
         mood: "calm",
     };
@@ -196,4 +228,44 @@ fn a_scene_without_bars_is_composed_without_strands() {
         check(&scene).is_err(),
         "a scene with no layer at all must not check"
     );
+}
+
+/// The luminous layers answer to the same signals, so a composed scene repeats
+/// the mood's filament rules once per layer it has.
+#[test]
+fn the_water_layers_inherit_the_mood() {
+    let water = Composition {
+        name: "water",
+        bars: None,
+        lines: None,
+        sky: None,
+        ripple: Some("pond"),
+        caustic: Some("pool"),
+        palette: "ice",
+        mood: "live",
+    };
+    let source = presets::compose(&water).expect("composes");
+    check_scene("water", &source);
+    assert!(source.contains("ripple as r {"), "{source}");
+    assert!(source.contains("caustic as c {"), "{source}");
+    assert!(
+        source.contains("on cpu.load > 0.55 { r.pulse(0.45, over: 3s) }"),
+        "the ripple wants the mood's rules:\n{source}"
+    );
+    assert!(
+        source.contains("on cpu.load > 0.55 { c.pulse(0.45, over: 3s) }"),
+        "the caustic wants them too:\n{source}"
+    );
+    assert!(
+        !source.contains("f."),
+        "no rule may name the absent filaments:\n{source}"
+    );
+
+    let typo = Composition {
+        ripple: Some("ponds"),
+        ..water
+    };
+    let error = presets::compose(&typo).expect_err("unknown preset");
+    assert!(error.contains("ponds"), "{error}");
+    assert!(error.contains("pond"), "{error}");
 }
