@@ -81,7 +81,8 @@ enum Command {
     },
     /// List the ready-made pieces a scene can be built from
     Presets {
-        /// Only one kind: bars, lines, sky, ripples, caustics, palette, mood or scene
+        /// Only one kind: bars, lines, sky, ripples, caustics, smokes, crystals,
+        /// oceans, palette, mood or scene
         #[arg(long)]
         kind: Option<String>,
         /// One JSON array instead of a table
@@ -108,6 +109,15 @@ enum Command {
         /// Caustic piece: the light web under a moving surface, or `none`
         #[arg(long)]
         caustic: Option<String>,
+        /// Smoke piece: a drifting volume, or `none`
+        #[arg(long)]
+        smoke: Option<String>,
+        /// Crystal piece: jittered cells with lit edges, or `none`
+        #[arg(long)]
+        crystal: Option<String>,
+        /// Ocean piece: a sea in perspective, or `none`
+        #[arg(long)]
+        ocean: Option<String>,
         /// Palette piece (default: mint)
         #[arg(long)]
         palette: Option<String>,
@@ -317,7 +327,7 @@ fn main() -> ExitCode {
                         .collect();
                     if rows.is_empty() {
                         eprintln!(
-                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, palette, mood or scene"
+                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, smokes, crystals, oceans, palette, mood or scene"
                         );
                         return ExitCode::FAILURE;
                     }
@@ -335,6 +345,9 @@ fn main() -> ExitCode {
             sky,
             ripple,
             caustic,
+            smoke,
+            crystal,
+            ocean,
             palette,
             mood,
             name,
@@ -348,6 +361,9 @@ fn main() -> ExitCode {
                 sky,
                 ripple,
                 caustic,
+                smoke,
+                crystal,
+                ocean,
                 palette,
                 mood,
                 name,

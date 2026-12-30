@@ -141,6 +141,9 @@ impl Parser {
         let mut stars = None;
         let mut ripple = None;
         let mut caustic = None;
+        let mut smoke = None;
+        let mut crystal = None;
+        let mut ocean = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
 
         loop {
@@ -207,6 +210,24 @@ impl Parser {
                             return Err(self.error("only one caustic layer per scene"));
                         }
                         caustic = Some(self.parse_layer("caustic")?);
+                    }
+                    "smoke" => {
+                        if smoke.is_some() {
+                            return Err(self.error("only one smoke layer per scene"));
+                        }
+                        smoke = Some(self.parse_layer("smoke")?);
+                    }
+                    "crystal" => {
+                        if crystal.is_some() {
+                            return Err(self.error("only one crystal layer per scene"));
+                        }
+                        crystal = Some(self.parse_layer("crystal")?);
+                    }
+                    "ocean" => {
+                        if ocean.is_some() {
+                            return Err(self.error("only one ocean layer per scene"));
+                        }
+                        ocean = Some(self.parse_layer("ocean")?);
                     }
                     "mirror" => {
                         self.pos += 1;
@@ -280,6 +301,9 @@ impl Parser {
             stars,
             ripple,
             caustic,
+            smoke,
+            crystal,
+            ocean,
             modifiers,
             rules,
         })

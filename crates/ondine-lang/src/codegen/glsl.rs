@@ -205,6 +205,108 @@ vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
 }
 ";
 
+/// Plumes that fold as they travel, and the light caught on their rim.
+const SMOKE: &str = "
+vec3 smoke(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 p = px / unit;
+    float t = ubuf.u_time * (0.35 + 0.65 * react.x);
+    vec2 q = p * SMO_SCALE - vec2(0.0, t * SMO_SPEED);
+    // Two noise fields give a direction and the warp follows it, which is what
+    // makes a plume fold over itself instead of sliding across the frame.
+    vec2 flow = vec2(
+        fbm(q * 0.8 + vec2(0.0, t * 0.20)),
+        fbm(q * 0.8 + vec2(4.7, 1.3 - t * 0.20))
+    );
+    vec2 w = q + SMO_BILLOW * (flow - 0.5);
+    float d = fbm(w * 1.7 + vec2(t * 0.15, -t * 0.45));
+    // fbm sits in a narrow band around a half, so a veil cut straight out of it
+    // washes the whole frame instead of drawing a plume. Stretch it first.
+    d = clamp((d - 0.5) * 2.6 + 0.5, 0.0, 1.0);
+    float veil = smoothstep(SMO_DENSITY - SMO_SOFTNESS, SMO_DENSITY + SMO_SOFTNESS, d);
+    // The rim of a plume catches the light; the flat middle does not.
+    float rim = veil * (1.0 - veil) * 4.0;
+    vec3 lit = SMO_COLOR.rgb * (0.80 + 0.35 * react.y);
+    vec3 out_c = mix(bg, lit, veil * SMO_BODY * SMO_OPACITY);
+    out_c += lit * rim * SMO_OPACITY * (0.30 + 0.85 * react.y);
+    return mix(out_c, vec3(dot(out_c, vec3(0.333))), react.z * 0.45);
+}
+";
+
+/// Jittered cells whose boundaries are lit: frost, shards, cracked earth.
+const CRYSTAL: &str = "
+vec3 crystal(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 p = px / unit;
+    float t = ubuf.u_time;
+    vec2 g = p * CRY_SCALE;
+    g += CRY_WARP * vec2(
+        fbm(g * 0.7 + vec2(0.0, t * 0.05)),
+        fbm(g * 0.7 + vec2(3.1, -t * 0.05))
+    );
+    vec2 cell = floor(g);
+    vec2 f = fract(g);
+    float f1 = 8.0;
+    float f2 = 8.0;
+    float id = 0.0;
+    for (int j = -1; j <= 1; ++j) {
+        for (int i = -1; i <= 1; ++i) {
+            vec2 o = vec2(float(i), float(j));
+            vec2 pt = o + vec2(hash21(cell + o + 3.0), hash21(cell + o + 9.0)) - f;
+            float d = dot(pt, pt);
+            if (d < f1) {
+                f2 = f1;
+                f1 = d;
+                id = hash21(cell + o + 21.0);
+            } else if (d < f2) {
+                f2 = d;
+            }
+        }
+    }
+    // The border between two cells is where the two nearest seeds are as far
+    // apart as each other: F2 - F1 goes to zero exactly on it.
+    float edge = 1.0 - smoothstep(0.0, CRY_EDGE, sqrt(f2) - sqrt(f1));
+    float shade = mix(1.0 - CRY_FACET, 1.0, id);
+    vec3 facet = CRY_COLOR.rgb * shade * (0.80 + 0.40 * react.y);
+    vec3 out_c = mix(bg, facet, CRY_BODY * CRY_OPACITY);
+    out_c += CRY_COLOR.rgb * edge * CRY_OPACITY * (0.50 + 0.95 * react.y);
+    return mix(out_c, vec3(dot(out_c, vec3(0.333))), react.z * 0.45);
+}
+";
+
+/// A sea in perspective: crests that tighten toward the horizon, and a path of
+/// light under the centre.
+const OCEAN: &str = "
+vec3 ocean(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 uv = px / ubuf.u_res;
+    // px counts from the top of the screen, so up is zero at the bottom edge.
+    float up = 1.0 - uv.y;
+    float horizon = OCE_HORIZON;
+    if (up > horizon) {
+        return bg;
+    }
+    float t = ubuf.u_time * (0.55 + 0.45 * react.x);
+    // w is one at the viewer and zero at the horizon. Dividing by it squeezes
+    // the crests together with distance, which is the whole of the perspective;
+    // a 1/depth mapping instead aliases into a blinding band at the horizon.
+    float w = clamp((horizon - up) / horizon, 0.0, 1.0);
+    float spread = 1.0 / (w + 0.05);
+    float xw = (uv.x - 0.5) * spread;
+    float roll = fbm(vec2(xw * 0.60, w * 6.0) + vec2(0.0, t * 0.20));
+    float phase = OCE_CHOP * 0.30 * spread - t * 0.55 + roll * OCE_SWELL * 7.0;
+    float crest = 0.5 + 0.5 * sin(phase);
+    // Sharp crests over wide troughs: the shape of a swell, not of a sine.
+    float crestLine = pow(crest, 5.0);
+    // Distance washes the sea into the sky, and hides the squeezed crests.
+    float near = smoothstep(0.0, 0.22, w);
+    vec3 water = OCE_COLOR.rgb * (0.55 + 0.55 * OCE_BODY + 0.85 * crestLine);
+    water = mix(bg, water, near);
+    vec3 out_c = mix(bg, water, OCE_OPACITY * near);
+    // The path of light sits under the centre and widens toward the viewer.
+    float path = exp(-pow((uv.x - CENTER.x) * (1.6 + 4.0 * w), 2.0));
+    float glint = pow(crest, 22.0) * path * near * near;
+    out_c += vec3(1.0) * glint * OCE_GLITTER * (0.55 + 1.10 * react.y);
+    return mix(out_c, vec3(dot(out_c, vec3(0.333))), react.z * (1.0 - OCE_HAZE) * 0.35);
+}
+";
 /// The folds that repeat, mirror or wrap the frame. Each one maps the sampling
 /// coordinate onto the part of the frame it wants read, so a scene pays for a
 /// fold only when it asks for one and every layer sees the folded frame.
@@ -453,6 +555,35 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float CAU_BODY = {:.6};", caustic.body).unwrap();
         writeln!(out, "const vec4 CAU_COLOR = {};", vec4(caustic.color)).unwrap();
     }
+    if let Some(smoke) = &scene.smoke {
+        writeln!(out, "const float SMO_SCALE = {:.6};", smoke.scale).unwrap();
+        writeln!(out, "const float SMO_SPEED = {:.6};", smoke.speed).unwrap();
+        writeln!(out, "const float SMO_BILLOW = {:.6};", smoke.billow).unwrap();
+        writeln!(out, "const float SMO_SOFTNESS = {:.6};", smoke.softness).unwrap();
+        writeln!(out, "const float SMO_DENSITY = {:.6};", smoke.density).unwrap();
+        writeln!(out, "const float SMO_OPACITY = {:.6};", smoke.opacity).unwrap();
+        writeln!(out, "const float SMO_BODY = {:.6};", smoke.body).unwrap();
+        writeln!(out, "const vec4 SMO_COLOR = {};", vec4(smoke.color)).unwrap();
+    }
+    if let Some(crystal) = &scene.crystal {
+        writeln!(out, "const float CRY_SCALE = {:.6};", crystal.scale).unwrap();
+        writeln!(out, "const float CRY_WARP = {:.6};", crystal.warp).unwrap();
+        writeln!(out, "const float CRY_EDGE = {:.6};", crystal.edge).unwrap();
+        writeln!(out, "const float CRY_FACET = {:.6};", crystal.facet).unwrap();
+        writeln!(out, "const float CRY_OPACITY = {:.6};", crystal.opacity).unwrap();
+        writeln!(out, "const float CRY_BODY = {:.6};", crystal.body).unwrap();
+        writeln!(out, "const vec4 CRY_COLOR = {};", vec4(crystal.color)).unwrap();
+    }
+    if let Some(ocean) = &scene.ocean {
+        writeln!(out, "const float OCE_HORIZON = {:.6};", ocean.horizon).unwrap();
+        writeln!(out, "const float OCE_SWELL = {:.6};", ocean.swell).unwrap();
+        writeln!(out, "const float OCE_CHOP = {:.6};", ocean.chop).unwrap();
+        writeln!(out, "const float OCE_GLITTER = {:.6};", ocean.glitter).unwrap();
+        writeln!(out, "const float OCE_HAZE = {:.6};", ocean.haze).unwrap();
+        writeln!(out, "const float OCE_OPACITY = {:.6};", ocean.opacity).unwrap();
+        writeln!(out, "const float OCE_BODY = {:.6};", ocean.body).unwrap();
+        writeln!(out, "const vec4 OCE_COLOR = {};", vec4(ocean.color)).unwrap();
+    }
     if let Some(stars) = &scene.stars {
         writeln!(out, "const float STAR_COUNT = {:.6};", stars.count).unwrap();
         writeln!(out, "const float STAR_SIZE = {:.6};", stars.size).unwrap();
@@ -466,7 +597,13 @@ pub fn emit(scene: &CheckedScene) -> String {
     if scene.family.is_some() {
         out.push_str(STRANDS_HELPERS);
     }
-    if scene.filaments.is_some() || scene.ripple.is_some() || scene.caustic.is_some() {
+    if scene.filaments.is_some()
+        || scene.ripple.is_some()
+        || scene.caustic.is_some()
+        || scene.smoke.is_some()
+        || scene.crystal.is_some()
+        || scene.ocean.is_some()
+    {
         out.push_str(NOISE);
     }
     if !scene.modifiers.is_empty() {
@@ -480,6 +617,15 @@ pub fn emit(scene: &CheckedScene) -> String {
     }
     if scene.ripple.is_some() {
         out.push_str(RIPPLE);
+    }
+    if scene.ocean.is_some() {
+        out.push_str(OCEAN);
+    }
+    if scene.smoke.is_some() {
+        out.push_str(SMOKE);
+    }
+    if scene.crystal.is_some() {
+        out.push_str(CRYSTAL);
     }
     if scene.stars.is_some() {
         out.push_str(STARS);
@@ -554,6 +700,10 @@ fn main_function(scene: &CheckedScene) -> String {
         out.push_str(&format!("    vec3 c_react = {};\n", react(Target::Caustic)));
         canvas = format!("caustic({canvas}, px, unit, c_react)");
     }
+    if scene.ocean.is_some() {
+        out.push_str(&format!("    vec3 o_react = {};\n", react(Target::Ocean)));
+        canvas = format!("ocean({canvas}, px, unit, o_react)");
+    }
     if scene.filaments.is_some() {
         out.push_str(&format!(
             "    vec3 f_react = {};\n",
@@ -564,6 +714,14 @@ fn main_function(scene: &CheckedScene) -> String {
     if scene.ripple.is_some() {
         out.push_str(&format!("    vec3 r_react = {};\n", react(Target::Ripple)));
         canvas = format!("ripple({canvas}, px, unit, r_react)");
+    }
+    if scene.smoke.is_some() {
+        out.push_str(&format!("    vec3 m_react = {};\n", react(Target::Smoke)));
+        canvas = format!("smoke({canvas}, px, unit, m_react)");
+    }
+    if scene.crystal.is_some() {
+        out.push_str(&format!("    vec3 x_react = {};\n", react(Target::Crystal)));
+        canvas = format!("crystal({canvas}, px, unit, x_react)");
     }
     if scene.stars.is_some() {
         out.push_str(&format!("    vec3 s_react = {};\n", react(Target::Stars)));

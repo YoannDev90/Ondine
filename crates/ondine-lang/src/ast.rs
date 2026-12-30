@@ -149,6 +149,9 @@ pub struct Scene {
     pub stars: Option<Layer>,
     pub ripple: Option<Layer>,
     pub caustic: Option<Layer>,
+    pub smoke: Option<Layer>,
+    pub crystal: Option<Layer>,
+    pub ocean: Option<Layer>,
     pub modifiers: Vec<Modifier>,
     pub rules: Vec<Rule>,
 }

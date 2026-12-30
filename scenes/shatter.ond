@@ -1,0 +1,46 @@
+scene "shatter" {
+  background: #060a12
+  palette: [ #e9fff7, #7dffd0, #35d6a8, #4f7bff, #6b3fa0, #0b1526 ]
+  center: (0.55, 0.48)
+
+  // braided lines crossing each other, dust caught in them
+  filaments as f {
+    count: 64
+    scale: 2.9
+    warp: 0.62
+    drift: 0.018
+    width: 0.007
+    opacity: 0.13
+    color: palette[0.45]
+    dust: 0.40
+  }
+
+  // wide warped facets, bright seams
+  crystal as x {
+    scale:   3.00
+    warp:    0.85
+    edge:    0.030
+    facet:   0.60
+    opacity: 0.72
+    color:   palette[0.40]
+    body:    0.45
+  }
+}
+
+// pulse: everything at once, the bars move with the CPU
+
+on cpu.load > 0.55 { f.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { f.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { f.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { f.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { f.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { f.hold(0.40) }
+on ram.used < 0.80 { f.release() }
+
+on cpu.load > 0.55 { x.pulse(0.50, over: 2s) }
+on net.rx > 0.25 { x.pulse(0.35, over: 1s) }
+on net.tx > 0.25 { x.pulse(0.30, over: 1s) }
+on gpu.load > 0.50 { x.pulse(0.45, over: 1.5s) }
+on pointer.speed > 0.20 { x.pulse(0.40, over: 1s) }
+on ram.used > 0.85 { x.hold(0.40) }
+on ram.used < 0.80 { x.release() }

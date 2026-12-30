@@ -3,7 +3,8 @@
 
 use crate::activate::{activate, data_dir, Activation};
 use ondine_lang::presets::{
-    self, Composition, BARS, CAUSTICS, LINES, MOODS, PALETTES, RECIPES, RIPPLES, SKY,
+    self, Composition, BARS, CAUSTICS, CRYSTALS, LINES, MOODS, OCEANS, PALETTES, RECIPES, RIPPLES,
+    SKY, SMOKES,
 };
 use std::path::{Path, PathBuf};
 
@@ -46,6 +47,21 @@ pub fn catalogue() -> Vec<PresetRow> {
     }));
     rows.extend(CAUSTICS.iter().map(|preset| PresetRow {
         kind: "caustics",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(SMOKES.iter().map(|preset| PresetRow {
+        kind: "smokes",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(CRYSTALS.iter().map(|preset| PresetRow {
+        kind: "crystals",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(OCEANS.iter().map(|preset| PresetRow {
+        kind: "oceans",
         name: preset.name,
         summary: preset.summary,
     }));
@@ -123,6 +139,10 @@ pub struct CombineOptions {
     /// `none` removes the layer, which is how a scene without water is made.
     pub ripple: Option<String>,
     pub caustic: Option<String>,
+    /// Smoke, crystal and ocean: the layers that do not need a central motif.
+    pub smoke: Option<String>,
+    pub crystal: Option<String>,
+    pub ocean: Option<String>,
     pub palette: Option<String>,
     pub mood: Option<String>,
     pub name: Option<String>,
@@ -159,6 +179,9 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             sky: Some(DEFAULT_SKY),
             ripple: None,
             caustic: None,
+            smoke: None,
+            crystal: None,
+            ocean: None,
             palette: DEFAULT_PALETTE,
             mood: DEFAULT_MOOD,
         },
@@ -196,6 +219,21 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             Some("none") => None,
             Some(other) => Some(other),
             None => base.caustic,
+        },
+        smoke: match options.smoke.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.smoke,
+        },
+        crystal: match options.crystal.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.crystal,
+        },
+        ocean: match options.ocean.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.ocean,
         },
         palette: options.palette.as_deref().unwrap_or(base.palette),
         mood: options.mood.as_deref().unwrap_or(base.mood),

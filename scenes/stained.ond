@@ -1,0 +1,40 @@
+scene "stained" {
+  background: #07060f
+  palette: [ #f6f0ff, #c8a8ff, #8a5cf0, #4a2fa8, #d8b45a, #120c22 ]
+  center: (0.56, 0.50)
+
+  // stained glass: one colour per pane
+  crystal as x {
+    scale:   4.00
+    warp:    0.55
+    edge:    0.025
+    facet:   0.78
+    opacity: 0.78
+    color:   palette[0.60]
+    body:    0.55
+  }
+
+  // a thick, faint field that shimmers as a whole
+  stars as st {
+    count: 2400
+    size: 0.70
+    brightness: 0.34
+    twinkle: 0.60
+    color: palette[0.10]
+  }
+}
+
+// live: the lines answer to the machine and to the pointer
+
+on cpu.load > 0.55 { x.pulse(0.45, over: 3s) }
+on cpu.temp > 0.70 { x.pulse(0.25, over: 4s) }
+on net.rx > 0.30 { x.pulse(0.30, over: 1.5s) }
+on net.tx > 0.30 { x.pulse(0.25, over: 1.5s) }
+on gpu.load > 0.60 { x.pulse(0.40, over: 2s) }
+on pointer.speed > 0.25 { x.pulse(0.35, over: 1.2s) }
+on audio.volume > 0.60 { x.glow(0.35, over: 1s) }
+on time.day > 0.85 { x.tint(0.30, over: 30s) }
+
+on media.playing > 0.5 { st.pulse(0.30, over: 6s) }
+on focus.changed > 0.5 { st.pulse(0.20, over: 2s) }
+on pointer.active > 0.5 { st.glow(0.20, over: 1s) }

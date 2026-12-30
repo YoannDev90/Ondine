@@ -255,6 +255,9 @@ pub enum Target {
     Stars,
     Ripple,
     Caustic,
+    Smoke,
+    Crystal,
+    Ocean,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -432,7 +435,108 @@ impl Default for CausticTable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+/// A drifting volume: plumes and billows that keep their shape while they
+/// travel, and veil whatever sits behind them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SmokeTable {
+    /// Noise frequency of the plume, in screen heights.
+    pub scale: f64,
+    /// How fast the volume travels.
+    pub speed: f64,
+    /// How far the flow curls the plume out of shape.
+    pub billow: f64,
+    /// Softness of the edge between smoke and air.
+    pub softness: f64,
+    /// How much of the frame the plume covers, 0..1.
+    pub density: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// How strongly the volume veils what is behind it.
+    pub body: f64,
+}
+
+impl Default for SmokeTable {
+    fn default() -> Self {
+        Self {
+            scale: 1.8,
+            speed: 0.08,
+            billow: 0.9,
+            softness: 0.28,
+            density: 0.46,
+            opacity: 0.55,
+            color: Rgba::new(0.78, 0.86, 0.95, 1.0),
+            body: 0.55,
+        }
+    }
+}
+
+/// Jittered cells with their boundaries lit: frost, shards, cracked earth.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CrystalTable {
+    /// Cells across the short side of the frame.
+    pub scale: f64,
+    /// How far the cell edges are pushed out of true.
+    pub warp: f64,
+    /// Half thickness of a lit edge, in cell units.
+    pub edge: f64,
+    /// Difference in brightness between neighbouring facets.
+    pub facet: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// How much the facets fill, rather than only their edges.
+    pub body: f64,
+}
+
+impl Default for CrystalTable {
+    fn default() -> Self {
+        Self {
+            scale: 4.5,
+            warp: 0.45,
+            edge: 0.02,
+            facet: 0.45,
+            opacity: 0.6,
+            color: Rgba::new(0.75, 0.9, 1.0, 1.0),
+            body: 0.35,
+        }
+    }
+}
+
+/// A sea seen in perspective: crests that tighten toward the horizon and a
+/// path of light under the centre.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OceanTable {
+    /// Where the sea meets the sky, in screen heights from the bottom.
+    pub horizon: f64,
+    /// Amplitude of the crests.
+    pub swell: f64,
+    /// Crests between the horizon and the viewer.
+    pub chop: f64,
+    /// Strength of the path of light.
+    pub glitter: f64,
+    /// How much distance washes the sea out.
+    pub haze: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// Light in the water, deeper than the crests.
+    pub body: f64,
+}
+
+impl Default for OceanTable {
+    fn default() -> Self {
+        Self {
+            horizon: 0.62,
+            swell: 0.16,
+            chop: 9.0,
+            glitter: 0.65,
+            haze: 0.45,
+            opacity: 0.9,
+            color: Rgba::new(0.16, 0.34, 0.42, 1.0),
+            body: 0.35,
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct CheckedScene {
     pub name: String,
     pub background: Rgba,
@@ -445,6 +549,9 @@ pub struct CheckedScene {
     pub stars: Option<StarTable>,
     pub ripple: Option<RippleTable>,
     pub caustic: Option<CausticTable>,
+    pub smoke: Option<SmokeTable>,
+    pub crystal: Option<CrystalTable>,
+    pub ocean: Option<OceanTable>,
     /// Folds applied to the sampling coordinate, in the order the scene wrote
     /// them.
     pub modifiers: Vec<Modifier>,

@@ -1,0 +1,36 @@
+scene "open-sea" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // long crests rolling in
+  ocean as o {
+    horizon: 0.58
+    swell:   0.24
+    chop:    22
+    glitter: 0.70
+    haze:    0.40
+    opacity: 0.95
+    color:   palette[0.25]
+    body:    0.40
+  }
+
+  // a fine grit of very small stars
+  stars as st {
+    count: 1800
+    size: 0.55
+    brightness: 0.30
+    twinkle: 0.20
+    color: palette[0.05]
+  }
+}
+
+// storm: everything at full strength, no easing left
+
+on cpu.load > 0.35 { o.pulse(0.55, over: 0.6s) }
+on net.rx > 0.10 { o.pulse(0.60, over: 0.4s) }
+on net.tx > 0.10 { o.pulse(0.45, over: 0.4s) }
+on gpu.load > 0.40 { o.pulse(0.50, over: 0.8s) }
+
+on media.playing > 0.5 { st.pulse(0.50, over: 2s) }
+on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }

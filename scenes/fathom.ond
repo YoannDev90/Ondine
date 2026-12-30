@@ -1,0 +1,34 @@
+scene "fathom" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // a flat sea, far horizon
+  ocean as o {
+    horizon: 0.66
+    swell:   0.10
+    chop:    14
+    glitter: 0.55
+    haze:    0.45
+    opacity: 0.90
+    color:   palette[0.20]
+    body:    0.30
+  }
+
+  // a wide field of small stars
+  stars as st {
+    count: 900
+    size: 0.90
+    brightness: 0.50
+    twinkle: 0.45
+    color: palette[0.05]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { o.pulse(0.20, over: 6s) }
+on time.day > 0.85 { o.tint(0.25, over: 30s) }
+on battery.level < 0.20 { o.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

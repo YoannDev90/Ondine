@@ -1,8 +1,8 @@
 use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
-    ActionKind, CausticTable, Channel, CheckedScene, CompiledAction, CompiledRule, Ease,
-    FamilyTable, Program, RippleTable, SignalId, StarTable, Target,
+    ActionKind, CausticTable, Channel, CheckedScene, CompiledAction, CompiledRule, CrystalTable,
+    Ease, FamilyTable, OceanTable, Program, RippleTable, SignalId, SmokeTable, StarTable, Target,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -43,11 +43,14 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         && scene.stars.is_none()
         && scene.ripple.is_none()
         && scene.caustic.is_none()
+        && scene.smoke.is_none()
+        && scene.crystal.is_none()
+        && scene.ocean.is_none()
     {
         errors.push(Diagnostic::new(
             1,
             1,
-            "a scene needs at least one layer: strands, filaments, stars, ripple or caustic",
+            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal or ocean",
         ));
         return Err(errors);
     }
@@ -114,6 +117,39 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         None => None,
     };
 
+    let smoke = match &scene.smoke {
+        Some(layer) => match check_smoke(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let crystal = match &scene.crystal {
+        Some(layer) => match check_crystal(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let ocean = match &scene.ocean {
+        Some(layer) => match check_ocean(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
     let targets = [
         (
             family.as_ref().map_or("", |table| table.alias.as_str()),
@@ -134,6 +170,18 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         (
             scene.caustic.as_ref().map_or("", |l| l.alias.as_str()),
             Target::Caustic,
+        ),
+        (
+            scene.smoke.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Smoke,
+        ),
+        (
+            scene.crystal.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Crystal,
+        ),
+        (
+            scene.ocean.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Ocean,
         ),
     ];
     let mut program = Program::default();
@@ -161,6 +209,9 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         stars,
         ripple,
         caustic,
+        smoke,
+        crystal,
+        ocean,
         modifiers: scene.modifiers.clone(),
         program,
     })
@@ -372,6 +423,200 @@ fn check_modifiers(modifiers: &[Modifier], errors: &mut Vec<Diagnostic>) {
         }
         seen.push(name);
     }
+}
+
+const SMOKE_PARAMS: [&str; 8] = [
+    "scale", "speed", "billow", "softness", "density", "opacity", "color", "body",
+];
+
+const CRYSTAL_PARAMS: [&str; 7] = ["scale", "warp", "edge", "facet", "opacity", "color", "body"];
+
+const OCEAN_PARAMS: [&str; 8] = [
+    "horizon", "swell", "chop", "glitter", "haze", "opacity", "color", "body",
+];
+
+/// Rejects a parameter the layer does not take, so a typo is a message and not
+/// a silently ignored line.
+fn allowed<'a>(layer: &'a ast::Layer, kind: &str, known: &[&str]) -> Result<(), Vec<Diagnostic>> {
+    let mut errors = Vec::new();
+    for (name, _) in &layer.params {
+        if !known.contains(&name.as_str()) {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!(
+                    "unknown {kind} parameter '{name}' (expected one of {})",
+                    known.join(", ")
+                ),
+            ));
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        errors.sort_by_key(|e| (e.line, e.col));
+        Err(errors)
+    }
+}
+
+/// One number from a layer body, refused when it is negative: every numeric
+/// parameter of these three layers is a size, a rate or an amount.
+fn amount(
+    layer: &ast::Layer,
+    expr: &Expr,
+    ctx: &EvalCtx,
+    kind: &str,
+    field: &str,
+    errors: &mut Vec<Diagnostic>,
+) -> Option<f64> {
+    match constant(expr, ctx) {
+        Ok(value) if value < 0.0 => {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!("{kind} '{field}' cannot be negative"),
+            ));
+            None
+        }
+        Ok(value) => Some(value),
+        Err(message) => {
+            errors.push(Diagnostic::new(layer.line, layer.col, message));
+            None
+        }
+    }
+}
+
+fn tint(
+    layer: &ast::Layer,
+    expr: &Expr,
+    ctx: &EvalCtx,
+    fallback: Rgba,
+    errors: &mut Vec<Diagnostic>,
+) -> Rgba {
+    match ctx.at(0.0).color(expr) {
+        Ok(color) => color,
+        Err(message) => {
+            errors.push(Diagnostic::new(layer.line, layer.col, message));
+            fallback
+        }
+    }
+}
+
+fn check_smoke(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SmokeTable, Vec<Diagnostic>> {
+    allowed(layer, "smoke", &SMOKE_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = SmokeTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "smoke", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "scale" => table.scale = value,
+            "speed" => table.speed = value,
+            "billow" => table.billow = value,
+            "softness" => table.softness = value,
+            "density" => table.density = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if table.scale <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "smoke scale must be greater than zero",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_crystal(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CrystalTable, Vec<Diagnostic>> {
+    allowed(layer, "crystal", &CRYSTAL_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = CrystalTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "crystal", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "scale" => table.scale = value,
+            "warp" => table.warp = value,
+            "edge" => table.edge = value,
+            "facet" => table.facet = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if !(1.0..=24.0).contains(&table.scale) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "crystal scale must be between 1 and 24 cells",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_ocean(layer: &ast::Layer, ctx: &EvalCtx) -> Result<OceanTable, Vec<Diagnostic>> {
+    allowed(layer, "ocean", &OCEAN_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = OceanTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "ocean", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "horizon" => table.horizon = value,
+            "swell" => table.swell = value,
+            "chop" => table.chop = value,
+            "glitter" => table.glitter = value,
+            "haze" => table.haze = value,
+            "opacity" => table.opacity = value,
+            "body" => table.body = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if !(0.05..=0.95).contains(&table.horizon) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ocean horizon must sit between 0.05 and 0.95",
+        ));
+    }
+    if table.chop < 1.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ocean chop must be at least 1",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
 }
 
 fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Diagnostic>> {

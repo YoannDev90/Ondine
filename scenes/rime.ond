@@ -1,0 +1,33 @@
+scene "rime" {
+  background: #04080f
+  palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
+  center: (0.58, 0.50)
+
+  // fine cells, edges only
+  crystal as x {
+    scale:   9.00
+    warp:    0.35
+    edge:    0.012
+    facet:   0.35
+    opacity: 0.55
+    color:   palette[0.50]
+    body:    0.22
+  }
+
+  // bright sparks blinking out of step
+  stars as st {
+    count: 700
+    size: 1.70
+    brightness: 0.62
+    twinkle: 0.90
+    color: palette[0.00]
+  }
+}
+
+// calm: only the slow signals, nothing flickers
+
+on cpu.load > 0.80 { x.pulse(0.20, over: 6s) }
+on time.day > 0.85 { x.tint(0.25, over: 30s) }
+on battery.level < 0.20 { x.glow(0.20, over: 10s) }
+
+on time.day > 0.85 { st.tint(0.25, over: 30s) }

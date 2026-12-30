@@ -1,0 +1,32 @@
+scene "drought" {
+  background: #0c0806
+  palette: [ #fff6e6, #ffd9a0, #e0a860, #a86a3a, #4a2a1c, #140d09 ]
+  center: (0.66, 0.54)
+
+  // dry seams with almost no fill
+  crystal as x {
+    scale:   6.00
+    warp:    0.30
+    edge:    0.018
+    facet:   0.15
+    opacity: 0.65
+    color:   palette[0.25]
+    body:    0.10
+  }
+
+  // a short crown of arcs high on the frame
+  strands 36 as s {
+    radius: 0.10 + i * 0.021
+    sweep:  1.05 + noise(i) * 0.22
+    reach:  0.20 + random(i) * 0.40
+    width:  0.0034
+    color:  palette[clamp(0.20 + i / 40, 0, 1)]
+  }
+}
+
+// focus: the pointer and the window, nothing else
+
+on pointer.speed > 0.25 { s.pulse(0.25, over: 1s) }
+
+on pointer.speed > 0.20 { x.glow(0.30, over: 0.8s) }
+on focus.changed > 0.5 { x.pulse(0.20, over: 1.5s) }

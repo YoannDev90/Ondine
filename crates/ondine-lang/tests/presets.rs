@@ -172,6 +172,9 @@ fn a_scene_without_stars_is_allowed_and_a_typo_is_explained() {
         sky: None,
         ripple: None,
         caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
         palette: "mint",
         mood: "calm",
     };
@@ -205,6 +208,9 @@ fn a_scene_without_bars_is_composed_without_strands() {
         sky: Some("spark"),
         ripple: None,
         caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
         palette: "ice",
         mood: "calm",
     };
@@ -241,6 +247,9 @@ fn the_water_layers_inherit_the_mood() {
         sky: None,
         ripple: Some("pond"),
         caustic: Some("pool"),
+        smoke: None,
+        crystal: None,
+        ocean: None,
         palette: "ice",
         mood: "live",
     };
