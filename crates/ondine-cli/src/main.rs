@@ -230,7 +230,8 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let generated = ondine_lang::codegen::codegen(&checked, &ondine_lang::scene_hash(&source));
+            let generated =
+                ondine_lang::codegen::codegen(&checked, &ondine_lang::scene_hash(&source));
             match out {
                 Some(path) => {
                     if let Err(error) = std::fs::write(&path, &generated.glsl) {

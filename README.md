@@ -193,9 +193,9 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 Hand-writing a scene is the point, but starting from one is nicer. Eighty-four pieces ship as
 building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
 four smokes, four crystals, four oceans, four auroras, four precipitations, four ridges, four bolts,
-eleven palettes and nine moods — and sixty-three scenes are already composed from them. Every piece mixes with every other, and the layers are all optional, so
-the central motif can be left out entirely, and a scene can be nothing but water, or nothing but
-frost.
+eleven palettes and ten moods — and sixty-four scenes are already composed from them. Every piece
+mixes with every other, and the layers are all optional, so the central motif can be left out
+entirely, and a scene can be nothing but water, or nothing but frost.
 
 ```sh
 ondine presets                    # every piece, by kind
@@ -238,6 +238,7 @@ ondine combine --recipe frost --lines rain --mood pulse --activate
 | `vellum` | — | silk | dust | — | — | — | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
 | `strobe` | blades | web | spark | — | — | — | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
 | `quiet` | summit | still | sparse | — | — | — | — | — | — | — | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
+| `barometer` | — | still | sparse | — | — | — | — | — | veil | drizzle | hills | — | ice | sky | the sky as the machine finds it: sun, wind, cloud and rain |
 | `northern` | — | still | dust | — | — | — | — | — | veil | — | hills | — | aurora | night | green curtains over black hills, stars behind |
 | `solarwind` | — | still | sparse | — | — | — | — | — | drift | — | alpine | — | royal | storm | a storm of curtains, high and fast, violet at the edges |
 | `squall` | — | — | — | — | — | — | — | — | — | downpour | alpine | distant | abyss | storm | rain driven sideways over a range, one flash far off |
@@ -539,8 +540,40 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 | `pointer.y` | cursor down the screen, `0` at the top |
 | `pointer.speed` | cursor speed, two screen widths per second maps to `1`, decays in about 250 ms |
 | `pointer.active` | `1` while the desktop itself has focus, so a window in front stops the pointer |
+| `sun.height` | sine of the sun's elevation, `0` below the horizon, `1` straight overhead |
+| `sun.azimuth` | where the sun stands on its arc: `0` in the east, `0.5` at the top, `1` in the west |
+| `sun.phase` | `0` at night, `1` in full day, the twilight in between |
+| `weather.wind` | wind speed, 100 km/h maps to `1` |
+| `weather.cloud` | cloud cover |
+| `weather.temp` | air temperature, −20 °C maps to `0` and 40 °C to `1` |
+| `weather.rain` | precipitation rate, 10 mm/h maps to `1` |
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
+
+### The sky above the machine
+
+The sun is computed from the clock and one file, so it needs no network and never goes stale.
+Write where the desktop stands, and the three `sun.*` signals start moving:
+
+```sh
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ondine"
+printf 'latitude = 48.85\nlongitude = 2.35\n' > "${XDG_CONFIG_HOME:-$HOME/.config}/ondine/ambience.conf"
+```
+
+The weather needs a feed, and Ondine does not open sockets: `scripts/fetch-weather.sh` asks
+[Open-Meteo](https://open-meteo.com) — no key, no account — and writes
+`${XDG_CACHE_HOME:-$HOME/.cache}/ondine/weather.conf`. A systemd timer keeps it fresh; anything
+older than two hours is ignored, so a forgotten timer costs the weather, not the wallpaper.
+
+```sh
+# ~/.config/systemd/user/ondine-weather.service and .timer
+# [Service]  ExecStart=%h/path/to/ondine/scripts/fetch-weather.sh
+# [Timer]    OnBootSec=1min   OnUnitActiveSec=30min
+systemctl --user enable --now ondine-weather.timer
+```
+
+The `sky` mood binds all of that: `ondine combine --recipe barometer` is a scene whose light
+follows the sun and whose rain answers to the actual weather.
 
 ### Settings
 

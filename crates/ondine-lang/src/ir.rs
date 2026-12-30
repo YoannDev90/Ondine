@@ -62,10 +62,17 @@ pub enum SignalId {
     PointerY,
     PointerSpeed,
     PointerActive,
+    SunHeight,
+    SunAzimuth,
+    SunPhase,
+    WeatherWind,
+    WeatherCloud,
+    WeatherTemp,
+    WeatherRain,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 17] = [
+    pub const ALL: [SignalId; 24] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -83,6 +90,13 @@ impl SignalId {
         SignalId::PointerY,
         SignalId::PointerSpeed,
         SignalId::PointerActive,
+        SignalId::SunHeight,
+        SignalId::SunAzimuth,
+        SignalId::SunPhase,
+        SignalId::WeatherWind,
+        SignalId::WeatherCloud,
+        SignalId::WeatherTemp,
+        SignalId::WeatherRain,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -106,6 +120,13 @@ impl SignalId {
             SignalId::PointerY => 14,
             SignalId::PointerSpeed => 15,
             SignalId::PointerActive => 16,
+            SignalId::SunHeight => 17,
+            SignalId::SunAzimuth => 18,
+            SignalId::SunPhase => 19,
+            SignalId::WeatherWind => 20,
+            SignalId::WeatherCloud => 21,
+            SignalId::WeatherTemp => 22,
+            SignalId::WeatherRain => 23,
         }
     }
 
@@ -128,6 +149,13 @@ impl SignalId {
             SignalId::PointerY => "pointer.y",
             SignalId::PointerSpeed => "pointer.speed",
             SignalId::PointerActive => "pointer.active",
+            SignalId::SunHeight => "sun.height",
+            SignalId::SunAzimuth => "sun.azimuth",
+            SignalId::SunPhase => "sun.phase",
+            SignalId::WeatherWind => "weather.wind",
+            SignalId::WeatherCloud => "weather.cloud",
+            SignalId::WeatherTemp => "weather.temp",
+            SignalId::WeatherRain => "weather.rain",
         }
     }
 
@@ -151,6 +179,13 @@ impl SignalId {
             SignalId::PointerY => "0..1 cursor across the desktop, KWin script",
             SignalId::PointerSpeed => "0..1, 2 screen widths per second, KWin script",
             SignalId::PointerActive => "1 while the desktop has focus, KWin script",
+            SignalId::SunHeight => "0..1 elevation of the sun, 0 below the horizon",
+            SignalId::SunAzimuth => "0..1 of the sun's arc, 0.5 at the top",
+            SignalId::SunPhase => "0 night, 1 full day, twilight between",
+            SignalId::WeatherWind => "0..1, 0..100 km/h, weather cache",
+            SignalId::WeatherCloud => "0..1 cloud cover, weather cache",
+            SignalId::WeatherTemp => "0..1, -20 C..40 C, weather cache",
+            SignalId::WeatherRain => "0..1 precipitation, weather cache",
         }
     }
 

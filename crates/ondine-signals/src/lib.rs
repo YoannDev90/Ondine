@@ -4,6 +4,8 @@
 //! see exactly what a signal means (`SignalId::describe`) and the tests can feed
 //! synthetic samples. All continuous signals are normalised to `0..1`.
 
+pub mod ambience;
+
 use ondine_lang::ir::SignalId;
 use ondine_vm::SignalValues;
 use std::path::Path;
@@ -330,15 +332,22 @@ pub fn read_audio_volume() -> Option<f64> {
     parse_wpctl_volume(&String::from_utf8_lossy(&output.stdout))
 }
 
-pub fn local_day_fraction() -> Option<f64> {
+/// The local clock, broken down. `None` only when the C library refuses to
+/// answer, which leaves the time signals at zero.
+pub fn local_time() -> Option<(libc::tm, u64)> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?
-        .as_secs() as libc::time_t;
+        .as_secs();
     let mut broken: libc::tm = unsafe { std::mem::zeroed() };
-    if unsafe { libc::localtime_r(&now, &mut broken) }.is_null() {
+    if unsafe { libc::localtime_r(&(now as libc::time_t), &mut broken) }.is_null() {
         return None;
     }
+    Some((broken, now))
+}
+
+pub fn local_day_fraction() -> Option<f64> {
+    let (broken, _) = local_time()?;
     let seconds =
         broken.tm_hour as f64 * 3600.0 + broken.tm_min as f64 * 60.0 + broken.tm_sec as f64;
     Some(day_fraction(seconds))
@@ -355,7 +364,14 @@ pub struct Sampler {
     media: Option<(Instant, f64)>,
     pointer: Option<((f64, f64), Instant)>,
     pointer_speed: f64,
+    place: Option<ambience::Place>,
+    place_read: bool,
+    weather: Option<(Instant, Option<ambience::Weather>)>,
 }
+
+/// How often the weather cache is re-read: the fetcher writes it on its own
+/// schedule, so there is no point looking more often than this.
+const WEATHER_POLL: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl Sampler {
     pub fn new() -> Self {
@@ -367,6 +383,9 @@ impl Sampler {
             media: None,
             pointer: None,
             pointer_speed: 0.0,
+            place: None,
+            place_read: false,
+            weather: None,
         }
     }
 
@@ -437,8 +456,24 @@ impl Sampler {
             values.set(SignalId::MediaPlaying, playing);
         }
 
-        if let Some(day) = local_day_fraction() {
-            values.set(SignalId::TimeDay, day);
+        if let Some((broken, now)) = local_time() {
+            let seconds =
+                broken.tm_hour as f64 * 3600.0 + broken.tm_min as f64 * 60.0 + broken.tm_sec as f64;
+            values.set(SignalId::TimeDay, day_fraction(seconds));
+
+            if let Some(place) = self.place() {
+                let sun = ambience::sun(place, &broken);
+                values.set(SignalId::SunHeight, sun.height);
+                values.set(SignalId::SunAzimuth, sun.azimuth);
+                values.set(SignalId::SunPhase, sun.phase);
+            }
+
+            if let Some(weather) = self.weather(now) {
+                values.set(SignalId::WeatherWind, weather.wind);
+                values.set(SignalId::WeatherCloud, weather.cloud);
+                values.set(SignalId::WeatherTemp, weather.temp);
+                values.set(SignalId::WeatherRain, weather.rain);
+            }
         }
 
         values
@@ -480,6 +515,29 @@ impl Sampler {
         let value = read_audio_volume()?;
         self.audio = Some((Instant::now(), value));
         Some(value)
+    }
+}
+
+impl Sampler {
+    /// Read once: the file is edited by hand and never moves under us.
+    fn place(&mut self) -> Option<ambience::Place> {
+        if !self.place_read {
+            self.place = ambience::read_place(&ambience::config_path());
+            self.place_read = true;
+        }
+        self.place
+    }
+
+    /// Re-read at most once a minute: the fetcher writes it on its own clock.
+    fn weather(&mut self, now: u64) -> Option<ambience::Weather> {
+        if let Some((at, weather)) = self.weather {
+            if at.elapsed() < WEATHER_POLL {
+                return weather;
+            }
+        }
+        let weather = ambience::read_weather(&ambience::cache_path(), now);
+        self.weather = Some((Instant::now(), weather));
+        weather
     }
 }
 

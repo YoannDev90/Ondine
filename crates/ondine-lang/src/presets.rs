@@ -747,6 +747,21 @@ on gpu.load > 0.40 { f.pulse(0.50, over: 0.8s) }",
 on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }",
     },
     Mood {
+        name: "sky",
+        summary: "the sun and the weather: the scene is what the window shows",
+        bars: "on sun.phase > 0.5 { s.glow(0.25, over: 6s) }
+on sun.phase < 0.2 { s.glow(0.05, over: 10s) }",
+        lines: "on sun.height > 0.4 { f.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { f.glow(0.45, over: 10s) }
+on weather.wind > 0.25 { f.pulse(0.30, over: 3s) }
+on weather.rain > 0.05 { f.pulse(0.55, over: 2s) }
+on weather.temp > 0.8 { f.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { f.glow(0.20, over: 6s) }",
+        sky: "on sun.phase < 0.15 { st.glow(0.10, over: 12s) }
+on sun.phase > 0.6 { st.glow(0.40, over: 8s) }
+on weather.cloud > 0.7 { st.glow(0.25, over: 10s) }",
+    },
+    Mood {
         name: "work",
         summary: "the machine only: cpu, memory, disk and gpu",
         bars: "on cpu.load > 0.70 { s.tighten(0.05, over: 2s) }",
@@ -979,6 +994,24 @@ pub const RECIPES: &[Recipe] = &[
         bolt: None,
         palette: "ice",
         mood: "live",
+    },
+    Recipe {
+        name: "barometer",
+        summary: "the sky as the machine finds it: sun, wind, cloud and rain",
+        bars: None,
+        lines: Some("still"),
+        sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: Some("veil"),
+        precip: Some("drizzle"),
+        ridge: Some("hills"),
+        bolt: None,
+        palette: "ice",
+        mood: "sky",
     },
     Recipe {
         name: "northern",
@@ -2529,9 +2562,9 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         None => None,
     };
     let bolt = match composition.bolt {
-        Some(name) => Some(
-            bolts(name).ok_or_else(|| unknown("bolts", name, BOLTS.iter().map(|p| p.name)))?,
-        ),
+        Some(name) => {
+            Some(bolts(name).ok_or_else(|| unknown("bolts", name, BOLTS.iter().map(|p| p.name)))?)
+        }
         None => None,
     };
     let palette = palette(composition.palette).ok_or_else(|| {
