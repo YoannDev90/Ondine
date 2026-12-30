@@ -159,6 +159,9 @@ pub struct Finish {
     pub vignette: f64,
     pub grain: f64,
     pub aberration: f64,
+    /// Ordered dither, which hides the banding of a dark sky on an 8-bit
+    /// output. `0.5` is the usual dose.
+    pub dither: f64,
 }
 
 impl Default for Finish {
@@ -168,6 +171,7 @@ impl Default for Finish {
             vignette: 0.0,
             grain: 0.0,
             aberration: 0.0,
+            dither: 0.0,
         }
     }
 }

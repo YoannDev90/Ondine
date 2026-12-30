@@ -12,6 +12,18 @@ float hash21(vec2 p) {
 }
 ";
 
+// The 4x4 ordered-dither matrix: every value 0..15 once, laid out so adjacent
+// pixels differ as much as possible. Longer than a hash table, but it has no
+// noise of its own, so a still frame stays still.
+const BAYER: &str = "
+const float BAYER4[4][4] = {
+    {  0.0 / 16.0,  8.0 / 16.0,  2.0 / 16.0, 10.0 / 16.0 },
+    { 12.0 / 16.0,  4.0 / 16.0, 14.0 / 16.0,  6.0 / 16.0 },
+    {  3.0 / 16.0, 11.0 / 16.0,  1.0 / 16.0,  9.0 / 16.0 },
+    { 15.0 / 16.0,  7.0 / 16.0, 13.0 / 16.0,  5.0 / 16.0 },
+};
+";
+
 const HEADER: &str = "#version 440
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -818,6 +830,9 @@ pub fn emit(scene: &CheckedScene) -> String {
 
     out.push_str(&palette_function(&scene.palette));
     out.push_str(HASH);
+    if scene.finish.dither > 0.0 {
+        out.push_str(BAYER);
+    }
     if scene.family.is_some() {
         out.push_str(STRANDS_HELPERS);
     }
@@ -1037,6 +1052,16 @@ fn finish_main(scene: &CheckedScene) -> String {
         out.push_str(&format!(
             "    rgb += (hash21(px + fract(ubuf.u_time) * 91.7) - 0.5) * {:.6};\n",
             finish.grain
+        ));
+    }
+    if finish.dither > 0.0 {
+        // A dark sky on 8 bits per channel bands into rings; one screen-space
+        // ordered dither breaks the rings into a texture too fine to see.
+        out.push_str(&format!(
+            "    ivec2 cell = ivec2(mod(floor(px), 4.0));\n    \
+             float bayer = BAYER4[cell.y][cell.x];\n    \
+             rgb += (bayer - 0.5) * (1.0 / 255.0) * {:.6};\n",
+            finish.dither
         ));
     }
     out

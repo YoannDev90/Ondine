@@ -52,9 +52,10 @@ impl Parser {
                 "vignette" => finish.vignette = value,
                 "grain" => finish.grain = value,
                 "aberration" => finish.aberration = value,
+                "dither" => finish.dither = value,
                 other => {
                     return Err(self.error(format!(
-                    "unknown finish term '{other}' (expected bloom, vignette, grain or aberration)"
+                    "unknown finish term '{other}' (expected bloom, vignette, grain, aberration or dither)"
                 )))
                 }
             }

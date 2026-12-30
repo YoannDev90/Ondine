@@ -303,6 +303,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         ("vignette", finish.vignette),
         ("grain", finish.grain),
         ("aberration", finish.aberration),
+        ("dither", finish.dither),
     ] {
         if !(0.0..=1.0).contains(&value) {
             errors.push(Diagnostic::new(

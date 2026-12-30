@@ -218,3 +218,30 @@ fn a_misspelt_finish_term_is_a_message() {
     let message = parse(&source).expect_err("fails").to_string();
     assert!(message.contains("unknown finish term 'glar'"), "{message}");
 }
+
+#[test]
+fn dither_is_a_finish_term_and_reaches_the_shader() {
+    let source = BASE
+        .replace("LAYER", SMOKE)
+        .replace("FINISH", "  finish { dither: 0.5 }\n")
+        .replace("RULES", "");
+    let scene = check(&parse(&source).expect("parses")).expect("checks");
+    assert!((scene.finish.dither - 0.5).abs() < 1e-9);
+    let glsl = ondine_lang::codegen::glsl::emit(&scene);
+    assert!(glsl.contains("BAYER4"), "the matrix is declared");
+    assert!(
+        glsl.contains("float bayer = BAYER4[cell.y][cell.x];"),
+        "and sampled"
+    );
+}
+
+#[test]
+fn a_scene_without_dither_pays_nothing_for_it() {
+    let source = BASE
+        .replace("LAYER", SMOKE)
+        .replace("FINISH", "")
+        .replace("RULES", "");
+    let scene = check(&parse(&source).expect("parses")).expect("checks");
+    let glsl = ondine_lang::codegen::glsl::emit(&scene);
+    assert!(!glsl.contains("BAYER4"), "no matrix, no dither");
+}
