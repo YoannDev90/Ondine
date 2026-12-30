@@ -5,6 +5,7 @@
 //! synthetic samples. All continuous signals are normalised to `0..1`.
 
 pub mod ambience;
+pub mod audio;
 pub mod session;
 
 use ondine_lang::ir::SignalId;
@@ -368,6 +369,9 @@ pub struct Sampler {
     place: Option<ambience::Place>,
     place_read: bool,
     weather: Option<(Instant, Option<ambience::Weather>)>,
+    /// Started on demand: the daemon asks for audio, a one-shot `ondine
+    /// signals` does not.
+    listener: Option<audio::Listener>,
     idle: Option<(Instant, Option<f64>)>,
     locked: Option<(Instant, Option<bool>)>,
     on_battery: Option<(Instant, Option<bool>)>,
@@ -390,10 +394,21 @@ impl Sampler {
             place: None,
             place_read: false,
             weather: None,
+            listener: None,
             idle: None,
             locked: None,
             on_battery: None,
         }
+    }
+
+    /// Starts listening to what the machine plays, if `cava` is installed.
+    /// Returns whether a listener was started.
+    pub fn listen_to_audio(&mut self) -> bool {
+        if self.listener.is_some() {
+            return true;
+        }
+        self.listener = audio::Listener::start();
+        self.listener.is_some()
     }
 
     /// Samples every source. `pointer` is the last report from the KWin script,
@@ -466,6 +481,17 @@ impl Sampler {
 
         if let Some(level) = self.audio_volume() {
             values.set(SignalId::AudioVolume, level);
+        }
+        if let Some(spectrum) = self
+            .listener
+            .as_ref()
+            .and_then(|listener| listener.latest())
+        {
+            values.set(SignalId::AudioLevel, spectrum.level);
+            values.set(SignalId::AudioBass, spectrum.bass);
+            values.set(SignalId::AudioMids, spectrum.mids);
+            values.set(SignalId::AudioHighs, spectrum.highs);
+            values.set(SignalId::AudioBeat, spectrum.beat);
         }
 
         if let Some(load) = self.gpu_load() {

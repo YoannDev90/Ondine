@@ -76,6 +76,9 @@ async fn run(args: Args) -> Result<(), String> {
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
     let mut sampler = Sampler::new();
+    if config.audio && !sampler.listen_to_audio() {
+        eprintln!("ondined: cava is not installed, so the audio bands stay at zero");
+    }
     let kwin = FocusState::default();
 
     let (frames_tx, frames_rx) = broadcast::channel(16);

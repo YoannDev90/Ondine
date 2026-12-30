@@ -786,12 +786,12 @@ on focus.changed > 0.5 { st.pulse(0.25, over: 1.5s) }",
     },
     Mood {
         name: "listener",
-        summary: "sound drives it: volume and whatever is playing",
-        bars: "on audio.volume > 0.50 { s.pulse(0.30, over: 0.5s) }",
-        lines: "on audio.volume > 0.40 { f.pulse(0.40, over: 0.6s) }
-on media.playing > 0.5 { f.pulse(0.30, over: 3s) }",
-        sky: "on media.playing > 0.5 { st.pulse(0.45, over: 3s) }
-on audio.volume > 0.70 { st.glow(0.25, over: 1s) }",
+        summary: "sound drives it: kick, bass and treble, not the volume dial",
+        bars: "on audio.beat > 0.5 { s.pulse(audio.bass * 0.45, over: 0.45s, ease: out_cubic) }",
+        lines: "on audio.beat > 0.5 { f.pulse(audio.bass * 0.60, over: 0.6s) }
+on audio.mids > 0.30 { f.glow(0.25, over: 1.2s) }",
+        sky: "on audio.highs > 0.25 { st.pulse(0.35, over: 0.4s) }
+on audio.bass > 0.45 { st.glow(0.20, over: 1s) }",
     },
 ];
 

@@ -22,6 +22,11 @@ pub struct Config {
     /// second, and a wallpaper that keeps the GPU awake drains a laptop.
     #[serde(default = "default_idle_rate_hz")]
     pub idle_rate_hz: f64,
+    /// Whether the daemon listens to the machine's own audio for the band and
+    /// beat signals. `cava` is what does the listening; without it this is
+    /// a no-op.
+    #[serde(default = "default_true")]
+    pub audio: bool,
 }
 
 impl Default for Config {
@@ -33,6 +38,7 @@ impl Default for Config {
             spin_hz: 0.05,
             scene_path: None,
             idle_rate_hz: default_idle_rate_hz(),
+            audio: true,
         }
     }
 }
@@ -77,6 +83,10 @@ impl Config {
             self.rate_hz
         }
     }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_idle_rate_hz() -> f64 {

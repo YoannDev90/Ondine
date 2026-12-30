@@ -82,10 +82,15 @@ pub enum SignalId {
     IdleSeconds,
     ScreenLocked,
     PowerSaving,
+    AudioLevel,
+    AudioBass,
+    AudioMids,
+    AudioHighs,
+    AudioBeat,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 37] = [
+    pub const ALL: [SignalId; 42] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -123,6 +128,11 @@ impl SignalId {
         SignalId::IdleSeconds,
         SignalId::ScreenLocked,
         SignalId::PowerSaving,
+        SignalId::AudioLevel,
+        SignalId::AudioBass,
+        SignalId::AudioMids,
+        SignalId::AudioHighs,
+        SignalId::AudioBeat,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -166,6 +176,11 @@ impl SignalId {
             SignalId::IdleSeconds => 34,
             SignalId::ScreenLocked => 35,
             SignalId::PowerSaving => 36,
+            SignalId::AudioLevel => 37,
+            SignalId::AudioBass => 38,
+            SignalId::AudioMids => 39,
+            SignalId::AudioHighs => 40,
+            SignalId::AudioBeat => 41,
         }
     }
 
@@ -208,6 +223,11 @@ impl SignalId {
             SignalId::IdleSeconds => "idle.seconds",
             SignalId::ScreenLocked => "screen.locked",
             SignalId::PowerSaving => "power.saving",
+            SignalId::AudioLevel => "audio.level",
+            SignalId::AudioBass => "audio.bass",
+            SignalId::AudioMids => "audio.mids",
+            SignalId::AudioHighs => "audio.highs",
+            SignalId::AudioBeat => "audio.beat",
         }
     }
 
@@ -253,6 +273,11 @@ impl SignalId {
             SignalId::IdleSeconds => "0..1, 0..30 min without input, screensaver over D-Bus",
             SignalId::ScreenLocked => "1 while the session is locked, logind or screensaver",
             SignalId::PowerSaving => "1 while running on battery, power_supply",
+            SignalId::AudioLevel => "0..1 mean spectrum level, cava",
+            SignalId::AudioBass => "0..1 lowest third of the spectrum, cava",
+            SignalId::AudioMids => "0..1 middle third of the spectrum, cava",
+            SignalId::AudioHighs => "0..1 top third of the spectrum, cava",
+            SignalId::AudioBeat => "1 on the frame a beat lands, cava",
         }
     }
 
