@@ -69,10 +69,13 @@ pub enum SignalId {
     WeatherCloud,
     WeatherTemp,
     WeatherRain,
+    WeatherSoon,
+    MoonPhase,
+    MoonHeight,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 24] = [
+    pub const ALL: [SignalId; 27] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -97,6 +100,9 @@ impl SignalId {
         SignalId::WeatherCloud,
         SignalId::WeatherTemp,
         SignalId::WeatherRain,
+        SignalId::WeatherSoon,
+        SignalId::MoonPhase,
+        SignalId::MoonHeight,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -127,6 +133,9 @@ impl SignalId {
             SignalId::WeatherCloud => 21,
             SignalId::WeatherTemp => 22,
             SignalId::WeatherRain => 23,
+            SignalId::WeatherSoon => 24,
+            SignalId::MoonPhase => 25,
+            SignalId::MoonHeight => 26,
         }
     }
 
@@ -156,6 +165,9 @@ impl SignalId {
             SignalId::WeatherCloud => "weather.cloud",
             SignalId::WeatherTemp => "weather.temp",
             SignalId::WeatherRain => "weather.rain",
+            SignalId::WeatherSoon => "weather.soon",
+            SignalId::MoonPhase => "moon.phase",
+            SignalId::MoonHeight => "moon.height",
         }
     }
 
@@ -186,6 +198,9 @@ impl SignalId {
             SignalId::WeatherCloud => "0..1 cloud cover, weather cache",
             SignalId::WeatherTemp => "0..1, -20 C..40 C, weather cache",
             SignalId::WeatherRain => "0..1 precipitation, weather cache",
+            SignalId::WeatherSoon => "0..1 rain due within three hours, weather cache",
+            SignalId::MoonPhase => "0 new moon, 0.5 half, 1 full",
+            SignalId::MoonHeight => "0..1 elevation of the moon, 0 below the horizon",
         }
     }
 

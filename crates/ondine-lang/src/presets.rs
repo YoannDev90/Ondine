@@ -752,13 +752,17 @@ on pointer.speed > 0.20 { st.pulse(0.35, over: 0.6s) }",
         bars: "on sun.phase > 0.5 { s.glow(0.25, over: 6s) }
 on sun.phase < 0.2 { s.glow(0.05, over: 10s) }",
         lines: "on sun.height > 0.4 { f.glow(0.30, over: 8s) }
-on weather.cloud > 0.5 { f.glow(0.45, over: 10s) }
-on weather.wind > 0.25 { f.pulse(0.30, over: 3s) }
+on weather.cloud > 0.5 { f.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { f.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { f.lean(0.95, over: 4s) }
 on weather.rain > 0.05 { f.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { f.pulse(0.20, over: 8s) }
 on weather.temp > 0.8 { f.glow(0.60, over: 6s) }
 on weather.temp < 0.2 { f.glow(0.20, over: 6s) }",
         sky: "on sun.phase < 0.15 { st.glow(0.10, over: 12s) }
 on sun.phase > 0.6 { st.glow(0.40, over: 8s) }
+on moon.phase > 0.70 { st.glow(0.45, over: 10s) }
+on moon.height > 0.30 { st.glow(0.30, over: 10s) }
 on weather.cloud > 0.7 { st.glow(0.25, over: 10s) }",
     },
     Mood {
@@ -996,10 +1000,28 @@ pub const RECIPES: &[Recipe] = &[
         mood: "live",
     },
     Recipe {
+        name: "front",
+        summary: "the storm the forecast promised, arriving before the rain does",
+        bars: None,
+        lines: Some("contour"),
+        sky: Some("sparse"),
+        ripple: None,
+        caustic: None,
+        smoke: None,
+        crystal: None,
+        ocean: None,
+        aurora: Some("solar"),
+        precip: Some("downpour"),
+        ridge: Some("alpine"),
+        bolt: Some("storm"),
+        palette: "abyss",
+        mood: "sky",
+    },
+    Recipe {
         name: "barometer",
         summary: "the sky as the machine finds it: sun, wind, cloud and rain",
         bars: None,
-        lines: Some("still"),
+        lines: Some("contour"),
         sky: Some("sparse"),
         ripple: None,
         caustic: None,

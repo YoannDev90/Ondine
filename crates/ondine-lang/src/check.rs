@@ -1136,6 +1136,8 @@ fn compile_action(
         "tighten" => push(action, target, Channel::Spread, Ease::OutSine, ctx),
         "glow" => push(action, target, Channel::Glow, Ease::Linear, ctx),
         "tint" => push(action, target, Channel::Tint, Ease::Linear, ctx),
+        // Leaning is not loudness: wind drives an amount, not a brightness.
+        "lean" => push(action, target, Channel::Reach, Ease::OutSine, ctx),
         "hold" => {
             let value = first_value()?;
             Ok(CompiledAction {
@@ -1150,7 +1152,7 @@ fn compile_action(
             kind: ActionKind::Release,
         }),
         other => Err(fail(format!(
-            "unknown channel '{other}' (expected pulse, tighten, glow, tint, hold or release)"
+            "unknown channel '{other}' (expected pulse, tighten, glow, tint, lean, hold or release)"
         ))),
     }
 }

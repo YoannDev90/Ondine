@@ -190,10 +190,10 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Eighty-four pieces ship as
+Hand-writing a scene is the point, but starting from one is nicer. Eighty-five pieces ship as
 building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
 four smokes, four crystals, four oceans, four auroras, four precipitations, four ridges, four bolts,
-eleven palettes and ten moods — and sixty-four scenes are already composed from them. Every piece
+eleven palettes and ten moods — and sixty-five scenes are already composed from them. Every piece
 mixes with every other, and the layers are all optional, so the central motif can be left out
 entirely, and a scene can be nothing but water, or nothing but frost.
 
@@ -238,7 +238,8 @@ ondine combine --recipe frost --lines rain --mood pulse --activate
 | `vellum` | — | silk | dust | — | — | — | — | — | dune | idle | silk on sand, no motif, the quietest of the lot |
 | `strobe` | blades | web | spark | — | — | — | — | — | poison | pulse | blades in a web of acid green, sparks everywhere |
 | `quiet` | summit | still | sparse | — | — | — | — | — | — | — | — | — | mono | idle | a short crown, thick fixed lines, very few stars |
-| `barometer` | — | still | sparse | — | — | — | — | — | veil | drizzle | hills | — | ice | sky | the sky as the machine finds it: sun, wind, cloud and rain |
+| `barometer` | — | contour | sparse | — | — | — | — | — | veil | drizzle | hills | — | ice | sky | the sky as the machine finds it: sun, wind, cloud and rain |
+| `front` | — | contour | sparse | — | — | — | — | — | solar | downpour | alpine | storm | abyss | sky | the storm the forecast promised, arriving before the rain does |
 | `northern` | — | still | dust | — | — | — | — | — | veil | — | hills | — | aurora | night | green curtains over black hills, stars behind |
 | `solarwind` | — | still | sparse | — | — | — | — | — | drift | — | alpine | — | royal | storm | a storm of curtains, high and fast, violet at the edges |
 | `squall` | — | — | — | — | — | — | — | — | — | downpour | alpine | distant | abyss | storm | rain driven sideways over a range, one flash far off |
@@ -415,8 +416,8 @@ perspective.
 | `smoke` | plumes that fold as they travel, lit on their rim |
 | `crystal` | jittered cells whose borders are lit: frost, shards, dry seams |
 | `ocean` | water in perspective, crests tightening toward the horizon |
-| `aurora` | ribbons of light whose lower edge thins out into the dark |
-| `precip` | thin streaks of rain, or round flakes, on a grid that falls |
+| `aurora` | curtains of light: a bright lower border, rays rising and fading out above it |
+| `precip` | thin streaks of rain or soft round flakes, each falling from its own cell |
 | `ridge` | folded noise silhouettes, hazed by distance |
 | `bolt` | a kinked path down the sky, with a glow that outlives it |
 
@@ -510,6 +511,7 @@ stars, `glow` brightens whichever layer is named, `tint` cools its colour.
 | `tighten(v, over: 2s)` | `spread` | a pull that decays over `over` |
 | `glow(v, over: 1s)` | `glow` | a brightness lift that decays over `over` |
 | `tint(v, over: 30s)` | `tint` | a colour shift that decays over `over` |
+| `lean(v, over: 2s)` | `reach` | a sideways push that decays over `over`: wind on a shower, a shear on a curtain |
 | `hold(v)` | `energy` | pin the channel at `v` |
 | `release()` | `energy` | drop the hold |
 
@@ -547,6 +549,9 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 | `weather.cloud` | cloud cover |
 | `weather.temp` | air temperature, −20 °C maps to `0` and 40 °C to `1` |
 | `weather.rain` | precipitation rate, 10 mm/h maps to `1` |
+| `weather.soon` | rain still to come in the next three hours, 10 mm maps to `1` |
+| `moon.phase` | illuminated fraction of the moon: `0` new, `0.5` half, `1` full |
+| `moon.height` | sine of the moon's elevation, `0` below the horizon, `1` overhead |
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 
@@ -572,8 +577,15 @@ older than two hours is ignored, so a forgotten timer costs the weather, not the
 systemctl --user enable --now ondine-weather.timer
 ```
 
-The `sky` mood binds all of that: `ondine combine --recipe barometer` is a scene whose light
-follows the sun and whose rain answers to the actual weather.
+The feed carries both what the sky is doing and what it is about to do: the next three hours of
+precipitation land in `weather.soon`, which is what lets a scene darken before the shower instead
+of after it.
+
+The moon is computed the same way as the sun — its own longitude, latitude and phase from the
+clock and the same one file — so `moon.phase` needs no network either. The `sky` mood binds all
+of that: `ondine combine --recipe barometer` is a scene whose light follows the sun and whose
+rain answers to the actual weather, and `--recipe front` is the storm that wind leans and the
+forecast promises.
 
 ### Settings
 

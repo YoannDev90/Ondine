@@ -143,7 +143,7 @@ float fbm(vec2 p) {
 /// The thin-line layer: the level sets of a noise field that drifts with time,
 /// which is what makes the lines creep and braid instead of sliding as one sheet.
 const FILAMENTS: &str = "
-vec3 filaments(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 filaments(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float t = ubuf.u_time * FIL_DRIFT * (1.0 + react.x * 2.5);
 
@@ -171,7 +171,7 @@ vec3 filaments(vec3 bg, vec2 px, float unit, vec3 react) {
 /// The star field: one candidate per cell of a jittered grid, so the sky never
 /// needs an array. The stars hold still and blink; only the blink is animated.
 const STARS: &str = "
-vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 stars(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
     float rows = max(1.0, floor(sqrt(STAR_COUNT / aspect) + 0.5));
@@ -207,7 +207,7 @@ vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
 
 /// Plumes that fold as they travel, and the light caught on their rim.
 const SMOKE: &str = "
-vec3 smoke(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 smoke(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float t = ubuf.u_time * (0.35 + 0.65 * react.x);
     vec2 q = p * SMO_SCALE - vec2(0.0, t * SMO_SPEED);
@@ -234,7 +234,7 @@ vec3 smoke(vec3 bg, vec2 px, float unit, vec3 react) {
 
 /// Jittered cells whose boundaries are lit: frost, shards, cracked earth.
 const CRYSTAL: &str = "
-vec3 crystal(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 crystal(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float t = ubuf.u_time;
     vec2 g = p * CRY_SCALE;
@@ -275,7 +275,7 @@ vec3 crystal(vec3 bg, vec2 px, float unit, vec3 react) {
 /// A sea in perspective: crests that tighten toward the horizon, and a path of
 /// light under the centre.
 const OCEAN: &str = "
-vec3 ocean(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 ocean(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     // px counts from the top of the screen, so up is zero at the bottom edge.
     float up = 1.0 - uv.y;
@@ -316,7 +316,7 @@ vec3 ocean(vec3 bg, vec2 px, float unit, vec3 react) {
 /// below that line the light thins out, and the vertical streaks are what make
 /// it read as a curtain rather than a band.
 const AURORA: &str = "
-vec3 aurora(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 aurora(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float up = 1.0 - uv.y;                 // px counts down from the top of the screen
     float t = ubuf.u_time * (0.20 + 0.45 * react.x);
@@ -327,14 +327,22 @@ vec3 aurora(vec3 bg, vec2 px, float unit, vec3 react) {
             break;
         }
         // The line each ribbon hangs from, near the top of the frame.
-        float fold = fbm(vec2(uv.x * AUR_SCALE + fi * 9.7, t * 0.6 + fi * 3.1)) - 0.5;
-        float hang = 1.0 - (AUR_TOP + fi * AUR_GAP) + fold * 2.0 * AUR_SWAY;
-        // Nothing above the line; below it the curtain thins as it falls.
-        float drop = max(hang - up, 0.0);
-        float reach = smoothstep(0.0, AUR_FALL, drop);
-        float curtain = (1.0 - reach) * (1.0 - reach) * step(up, hang);
-        // Vertical streaks, fixed to the sky and sliding slowly.
-        float streak = 0.55 + 0.45 * fbm(vec2(uv.x * AUR_SCALE * 9.0 + fi * 4.3, t * 0.15));
+        // Wind shears the curtain: the higher a ribbon hangs, the further down
+        // the wind has pushed it.
+        float shear = clamp(react.w, -1.5, 1.5) * 0.22 * up;
+        float fold = fbm(vec2((uv.x + shear) * AUR_SCALE + fi * 9.7, t * 0.6 + fi * 3.1)) - 0.5;
+        // A curtain's bright edge is its lower border, and the light hangs
+        // above it and fades out as it rises. `top` is that border, so the
+        // first ribbon hugs the horizon and each one after it stands higher.
+        float border = AUR_TOP + fi * AUR_GAP + fold * 2.0 * AUR_SWAY;
+        float rise = max(up - border, 0.0);
+        float reach = smoothstep(0.0, AUR_FALL, rise);
+        float curtain = (1.0 - reach) * (1.0 - reach) * step(border, up);
+        // Rays: the vertical filaments a curtain is made of. High frequency
+        // across x, low down y, so they read as columns that bend with the
+        // curtain instead of as stripes standing on their own.
+        float ray = fbm(vec2((uv.x + shear) * AUR_SCALE * 20.0 + fi * 13.1, up * 0.8 - t * 0.4));
+        float streak = 0.40 + 0.70 * ray;
         float weight = 1.0 - fi / (AUR_RIBBONS + 0.5);
         glow += AUR_COLOR.rgb * curtain * streak * weight;
     }
@@ -353,26 +361,56 @@ vec3 aurora(vec3 bg, vec2 px, float unit, vec3 react) {
 /// grid falls with time; a drop keeps its column but not its neighbours, so
 /// nothing repeats. Length separates the two weathers, not the code.
 const PRECIP: &str = "
-vec3 precip(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 precip(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
+    // Positive x is the way the wind blows, so a rule bound to a wind signal
+    // leans the whole shower without touching the scene.
+    float wind = clamp(PRE_SLANT + 1.8 * react.w, -1.4, 1.4);
     float t = ubuf.u_time * PRE_SPEED * (0.7 + 0.6 * react.x);
-    // The grid is sheared as it falls, which is what gives rain its slant.
+    // uv.y grows downward, so a drop that falls has to travel with the clock:
+    // subtract, and the grid moves down the screen.
     vec2 grid = vec2(PRE_COUNT * aspect, PRE_COUNT);
-    vec2 p = vec2(uv.x * grid.x, uv.y * grid.y + t);
-    p.x += t * PRE_SLANT;
-    vec2 id = floor(p);
-    vec2 f = fract(p) - 0.5;
-    // The drop sits somewhere in its own cell, fixed for that cell.
-    vec2 at = (vec2(hash21(id + 7.7), hash21(id + 2.3)) - 0.5) * 0.7;
-    vec2 d = f - at;
-    // One ellipse per drop, narrow across the fall and long along it: with a
-    // long axis it is a rain streak, with a short one a snowflake.
-    float r = length(vec2(d.x / max(PRE_WIDTH, 1e-4), d.y / max(PRE_LENGTH, 1e-4)));
-    float body = 1.0 - smoothstep(0.55, 1.0, r);
-    // Drops differ: some are brighter, the way a real shower catches light.
-    float glint = mix(1.0, 0.35 + 1.3 * hash21(id + 11.1), PRE_BODY);
-    float ink = body * glint * PRE_OPACITY;
+    vec2 p = vec2(uv.x * grid.x - t * wind, uv.y * grid.y - t);
+    // A drop may sit anywhere in its cell, so the nearest one can belong to a
+    // neighbour: the four cells around the point are searched and the closest
+    // drop wins. That is what keeps a shower off a lattice, and it is also why
+    // no drop is ever cut in half at a cell edge.
+    vec2 base = floor(p);
+    vec2 side = step(0.0, fract(p) - 0.5);
+    float wind_cs = inversesqrt(1.0 + wind * wind);
+    float wind_sn = wind * wind_cs;
+    // Round flakes wander on their way down; long streaks are rain and do not.
+    float flake = 1.0 - smoothstep(0.35, 0.75, PRE_LENGTH);
+    float r = 1e9;
+    float glint = 1.0;
+    float keep = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        vec2 off = vec2(float(k & 1), float((k >> 1) & 1));
+        vec2 cell = base + off + side - 1.0;
+        vec2 d = p - cell - vec2(hash21(cell + 7.7), hash21(cell + 2.3));
+        d.x += flake * 0.10 * sin(ubuf.u_time * (0.9 + hash21(cell + 3.9)) + hash21(cell + 5.1) * 6.283);
+        // The streak leans into its own fall, which is what makes driven rain
+        // read as driven rather than as a lattice of vertical dashes.
+        vec2 q = vec2(d.x * wind_cs + d.y * wind_sn, d.y * wind_cs - d.x * wind_sn);
+        // One ellipse per drop, narrow across the fall and long along it: with
+        // a long axis it is a rain streak, with a short one a snowflake. Cells
+        // hold drops of different sizes and some hold none at all.
+        float size = 0.55 + 0.9 * hash21(cell + 13.7);
+        float rr = length(vec2(q.x / max(PRE_WIDTH * size, 1e-4), q.y / max(PRE_LENGTH * size, 1e-4)));
+        if (rr < r) {
+            r = rr;
+            // Drops differ: some are brighter, the way a real shower catches light.
+            glint = mix(1.0, 0.35 + 1.3 * hash21(cell + 11.1), PRE_BODY);
+            keep = step(0.18, hash21(cell + 17.3));
+        }
+    }
+    // The edge is measured in pixels, and it is soft: a flake out of focus has
+    // no outline, and a hard one reads as noise at any resolution.
+    float aa = max(fwidth(r) * 1.5, 0.22);
+    float body = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
+    body += flake * 0.35 * (1.0 - smoothstep(0.4, 1.6, r));
+    float ink = body * glint * PRE_OPACITY * keep;
     return bg + PRE_COLOR.rgb * ink * (0.55 + 0.75 * react.y);
 }
 ";
@@ -380,10 +418,10 @@ vec3 precip(vec3 bg, vec2 px, float unit, vec3 react) {
 /// Hills. Each ridge is a noise profile, and the ones behind sit higher and
 /// paler: that is all the depth a silhouette needs.
 const RIDGE: &str = "
-vec3 ridge(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 ridge(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float up = 1.0 - uv.y;                 // px counts down from the top of the screen
-    float t = ubuf.u_time * RID_DRIFT * (0.4 + 0.9 * react.x);
+    float t = ubuf.u_time * RID_DRIFT * (0.4 + 0.9 * react.x + 1.6 * clamp(react.w, -1.5, 1.5));
     vec3 canvas = bg;
     for (int i = 0; i < 5; ++i) {
         float fi = float(i);
@@ -400,7 +438,10 @@ vec3 ridge(vec3 bg, vec2 px, float unit, vec3 react) {
         float n = clamp((fbm(vec2(uv.x * RID_SCALE * (1.0 - 0.6 * depth) + fi * 17.3, t + fi * 5.1)) - 0.47) * 2.6 + 0.5, 0.0, 1.0);
         float peaks = 1.0 - abs(2.0 * n - 1.0);
         float line = RID_HEIGHT + depth * RID_SPREAD + (peaks - 0.55) * RID_SWAY * (1.0 - 0.45 * depth);
-        float below = 1.0 - smoothstep(line - 0.0015, line + 0.0015, up);
+        // The edge is one pixel wide whatever the resolution, or a slow
+        // diagonal turns into a staircase.
+        float edge = max(fwidth(up) * 1.2, 1e-4);
+        float below = 1.0 - smoothstep(line - edge, line + edge, up);
         // Distance turns rock into air: the far ridges take the sky's colour,
         // and the haze pools at the foot of every slope.
         vec3 air = bg * 0.7 + vec3(0.34, 0.38, 0.46);
@@ -417,7 +458,7 @@ vec3 ridge(vec3 bg, vec2 px, float unit, vec3 react) {
 /// Lightning. The bolt only exists while a rule drives it, and it dies away
 /// faster than the sky it lights, which is what makes a flash read as one.
 const BOLT: &str = "
-vec3 bolt(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 bolt(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float up = 1.0 - uv.y;                 // px counts down from the top of the screen
     float energy = clamp(react.x, 0.0, 1.0);
@@ -435,7 +476,9 @@ vec3 bolt(vec3 bg, vec2 px, float unit, vec3 react) {
     float x0 = 0.15 + 0.70 * hash21(vec2(seed, 1.0));
     float kink = vnoise(vec2(up * BOL_ZIGZAG, seed * 3.7)) - 0.5;
     float kink2 = vnoise(vec2(up * BOL_ZIGZAG * 2.7, seed * 9.1)) - 0.5;
-    float x = x0 + (kink * 1.0 + kink2 * 0.5) * BOL_SWAY * 2.0;
+    // A bolt in a gale leans: the whole path tips away from the wind by the
+    // time it reaches the ground.
+    float x = x0 + (kink * 1.0 + kink2 * 0.5) * BOL_SWAY * 2.0 + (1.0 - up) * clamp(react.w, -1.5, 1.5) * 0.35;
     float d = abs(uv.x - x);
     // The bolt thins as it falls, the way a real one does.
     float width = BOL_WIDTH * (1.35 - 0.55 * uv.y);
@@ -489,7 +532,7 @@ vec2 fold_polar(vec2 p) {
 /// clock, so the fronts slide through each other and interfere; a rule that
 /// fires sends one more front from the centre.
 const RIPPLE: &str = "
-vec3 ripple(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 ripple(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
     float cols = max(1.0, floor(sqrt(RIP_SOURCES * aspect) + 0.5));
@@ -582,7 +625,7 @@ vec3 ripple(vec3 bg, vec2 px, float unit, vec3 react) {
 /// surface onto the bottom. The lattice is only the skeleton; the warp is what
 /// draws the rounded cells.
 const CAUSTIC: &str = "
-vec3 caustic(vec3 bg, vec2 px, float unit, vec3 react) {
+vec3 caustic(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 p = px / unit;
     float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
     vec2 q = vec2(p.x * aspect, p.y) * CAU_SCALE;
@@ -845,10 +888,11 @@ fn main_function(scene: &CheckedScene) -> String {
     };
     let react = |target: Target| {
         format!(
-            "vec3({}, {}, {})",
+            "vec4({}, {}, {}, {})",
             read(target, Channel::Energy),
             read(target, Channel::Glow),
-            read(target, Channel::Tint)
+            read(target, Channel::Tint),
+            read(target, Channel::Reach)
         )
     };
 
@@ -881,50 +925,50 @@ fn main_function(scene: &CheckedScene) -> String {
 
     let mut canvas = "bg".to_string();
     if scene.caustic.is_some() {
-        out.push_str(&format!("    vec3 c_react = {};\n", react(Target::Caustic)));
+        out.push_str(&format!("    vec4 c_react = {};\n", react(Target::Caustic)));
         canvas = format!("caustic({canvas}, px, unit, c_react)");
     }
     if scene.ocean.is_some() {
-        out.push_str(&format!("    vec3 o_react = {};\n", react(Target::Ocean)));
+        out.push_str(&format!("    vec4 o_react = {};\n", react(Target::Ocean)));
         canvas = format!("ocean({canvas}, px, unit, o_react)");
     }
     if scene.filaments.is_some() {
         out.push_str(&format!(
-            "    vec3 f_react = {};\n",
+            "    vec4 f_react = {};\n",
             react(Target::Filaments)
         ));
         canvas = format!("filaments({canvas}, px, unit, f_react)");
     }
     if scene.ripple.is_some() {
-        out.push_str(&format!("    vec3 r_react = {};\n", react(Target::Ripple)));
+        out.push_str(&format!("    vec4 r_react = {};\n", react(Target::Ripple)));
         canvas = format!("ripple({canvas}, px, unit, r_react)");
     }
     if scene.smoke.is_some() {
-        out.push_str(&format!("    vec3 m_react = {};\n", react(Target::Smoke)));
+        out.push_str(&format!("    vec4 m_react = {};\n", react(Target::Smoke)));
         canvas = format!("smoke({canvas}, px, unit, m_react)");
     }
     if scene.crystal.is_some() {
-        out.push_str(&format!("    vec3 x_react = {};\n", react(Target::Crystal)));
+        out.push_str(&format!("    vec4 x_react = {};\n", react(Target::Crystal)));
         canvas = format!("crystal({canvas}, px, unit, x_react)");
     }
     if scene.aurora.is_some() {
-        out.push_str(&format!("    vec3 a_react = {};\n", react(Target::Aurora)));
+        out.push_str(&format!("    vec4 a_react = {};\n", react(Target::Aurora)));
         canvas = format!("aurora({canvas}, px, unit, a_react)");
     }
     if scene.bolt.is_some() {
-        out.push_str(&format!("    vec3 b_react = {};\n", react(Target::Bolt)));
+        out.push_str(&format!("    vec4 b_react = {};\n", react(Target::Bolt)));
         canvas = format!("bolt({canvas}, px, unit, b_react)");
     }
     if scene.ridge.is_some() {
-        out.push_str(&format!("    vec3 r_react = {};\n", react(Target::Ridge)));
-        canvas = format!("ridge({canvas}, px, unit, r_react)");
+        out.push_str(&format!("    vec4 g_react = {};\n", react(Target::Ridge)));
+        canvas = format!("ridge({canvas}, px, unit, g_react)");
     }
     if scene.precip.is_some() {
-        out.push_str(&format!("    vec3 p_react = {};\n", react(Target::Precip)));
+        out.push_str(&format!("    vec4 p_react = {};\n", react(Target::Precip)));
         canvas = format!("precip({canvas}, px, unit, p_react)");
     }
     if scene.stars.is_some() {
-        out.push_str(&format!("    vec3 s_react = {};\n", react(Target::Stars)));
+        out.push_str(&format!("    vec4 s_react = {};\n", react(Target::Stars)));
         canvas = format!("stars({canvas}, px, unit, s_react)");
     }
 

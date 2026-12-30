@@ -142,14 +142,14 @@ fn a_rule_reaches_the_new_layers_and_only_them() {
     let glsl = compile(SMOKE, "", "on cpu.load > 0.5 { m.pulse(0.8, over: 1s) }");
     // The smoke reads its own channel, and the scene has no other layer to
     // hand that channel to.
-    assert!(glsl.contains("vec3 m_react = vec3(ubuf.u_chan0"), "{glsl}");
+    assert!(glsl.contains("vec4 m_react = vec4(ubuf.u_chan0"), "{glsl}");
 }
 
 #[test]
 fn a_layer_no_rule_names_cannot_move() {
     let glsl = compile(SMOKE, "", "");
     assert!(
-        glsl.contains("vec3 m_react = vec3(0.0, 0.0, 0.0)"),
+        glsl.contains("vec4 m_react = vec4(0.0, 0.0, 0.0, 0.0)"),
         "{glsl}"
     );
 }

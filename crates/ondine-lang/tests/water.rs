@@ -74,8 +74,8 @@ fn constants_reach_the_shader() {
     ] {
         assert!(glsl.contains(constant), "missing {constant}\n{glsl}");
     }
-    assert!(glsl.contains("vec3 caustic(vec3 bg, vec2 px, float unit, vec3 react)"));
-    assert!(glsl.contains("vec3 ripple(vec3 bg, vec2 px, float unit, vec3 react)"));
+    assert!(glsl.contains("vec3 caustic(vec3 bg, vec2 px, float unit, vec4 react)"));
+    assert!(glsl.contains("vec3 ripple(vec3 bg, vec2 px, float unit, vec4 react)"));
 }
 
 /// The caustic is the bottom of the pool, so it goes under everything; the
@@ -218,14 +218,14 @@ fn a_caustic_needs_at_least_one_curve() {
 fn each_layer_only_hears_its_own_rules() {
     let glsl = compile("on cpu.load > 0.8 { r.pulse(0.4) }");
     assert!(
-        glsl.contains("vec3 r_react = vec3(ubuf.u_chan0, 0.0, 0.0);"),
+        glsl.contains("vec4 r_react = vec4(ubuf.u_chan0, 0.0, 0.0, 0.0);"),
         "{glsl}"
     );
     assert!(
-        glsl.contains("vec3 c_react = vec3(0.0, 0.0, 0.0);"),
+        glsl.contains("vec4 c_react = vec4(0.0, 0.0, 0.0, 0.0);"),
         "the caustic must not hear the drop:\n{glsl}"
     );
-    assert!(glsl.contains("vec3 f_react = vec3(0.0, 0.0, 0.0);"));
+    assert!(glsl.contains("vec4 f_react = vec4(0.0, 0.0, 0.0, 0.0);"));
 }
 
 #[test]

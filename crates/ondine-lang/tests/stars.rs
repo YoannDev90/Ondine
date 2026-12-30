@@ -55,7 +55,7 @@ fn constants_reach_the_shader() {
     assert!(glsl.contains("const float STAR_SIZE = 0.900000;"));
     assert!(glsl.contains("const float STAR_BRIGHT = 0.500000;"));
     assert!(glsl.contains("const float STAR_TWINKLE = 0.450000;"));
-    assert!(glsl.contains("vec3 stars(vec3 bg, vec2 px, float unit, vec3 react)"));
+    assert!(glsl.contains("vec3 stars(vec3 bg, vec2 px, float unit, vec4 react)"));
     assert!(glsl.contains("stars(filaments(bg, px, unit, f_react), px, unit, s_react)"));
 }
 
@@ -125,7 +125,7 @@ fn a_scene_without_a_rule_for_the_strands_keeps_them_still() {
         );
     }
     // The stars still hear the rule, the strands do not.
-    assert!(glsl.contains("vec3 s_react = vec3(ubuf.u_chan0, 0.0, 0.0);"));
+    assert!(glsl.contains("vec4 s_react = vec4(ubuf.u_chan0, 0.0, 0.0, 0.0);"));
     assert!(glsl.contains("    float e0 = 0.0;"));
 }
 
@@ -139,8 +139,8 @@ fn a_rule_naming_the_strands_wakes_only_the_channel_it_raises() {
 #[test]
 fn each_layer_only_hears_its_own_rules() {
     let glsl = compile("on cpu.load > 0.8 { f.pulse(0.4) }");
-    assert!(glsl.contains("vec3 f_react = vec3(ubuf.u_chan0, 0.0, 0.0);"));
-    assert!(glsl.contains("vec3 s_react = vec3(0.0, 0.0, 0.0);"));
+    assert!(glsl.contains("vec4 f_react = vec4(ubuf.u_chan0, 0.0, 0.0, 0.0);"));
+    assert!(glsl.contains("vec4 s_react = vec4(0.0, 0.0, 0.0, 0.0);"));
     assert!(glsl.contains("    float e0 = 0.0;"));
 }
 
@@ -148,8 +148,8 @@ fn each_layer_only_hears_its_own_rules() {
 fn glow_and_tint_reach_the_layers_that_name_them() {
     let glsl =
         compile("on audio.volume > 0.6 { st.glow(0.4) }\non time.day > 0.8 { f.tint(0.35) }");
-    assert!(glsl.contains("vec3 s_react = vec3(0.0, ubuf.u_chan5, 0.0);"));
-    assert!(glsl.contains("vec3 f_react = vec3(0.0, 0.0, ubuf.u_chan4);"));
+    assert!(glsl.contains("vec4 s_react = vec4(0.0, ubuf.u_chan5, 0.0, 0.0);"));
+    assert!(glsl.contains("vec4 f_react = vec4(0.0, 0.0, ubuf.u_chan4, 0.0);"));
     // No rule names the strands, so glow and tint never reach them.
     assert!(glsl.contains("    float e4 = 0.0;"));
     assert!(glsl.contains("    float e5 = 0.0;"));

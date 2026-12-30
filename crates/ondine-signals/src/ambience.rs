@@ -39,6 +39,9 @@ pub struct Weather {
     pub cloud: f64,
     pub temp: f64,
     pub rain: f64,
+    /// Rain still to come: what makes a scene darken before the shower
+    /// arrives instead of after.
+    pub soon: f64,
 }
 
 pub fn config_path() -> PathBuf {
@@ -106,6 +109,7 @@ pub fn read_weather(path: &Path, now: u64) -> Option<Weather> {
         cloud: scale("cloud_pct", 0.0, 100.0),
         temp: scale("temp_c", -20.0, 40.0),
         rain: scale("rain_mm", 0.0, 10.0),
+        soon: scale("rain_soon_mm", 0.0, 10.0),
     })
 }
 
@@ -151,6 +155,87 @@ pub fn sun(place: Place, tm: &libc::tm) -> Sun {
         azimuth,
         phase: ((sin_elevation + 0.18) / 0.30).clamp(0.0, 1.0),
     }
+}
+
+/// The moon over `place` at the broken-down local time in `tm`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Moon {
+    /// `0` below the horizon, `1` straight overhead.
+    pub height: f64,
+    /// `0` in the east, `0.5` at the top of its arc, `1` in the west.
+    pub azimuth: f64,
+    /// `0` new, `0.5` half, `1` full.
+    pub phase: f64,
+}
+
+/// The moon runs on its own clock, about 29.5 days behind the sun's day, so
+/// this is the sun's elevation sum with the moon's own longitude, latitude and
+/// phase. A degree of accuracy is plenty: the signals land in a scene, not in
+/// an almanac.
+pub fn moon(place: Place, tm: &libc::tm) -> Moon {
+    let days = days_since_j2000(tm);
+    let mean_longitude = 218.316 + 13.176396 * days;
+    let anomaly = (134.963 + 13.064993 * days).to_radians();
+    let distance = (93.272 + 13.229350 * days).to_radians();
+    let longitude = (mean_longitude + 6.289 * anomaly.sin()).to_radians();
+    let latitude = 5.128 * distance.sin();
+
+    let tilt: f64 = 23.4393_f64.to_radians();
+    let (sin_l, cos_l) = longitude.sin_cos();
+    let (sin_b, cos_b) = (latitude.to_radians()).sin_cos();
+    let (sin_t, cos_t) = tilt.sin_cos();
+    let right_ascension = (sin_l * cos_t - sin_b / cos_b * sin_t).atan2(cos_l);
+    let declination = (sin_b * cos_t + cos_b * sin_t * sin_l).asin();
+
+    // Sidereal time at Greenwich, plus the place's longitude: the sky's own
+    // clock, which is what the moon's hour angle is measured against. `days`
+    // already carries the time of day, so the hours are not counted twice.
+    let sidereal = 280.46061837 + 360.98564736629 * days + place.longitude;
+    let hour_angle = (sidereal - right_ascension.to_degrees()).to_radians();
+
+    let (sin_lat, cos_lat) = place.latitude.to_radians().sin_cos();
+    let (sin_dec, cos_dec) = declination.sin_cos();
+    let sin_height = (sin_lat * sin_dec + cos_lat * cos_dec * hour_angle.cos()).clamp(-1.0, 1.0);
+
+    // How far the moon stands from the sun along the ecliptic: that angle is
+    // the phase, full when the two are opposite.
+    let apart = (longitude.to_degrees() - sun_longitude(days)).to_radians();
+    let phase = ((1.0 - apart.cos()) * 0.5).clamp(0.0, 1.0);
+
+    Moon {
+        height: sin_height.max(0.0),
+        azimuth: ((hour_angle.to_degrees() + 90.0) / 180.0).clamp(0.0, 1.0),
+        phase,
+    }
+}
+
+/// Days since the epoch of 2000-01-01 12:00 UT, in the Gregorian calendar.
+fn days_since_j2000(tm: &libc::tm) -> f64 {
+    let mut year = tm.tm_year as f64 + 1900.0;
+    let mut month = tm.tm_mon as f64 + 1.0;
+    if month <= 2.0 {
+        year -= 1.0;
+        month += 12.0;
+    }
+    let century = (year / 100.0).floor();
+    let calendar = 2.0 - century + (century / 4.0).floor();
+    let hours = tm.tm_hour as f64 + tm.tm_min as f64 / 60.0 + tm.tm_sec as f64 / 3600.0
+        - tm.tm_gmtoff as f64 / 3600.0;
+    let julian = (365.25 * (year + 4716.0)).floor()
+        + (30.6001 * (month + 1.0)).floor()
+        + tm.tm_mday as f64
+        + calendar
+        - 1524.5
+        + hours / 24.0;
+    julian - 2451545.0
+}
+
+/// The sun's own longitude, only ever used to measure the moon's distance
+/// from it.
+fn sun_longitude(days: f64) -> f64 {
+    let mean = 280.460 + 0.9856474 * days;
+    let anomaly = (357.528 + 0.9856003 * days).to_radians();
+    (mean + 1.915 * anomaly.sin() + 0.020 * (2.0 * anomaly).sin()).rem_euclid(360.0)
 }
 
 #[cfg(test)]
@@ -205,6 +290,49 @@ mod tests {
         assert!(midnight.height > 0.0, "midnight sun: {}", midnight.height);
     }
 
+    fn date(year: i32, month: i32, day: i32, hour: i32) -> libc::tm {
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        tm.tm_year = year - 1900;
+        tm.tm_mon = month - 1;
+        tm.tm_mday = day;
+        tm.tm_hour = hour;
+        tm
+    }
+
+    #[test]
+    fn the_moon_is_new_when_it_sits_with_the_sun() {
+        // 2000-01-06 18:14 UT was a new moon; 2000-01-21 04:40 UT a full one.
+        let new = moon(PARIS, &date(2000, 1, 6, 18));
+        let full = moon(PARIS, &date(2000, 1, 21, 4));
+        assert!(new.phase < 0.02, "new moon: {}", new.phase);
+        assert!(full.phase > 0.97, "full moon: {}", full.phase);
+    }
+
+    #[test]
+    fn the_moon_goes_the_whole_way_round_in_a_month() {
+        let mut low: f64 = 1.0;
+        let mut high: f64 = 0.0;
+        for day in 1..31 {
+            for hour in [0, 6, 12, 18] {
+                let phase = moon(PARIS, &date(2026, 12, day, hour)).phase;
+                low = low.min(phase);
+                high = high.max(phase);
+            }
+        }
+        assert!(low < 0.05, "a new moon in the month: {low}");
+        assert!(high > 0.95, "and a full one: {high}");
+    }
+
+    #[test]
+    fn the_moon_rises_over_a_day_like_the_sun() {
+        // A waning gibbous in late December stands high after midnight and is
+        // gone by noon, which is the shape a wallpaper wants, not an almanac.
+        let night = moon(PARIS, &date(2026, 12, 26, 3)).height;
+        let noon = moon(PARIS, &date(2026, 12, 26, 12)).height;
+        assert!(night > 0.6, "high at night: {night}");
+        assert_eq!(noon, 0.0, "below the horizon at noon");
+    }
+
     #[test]
     fn a_place_needs_both_numbers() {
         let root = std::env::temp_dir().join(format!("ondine-place-{}", std::process::id()));
@@ -225,7 +353,7 @@ mod tests {
         let path = root.join("weather.conf");
         std::fs::write(
             &path,
-            "fetched = 1000\nwind_kmh = 50\ncloud_pct = 80\ntemp_c = 10\nrain_mm = 20\n",
+            "fetched = 1000\nwind_kmh = 50\ncloud_pct = 80\ntemp_c = 10\nrain_mm = 20\nrain_soon_mm = 2.5\n",
         )
         .unwrap();
         let weather = read_weather(&path, 1000).expect("fresh");
@@ -233,6 +361,7 @@ mod tests {
         assert!((weather.cloud - 0.8).abs() < 1e-9);
         assert!((weather.temp - 0.5).abs() < 1e-9);
         assert!((weather.rain - 1.0).abs() < 1e-9, "rain is capped");
+        assert!((weather.soon - 0.25).abs() < 1e-9, "rain still to come");
         assert_eq!(
             read_weather(&path, 1000 + WEATHER_STALE_SECONDS + 1),
             None,

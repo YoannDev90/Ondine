@@ -26,7 +26,11 @@ if [ -z "$latitude" ] || [ -z "$longitude" ]; then
     exit 1
 fi
 
-url="https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=wind_speed_10m,cloud_cover,temperature_2m,precipitation"
+url="https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude"
+# `current` is what the sky is doing; `hourly` is what it is about to do, so a
+# scene can darken before the shower instead of after it.
+url="$url&current=wind_speed_10m,cloud_cover,temperature_2m,precipitation"
+url="$url&hourly=precipitation&forecast_days=1"
 
 weather=$(curl -fsS --max-time 20 "$url") || {
     echo "the weather service did not answer; keeping the old cache" >&2
@@ -37,7 +41,14 @@ mkdir -p "$(dirname "$cache")"
 printf '%s' "$weather" | python3 -c '
 import json, sys, time
 
-current = json.load(sys.stdin)["current"]
+answer = json.load(sys.stdin)
+current = answer["current"]
+# The next three hours, from the top of this hour: what is coming, not what is
+# here. Open-Meteo answers in local time and starts at midnight.
+hourly = answer["hourly"]
+now = time.localtime()
+start = now.tm_hour
+soon = max(hourly["precipitation"][start:start + 4] or [0.0])
 print("# written by scripts/fetch-weather.sh")
 print(f"fetched = {int(time.time())}")
 for key, field in (
@@ -47,6 +58,7 @@ for key, field in (
     ("rain_mm", "precipitation"),
 ):
     print("%s = %s" % (key, current[field]))
+print("rain_soon_mm = %s" % soon)
 ' > "$cache.new"
 
 mv "$cache.new" "$cache"

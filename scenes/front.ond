@@ -1,0 +1,134 @@
+scene "front" {
+  background: #02080b
+  palette: [ #e6feff, #9ff2ff, #3fc8d8, #1a7f9c, #0f3f5a, #05131c ]
+  center: (0.50, 0.52)
+
+  // a storm: wide curtains, low, lit from inside
+  aurora as v {
+    ribbons: 4
+    top:     0.16
+    gap:     0.12
+    fall:    0.62
+    scale:   1.2
+    sway:    0.16
+    opacity: 0.85
+    color:   palette[0.55]
+    body:    0.60
+  }
+
+  // close lightning, branches wide
+  bolt as b {
+    rate:    0.45
+    sway:    0.18
+    zigzag:  16
+    width:   0.0060
+    decay:   6.0
+    opacity: 1.00
+    body:    0.45
+    color:   palette[0]
+  }
+
+  // three sharp ranges, close and high
+  ridge as g {
+    layers: 3
+    height: 0.34
+    spread: 0.16
+    scale:  4.2
+    sway:   0.55
+    haze:   0.35
+    opacity: 0.95
+    color:  palette[0.95]
+  }
+
+  // heavy rain driven sideways
+  precip as p {
+    count:  120
+    speed:  2.60
+    slant:  0.30
+    width:  0.026
+    length: 0.85
+    opacity: 0.52
+    body:   0.50
+    color:  palette[0.02]
+  }
+
+  // wide, soft bands, few and heavily bent
+  filaments as f {
+    count: 14
+    scale: 0.8
+    warp: 0.75
+    drift: 0.012
+    width: 0.020
+    opacity: 0.15
+    color: palette[0.35]
+    dust: 0
+  }
+
+  // few stars, each one larger and easier to see
+  stars as st {
+    count: 300
+    size: 1.30
+    brightness: 0.55
+    twinkle: 0.35
+    color: palette[0.02]
+  }
+
+  finish {
+    bloom:    0.20
+    vignette: 0.24
+    grain:    0.03
+  }
+}
+
+// sky: the sun and the weather: the scene is what the window shows
+
+on sun.height > 0.4 { f.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { f.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { f.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { f.lean(0.95, over: 4s) }
+on weather.rain > 0.05 { f.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { f.pulse(0.20, over: 8s) }
+on weather.temp > 0.8 { f.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { f.glow(0.20, over: 6s) }
+
+on sun.height > 0.4 { v.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { v.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { v.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { v.lean(0.95, over: 4s) }
+on weather.rain > 0.05 { v.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { v.pulse(0.20, over: 8s) }
+on weather.temp > 0.8 { v.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { v.glow(0.20, over: 6s) }
+
+on sun.height > 0.4 { p.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { p.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { p.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { p.lean(0.95, over: 4s) }
+on weather.rain > 0.05 { p.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { p.pulse(0.20, over: 8s) }
+on weather.temp > 0.8 { p.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { p.glow(0.20, over: 6s) }
+
+on sun.height > 0.4 { g.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { g.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { g.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { g.lean(0.95, over: 4s) }
+on weather.rain > 0.05 { g.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { g.pulse(0.20, over: 8s) }
+on weather.temp > 0.8 { g.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { g.glow(0.20, over: 6s) }
+
+on sun.height > 0.4 { b.glow(0.30, over: 8s) }
+on weather.cloud > 0.5 { b.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { b.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { b.lean(0.95, over: 4s) }
+on weather.rain > 0.05 { b.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { b.pulse(0.20, over: 8s) }
+on weather.temp > 0.8 { b.glow(0.60, over: 6s) }
+on weather.temp < 0.2 { b.glow(0.20, over: 6s) }
+
+on sun.phase < 0.15 { st.glow(0.10, over: 12s) }
+on sun.phase > 0.6 { st.glow(0.40, over: 8s) }
+on moon.phase > 0.70 { st.glow(0.45, over: 10s) }
+on moon.height > 0.30 { st.glow(0.30, over: 10s) }
+on weather.cloud > 0.7 { st.glow(0.25, over: 10s) }

@@ -40,15 +40,15 @@ scene "barometer" {
     color:  palette[0.05]
   }
 
-  // a handful of thick lines that never move
+  // wide, soft bands, few and heavily bent
   filaments as f {
-    count: 26
-    scale: 1.0
-    warp: 0.20
-    drift: 0.0
-    width: 0.016
-    opacity: 0.28
-    color: palette[0.25]
+    count: 14
+    scale: 0.8
+    warp: 0.75
+    drift: 0.012
+    width: 0.020
+    opacity: 0.15
+    color: palette[0.35]
     dust: 0
   }
 
@@ -71,33 +71,43 @@ scene "barometer" {
 // sky: the sun and the weather: the scene is what the window shows
 
 on sun.height > 0.4 { f.glow(0.30, over: 8s) }
-on weather.cloud > 0.5 { f.glow(0.45, over: 10s) }
-on weather.wind > 0.25 { f.pulse(0.30, over: 3s) }
+on weather.cloud > 0.5 { f.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { f.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { f.lean(0.95, over: 4s) }
 on weather.rain > 0.05 { f.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { f.pulse(0.20, over: 8s) }
 on weather.temp > 0.8 { f.glow(0.60, over: 6s) }
 on weather.temp < 0.2 { f.glow(0.20, over: 6s) }
 
 on sun.height > 0.4 { v.glow(0.30, over: 8s) }
-on weather.cloud > 0.5 { v.glow(0.45, over: 10s) }
-on weather.wind > 0.25 { v.pulse(0.30, over: 3s) }
+on weather.cloud > 0.5 { v.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { v.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { v.lean(0.95, over: 4s) }
 on weather.rain > 0.05 { v.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { v.pulse(0.20, over: 8s) }
 on weather.temp > 0.8 { v.glow(0.60, over: 6s) }
 on weather.temp < 0.2 { v.glow(0.20, over: 6s) }
 
 on sun.height > 0.4 { p.glow(0.30, over: 8s) }
-on weather.cloud > 0.5 { p.glow(0.45, over: 10s) }
-on weather.wind > 0.25 { p.pulse(0.30, over: 3s) }
+on weather.cloud > 0.5 { p.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { p.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { p.lean(0.95, over: 4s) }
 on weather.rain > 0.05 { p.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { p.pulse(0.20, over: 8s) }
 on weather.temp > 0.8 { p.glow(0.60, over: 6s) }
 on weather.temp < 0.2 { p.glow(0.20, over: 6s) }
 
 on sun.height > 0.4 { g.glow(0.30, over: 8s) }
-on weather.cloud > 0.5 { g.glow(0.45, over: 10s) }
-on weather.wind > 0.25 { g.pulse(0.30, over: 3s) }
+on weather.cloud > 0.5 { g.glow(0.18, over: 10s) }
+on weather.wind > 0.25 { g.lean(0.45, over: 6s) }
+on weather.wind > 0.55 { g.lean(0.95, over: 4s) }
 on weather.rain > 0.05 { g.pulse(0.55, over: 2s) }
+on weather.soon > 0.05 { g.pulse(0.20, over: 8s) }
 on weather.temp > 0.8 { g.glow(0.60, over: 6s) }
 on weather.temp < 0.2 { g.glow(0.20, over: 6s) }
 
 on sun.phase < 0.15 { st.glow(0.10, over: 12s) }
 on sun.phase > 0.6 { st.glow(0.40, over: 8s) }
+on moon.phase > 0.70 { st.glow(0.45, over: 10s) }
+on moon.height > 0.30 { st.glow(0.30, over: 10s) }
 on weather.cloud > 0.7 { st.glow(0.25, over: 10s) }

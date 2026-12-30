@@ -466,6 +466,9 @@ impl Sampler {
                 values.set(SignalId::SunHeight, sun.height);
                 values.set(SignalId::SunAzimuth, sun.azimuth);
                 values.set(SignalId::SunPhase, sun.phase);
+                let moon = ambience::moon(place, &broken);
+                values.set(SignalId::MoonHeight, moon.height);
+                values.set(SignalId::MoonPhase, moon.phase);
             }
 
             if let Some(weather) = self.weather(now) {
@@ -473,6 +476,7 @@ impl Sampler {
                 values.set(SignalId::WeatherCloud, weather.cloud);
                 values.set(SignalId::WeatherTemp, weather.temp);
                 values.set(SignalId::WeatherRain, weather.rain);
+                values.set(SignalId::WeatherSoon, weather.soon);
             }
         }
 
