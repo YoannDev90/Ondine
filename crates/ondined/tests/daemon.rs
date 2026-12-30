@@ -33,6 +33,7 @@ fn config_round_trips() {
         rate_hz: 55.0,
         spin_hz: 0.03,
         scene_path: Some(PathBuf::from("/home/u/scene.ond")),
+        idle_rate_hz: 2.0,
     };
     config.save(&path).unwrap();
     assert_eq!(Config::load(&path), config);
@@ -122,4 +123,51 @@ fn ticker_publishes_spin_phase() {
         "phase channel should carry the spin: {:?}",
         frame.values
     );
+}
+
+#[test]
+fn nobody_watching_means_fewer_frames() {
+    let config = Config::default();
+    let mut signals = SignalValues::default();
+    assert_eq!(
+        config.rate_for(&signals),
+        config.rate_hz,
+        "the user is here"
+    );
+
+    signals.set(SignalId::IdleSeconds, 0.2);
+    assert_eq!(
+        config.rate_for(&signals),
+        config.rate_hz,
+        "a short pause is not absence"
+    );
+
+    signals.set(SignalId::IdleSeconds, 0.5);
+    assert_eq!(
+        config.rate_for(&signals),
+        config.idle_rate_hz,
+        "ten minutes away"
+    );
+
+    signals.set(SignalId::IdleSeconds, 0.0);
+    signals.set(SignalId::ScreenLocked, 1.0);
+    assert_eq!(
+        config.rate_for(&signals),
+        config.idle_rate_hz,
+        "a locked screen"
+    );
+    assert!(config.idle_rate_hz < config.rate_hz);
+}
+
+#[test]
+fn an_old_config_file_still_loads() {
+    // `idle_rate_hz` arrived later: a config written before it must not fail.
+    let path = temp_path("old");
+    std::fs::write(
+        &path,
+        r#"{"socket_path":"/tmp/x.sock","http_port":7676,"rate_hz":30.0,"spin_hz":0.05,"scene_path":null}"#,
+    )
+    .unwrap();
+    let config = Config::load(&path);
+    assert_eq!(config.idle_rate_hz, 2.0);
 }

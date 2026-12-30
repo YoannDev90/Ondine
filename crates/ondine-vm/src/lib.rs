@@ -2,9 +2,17 @@ use ondine_lang::ir::{ActionKind, Channel, Ease, Formula, Program, SignalId, Tri
 
 const TAU: f64 = std::f64::consts::TAU;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SignalValues {
     values: [f64; SignalId::COUNT],
+}
+
+impl Default for SignalValues {
+    fn default() -> Self {
+        Self {
+            values: [0.0; SignalId::COUNT],
+        }
+    }
 }
 
 impl SignalValues {

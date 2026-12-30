@@ -3,6 +3,10 @@ use std::path::{Path, PathBuf};
 
 pub const SOURCE_COPY: &str = "scene.ond";
 
+/// The `idle.seconds` reading, saturated at half an hour, past which a frame a
+/// second is more than the screen needs: ten minutes is 1/3 of the way.
+const IDLE_SLOW_AFTER: f64 = 1.0 / 3.0;
+
 pub const MIN_RATE_HZ: f64 = 1.0;
 pub const MAX_RATE_HZ: f64 = 90.0;
 
@@ -13,6 +17,11 @@ pub struct Config {
     pub rate_hz: f64,
     pub spin_hz: f64,
     pub scene_path: Option<PathBuf>,
+    /// The rate the daemon falls back to when nobody is watching: a locked
+    /// screen or a quarter of an hour of stillness does not need 30 frames a
+    /// second, and a wallpaper that keeps the GPU awake drains a laptop.
+    #[serde(default = "default_idle_rate_hz")]
+    pub idle_rate_hz: f64,
 }
 
 impl Default for Config {
@@ -23,6 +32,7 @@ impl Default for Config {
             rate_hz: 30.0,
             spin_hz: 0.05,
             scene_path: None,
+            idle_rate_hz: default_idle_rate_hz(),
         }
     }
 }
@@ -49,11 +59,28 @@ impl Config {
 
     pub fn normalise(&mut self) {
         self.rate_hz = self.rate_hz.clamp(MIN_RATE_HZ, MAX_RATE_HZ);
+        self.idle_rate_hz = self.idle_rate_hz.clamp(MIN_RATE_HZ, self.rate_hz);
     }
 
-    pub fn interval(&self) -> std::time::Duration {
-        std::time::Duration::from_secs_f64(1.0 / self.rate_hz)
+    /// The frame interval for the current signals: slow when the screen is
+    /// locked or the user has been away for a while, normal otherwise.
+    pub fn interval(&self, signals: &ondine_vm::SignalValues) -> std::time::Duration {
+        std::time::Duration::from_secs_f64(1.0 / self.rate_for(signals))
     }
+
+    pub fn rate_for(&self, signals: &ondine_vm::SignalValues) -> f64 {
+        let locked = signals.get(ondine_lang::ir::SignalId::ScreenLocked) > 0.0;
+        let idle = signals.get(ondine_lang::ir::SignalId::IdleSeconds) >= IDLE_SLOW_AFTER;
+        if locked || idle {
+            self.idle_rate_hz
+        } else {
+            self.rate_hz
+        }
+    }
+}
+
+fn default_idle_rate_hz() -> f64 {
+    2.0
 }
 
 pub fn default_socket_path() -> PathBuf {

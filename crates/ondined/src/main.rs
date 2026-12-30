@@ -101,7 +101,7 @@ async fn run(args: Args) -> Result<(), String> {
         async move { serve_http(port, state, shutdown).await }
     });
 
-    let mut interval = tokio::time::interval(config.interval());
+    let mut interval = tokio::time::interval(config.interval(&ondine_vm::SignalValues::default()));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let start = Instant::now();
@@ -143,6 +143,13 @@ async fn run(args: Args) -> Result<(), String> {
         if kwin.take_change() {
             signals.set(ondine_lang::ir::SignalId::FocusChanged, 1.0);
         }
+        // The rhythm follows the signals: a locked screen or a long absence
+        // drops to the idle rate, and the next frame is scheduled from there.
+        let rate = config.rate_for(&signals);
+        ticker.set_rate_hz(rate);
+        interval.reset_after(std::time::Duration::from_secs_f64(1.0 / rate));
+        state.lock().expect("state lock").rate_hz = rate;
+
         let frame = ticker.tick(&signals, now);
         let _ = frames_tx.send(frame);
         state.lock().expect("state lock").absorb(&frame);
