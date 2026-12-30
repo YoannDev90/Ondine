@@ -180,6 +180,7 @@ impl Parser {
         let mut crystal = None;
         let mut ocean = None;
         let mut aurora = None;
+        let mut moon = None;
         let mut precip = None;
         let mut ridge = None;
         let mut bolt = None;
@@ -294,6 +295,12 @@ impl Parser {
                         }
                         bolt = Some(self.parse_layer("bolt")?);
                     }
+                    "moon" => {
+                        if moon.is_some() {
+                            return Err(self.error("only one moon layer per scene"));
+                        }
+                        moon = Some(self.parse_layer("moon")?);
+                    }
                     "aurora" => {
                         if aurora.is_some() {
                             return Err(self.error("only one aurora layer per scene"));
@@ -381,6 +388,7 @@ impl Parser {
             crystal,
             ocean,
             aurora,
+            moon,
             precip,
             ridge,
             bolt,

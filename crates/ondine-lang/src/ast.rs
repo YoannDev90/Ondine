@@ -191,6 +191,7 @@ pub struct Scene {
     pub crystal: Option<Layer>,
     pub ocean: Option<Layer>,
     pub aurora: Option<Layer>,
+    pub moon: Option<Layer>,
     pub precip: Option<Layer>,
     pub ridge: Option<Layer>,
     pub bolt: Option<Layer>,

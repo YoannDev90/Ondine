@@ -3,6 +3,17 @@ scene "firstsnow" {
   palette: [ #f4fbff, #bfe9ff, #7cc7ff, #3d8bd8, #1b3f6b, #08111d ]
   center: (0.58, 0.50)
 
+  // a half moon, straight terminator, clear halo
+  moon as n {
+    x:       0.24
+    y:       0.20
+    size:    0.055
+    phase:   0.50
+    halo:    0.45
+    opacity: 0.95
+    color:   palette[0.02]
+  }
+
   // two low, wide, soft slopes
   ridge as g {
     layers: 2

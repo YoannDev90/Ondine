@@ -2,8 +2,8 @@ use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
-    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, OceanTable, PrecipTable, Program,
-    RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, Target, Trigger, Value,
+    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, MoonTable, OceanTable, PrecipTable,
+    Program, RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, Target, Trigger, Value,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -48,6 +48,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         && scene.crystal.is_none()
         && scene.ocean.is_none()
         && scene.aurora.is_none()
+        && scene.moon.is_none()
         && scene.precip.is_none()
         && scene.ridge.is_none()
         && scene.bolt.is_none()
@@ -55,7 +56,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         errors.push(Diagnostic::new(
             1,
             1,
-            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, or aurora",
+            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, aurora or moon",
         ));
         return Err(errors);
     }
@@ -81,6 +82,17 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
 
     let filaments = match &scene.filaments {
         Some(layer) => match check_filaments(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let moon = match &scene.moon {
+        Some(layer) => match check_moon(layer, &ctx) {
             Ok(table) => Some(table),
             Err(mut layer_errors) => {
                 errors.append(&mut layer_errors);
@@ -249,6 +261,10 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
             scene.bolt.as_ref().map_or("", |l| l.alias.as_str()),
             Target::Bolt,
         ),
+        (
+            scene.moon.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Moon,
+        ),
     ];
     let mut program = Program::default();
     let mut visible: Vec<String> = Vec::new();
@@ -333,6 +349,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         crystal,
         ocean,
         aurora,
+        moon,
         precip,
         ridge,
         bolt,
@@ -557,6 +574,8 @@ const SMOKE_PARAMS: [&str; 8] = [
 const AURORA_PARAMS: [&str; 9] = [
     "ribbons", "fall", "scale", "sway", "top", "gap", "opacity", "color", "body",
 ];
+
+const MOON_PARAMS: [&str; 7] = ["x", "y", "size", "phase", "halo", "opacity", "color"];
 
 const PRECIP_PARAMS: [&str; 8] = [
     "count", "speed", "slant", "width", "length", "opacity", "color", "body",
@@ -940,6 +959,49 @@ fn check_aurora(layer: &ast::Layer, ctx: &EvalCtx) -> Result<AuroraTable, Vec<Di
             layer.line,
             layer.col,
             "aurora fall must be greater than zero",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_moon(layer: &ast::Layer, ctx: &EvalCtx) -> Result<MoonTable, Vec<Diagnostic>> {
+    allowed(layer, "moon", &MOON_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = MoonTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "moon", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "x" => table.x = value,
+            "y" => table.y = value,
+            "size" => table.size = value,
+            "phase" => table.phase = value,
+            "halo" => table.halo = value,
+            "opacity" => table.opacity = value,
+            _ => unreachable!("validated above"),
+        }
+    }
+    if table.size <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "moon size must be positive",
+        ));
+    }
+    if table.phase > 1.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "moon phase runs from 0 (new) to 1 (full)",
         ));
     }
     if !errors.is_empty() {

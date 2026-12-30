@@ -3,6 +3,17 @@ scene "gloaming" {
   palette: [ #fff3e0, #ffc07a, #ff8a4c, #e0492f, #7a1f2b, #1a0b0d ]
   center: (0.62, 0.55)
 
+  // a fat orange moon sitting on the horizon
+  moon as n {
+    x:       0.62
+    y:       0.66
+    size:    0.085
+    phase:   0.86
+    halo:    0.70
+    opacity: 0.92
+    color:   palette[0.20]
+  }
+
   // two ribbons and almost no light
   aurora as v {
     ribbons: 2

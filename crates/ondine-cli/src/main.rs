@@ -130,6 +130,9 @@ enum Command {
         /// Aurora piece: curtains of light, or `none`
         #[arg(long)]
         aurora: Option<String>,
+        /// Moon piece: a disc whose lit limb follows the phase, or `none`
+        #[arg(long)]
+        moon: Option<String>,
         /// Precipitation piece: rain or snow, or `none`
         #[arg(long)]
         precip: Option<String>,
@@ -385,7 +388,7 @@ fn main() -> ExitCode {
                         .collect();
                     if rows.is_empty() {
                         eprintln!(
-                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, smokes, crystals, oceans, auroras, precip, ridges, bolts, palette, mood or scene"
+                            "unknown kind `{kind}`: use bars, lines, sky, ripples, caustics, smokes, crystals, oceans, auroras, moons, precip, ridges, bolts, palette, mood or scene"
                         );
                         return ExitCode::FAILURE;
                     }
@@ -407,6 +410,7 @@ fn main() -> ExitCode {
             crystal,
             ocean,
             aurora,
+            moon,
             precip,
             ridge,
             bolt,
@@ -427,6 +431,7 @@ fn main() -> ExitCode {
                 crystal,
                 ocean,
                 aurora,
+                moon,
                 precip,
                 ridge,
                 bolt,

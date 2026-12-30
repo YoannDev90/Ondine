@@ -34,6 +34,7 @@ fn config_round_trips() {
         spin_hz: 0.03,
         scene_path: Some(PathBuf::from("/home/u/scene.ond")),
         idle_rate_hz: 2.0,
+        audio: false,
     };
     config.save(&path).unwrap();
     assert_eq!(Config::load(&path), config);

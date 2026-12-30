@@ -3,8 +3,8 @@
 
 use crate::activate::{activate, data_dir, Activation};
 use ondine_lang::presets::{
-    self, Composition, AURORAS, BARS, BOLTS, CAUSTICS, CRYSTALS, LINES, MOODS, OCEANS, PALETTES,
-    PRECIPS, RECIPES, RIDGES, RIPPLES, SKY, SMOKES,
+    self, Composition, AURORAS, BARS, BOLTS, CAUSTICS, CRYSTALS, LINES, MOODS, MOONS, OCEANS,
+    PALETTES, PRECIPS, RECIPES, RIDGES, RIPPLES, SKY, SMOKES,
 };
 use std::path::{Path, PathBuf};
 
@@ -67,6 +67,11 @@ pub fn catalogue() -> Vec<PresetRow> {
     }));
     rows.extend(AURORAS.iter().map(|preset| PresetRow {
         kind: "auroras",
+        name: preset.name,
+        summary: preset.summary,
+    }));
+    rows.extend(MOONS.iter().map(|preset| PresetRow {
+        kind: "moons",
         name: preset.name,
         summary: preset.summary,
     }));
@@ -163,8 +168,9 @@ pub struct CombineOptions {
     pub smoke: Option<String>,
     pub crystal: Option<String>,
     pub ocean: Option<String>,
-    /// Sky and weather: aurora, precipitation, hills and lightning.
+    /// Sky and weather: moon, aurora, precipitation, hills and lightning.
     pub aurora: Option<String>,
+    pub moon: Option<String>,
     pub precip: Option<String>,
     pub ridge: Option<String>,
     pub bolt: Option<String>,
@@ -208,6 +214,7 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             crystal: None,
             ocean: None,
             aurora: None,
+            moon: None,
             precip: None,
             ridge: None,
             bolt: None,
@@ -258,6 +265,11 @@ pub fn combine(options: &CombineOptions) -> Result<Combined, String> {
             Some("none") => None,
             Some(other) => Some(other),
             None => base.aurora,
+        },
+        moon: match options.moon.as_deref() {
+            Some("none") => None,
+            Some(other) => Some(other),
+            None => base.moon,
         },
         precip: match options.precip.as_deref() {
             Some("none") => None,

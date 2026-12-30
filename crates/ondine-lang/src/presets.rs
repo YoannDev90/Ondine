@@ -79,6 +79,12 @@ pub struct Oceans {
     body: &'static str,
 }
 
+pub struct Moons {
+    pub name: &'static str,
+    pub summary: &'static str,
+    body: &'static str,
+}
+
 pub struct Auroras {
     pub name: &'static str,
     pub summary: &'static str,
@@ -811,6 +817,7 @@ pub struct Recipe {
     pub crystal: Option<&'static str>,
     pub ocean: Option<&'static str>,
     pub aurora: Option<&'static str>,
+    pub moon: Option<&'static str>,
     pub precip: Option<&'static str>,
     pub ridge: Option<&'static str>,
     pub bolt: Option<&'static str>,
@@ -831,6 +838,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -849,6 +857,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -867,6 +876,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -885,6 +895,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -903,6 +914,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -921,6 +933,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -939,6 +952,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -957,6 +971,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -975,6 +990,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -993,6 +1009,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1011,6 +1028,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("solar"),
+        moon: None,
         precip: Some("downpour"),
         ridge: Some("alpine"),
         bolt: Some("storm"),
@@ -1029,6 +1047,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("veil"),
+        moon: None,
         precip: Some("drizzle"),
         ridge: Some("hills"),
         bolt: None,
@@ -1047,6 +1066,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("veil"),
+        moon: None,
         precip: None,
         ridge: Some("hills"),
         bolt: None,
@@ -1065,6 +1085,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("drift"),
+        moon: None,
         precip: None,
         ridge: Some("alpine"),
         bolt: None,
@@ -1083,6 +1104,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: Some("downpour"),
         ridge: Some("alpine"),
         bolt: Some("distant"),
@@ -1101,6 +1123,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: Some("drizzle"),
         ridge: Some("hills"),
         bolt: None,
@@ -1109,7 +1132,7 @@ pub const RECIPES: &[Recipe] = &[
     },
     Recipe {
         name: "firstsnow",
-        summary: "round flakes over dunes, the light going blue",
+        summary: "round flakes over dunes under a half moon, the light going blue",
         bars: None,
         lines: None,
         sky: None,
@@ -1119,6 +1142,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: Some("half"),
         precip: Some("snowfall"),
         ridge: Some("dunes"),
         bolt: None,
@@ -1137,6 +1161,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: Some("deep"),
         aurora: None,
+        moon: None,
         precip: Some("downpour"),
         ridge: None,
         bolt: Some("storm"),
@@ -1155,6 +1180,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: Some("ash"),
         ridge: Some("cliff"),
         bolt: None,
@@ -1163,7 +1189,7 @@ pub const RECIPES: &[Recipe] = &[
     },
     Recipe {
         name: "gloaming",
-        summary: "two quiet curtains and warm hills under the last light",
+        summary: "two quiet curtains, dune hills, and a low moon under the last light",
         bars: None,
         lines: None,
         sky: Some("sparse"),
@@ -1173,6 +1199,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("quiet"),
+        moon: Some("low"),
         precip: None,
         ridge: Some("dunes"),
         bolt: None,
@@ -1191,6 +1218,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: Some("cliff"),
         bolt: Some("tick"),
@@ -1209,6 +1237,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1227,6 +1256,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1245,6 +1275,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1263,6 +1294,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1281,6 +1313,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1299,6 +1332,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1317,6 +1351,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1335,6 +1370,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1353,6 +1389,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1371,6 +1408,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1389,6 +1427,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1407,6 +1446,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1425,6 +1465,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1443,6 +1484,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1461,6 +1503,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1479,6 +1522,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1497,6 +1541,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1515,6 +1560,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1533,6 +1579,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1551,6 +1598,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1569,6 +1617,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1587,6 +1636,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1605,6 +1655,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1623,6 +1674,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1641,6 +1693,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1659,6 +1712,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1677,6 +1731,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1695,6 +1750,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1713,6 +1769,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1731,6 +1788,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1749,6 +1807,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1767,6 +1826,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1785,6 +1845,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: Some("calm"),
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1803,6 +1864,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: Some("swell"),
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1821,6 +1883,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: Some("glitter"),
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1839,6 +1902,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: Some("deep"),
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1857,6 +1921,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1875,6 +1940,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1893,6 +1959,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1911,6 +1978,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1929,6 +1997,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: Some("frost"),
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1947,6 +2016,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: Some("shard"),
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1965,6 +2035,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: Some("crack"),
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -1983,6 +2054,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: Some("vitrail"),
         ocean: None,
         aurora: None,
+        moon: None,
         precip: None,
         ridge: None,
         bolt: None,
@@ -2163,6 +2235,61 @@ pub const OCEANS: [Oceans; 4] = [
   opacity: 1.00
   color:   palette[0.95]
   body:    0.55
+}",
+    },
+];
+
+pub const MOONS: [Moons; 4] = [
+    Moons {
+        name: "crescent",
+        summary: "a thin lit limb, high and to the left",
+        body: "moon as n {
+  x:       0.20
+  y:       0.18
+  size:    0.048
+  phase:   0.28
+  halo:    0.55
+  opacity: 0.95
+  color:   palette[0.02]
+}",
+    },
+    Moons {
+        name: "half",
+        summary: "a half moon, straight terminator, clear halo",
+        body: "moon as n {
+  x:       0.24
+  y:       0.20
+  size:    0.055
+  phase:   0.50
+  halo:    0.45
+  opacity: 0.95
+  color:   palette[0.02]
+}",
+    },
+    Moons {
+        name: "full",
+        summary: "the whole disc, washing the sky around it",
+        body: "moon as n {
+  x:       0.78
+  y:       0.16
+  size:    0.045
+  phase:   0.98
+  halo:    0.85
+  opacity: 1.0
+  color:   palette[0.00]
+}",
+    },
+    Moons {
+        name: "low",
+        summary: "a fat orange moon sitting on the horizon",
+        body: "moon as n {
+  x:       0.62
+  y:       0.66
+  size:    0.085
+  phase:   0.86
+  halo:    0.70
+  opacity: 0.92
+  color:   palette[0.20]
 }",
     },
 ];
@@ -2438,6 +2565,10 @@ pub fn oceans(name: &str) -> Option<&'static Oceans> {
     OCEANS.iter().find(|preset| preset.name == name)
 }
 
+pub fn moons(name: &str) -> Option<&'static Moons> {
+    MOONS.iter().find(|preset| preset.name == name)
+}
+
 pub fn auroras(name: &str) -> Option<&'static Auroras> {
     AURORAS.iter().find(|preset| preset.name == name)
 }
@@ -2480,6 +2611,7 @@ pub struct Composition<'a> {
     pub crystal: Option<&'a str>,
     pub ocean: Option<&'a str>,
     pub aurora: Option<&'a str>,
+    pub moon: Option<&'a str>,
     pub precip: Option<&'a str>,
     pub ridge: Option<&'a str>,
     pub bolt: Option<&'a str>,
@@ -2500,6 +2632,7 @@ impl<'a> From<&'a Recipe> for Composition<'a> {
             crystal: recipe.crystal,
             ocean: recipe.ocean,
             aurora: recipe.aurora,
+            moon: recipe.moon,
             precip: recipe.precip,
             ridge: recipe.ridge,
             bolt: recipe.bolt,
@@ -2570,6 +2703,12 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
         ),
         None => None,
     };
+    let moon = match composition.moon {
+        Some(name) => {
+            Some(moons(name).ok_or_else(|| unknown("moons", name, MOONS.iter().map(|p| p.name)))?)
+        }
+        None => None,
+    };
     let precip = match composition.precip {
         Some(name) => Some(
             precips(name)
@@ -2605,6 +2744,10 @@ pub fn compose(composition: &Composition) -> Result<String, String> {
     out.push_str(&format!("  palette: {}\n", palette.colors));
     out.push_str(&format!("  center: {}\n", palette.center));
 
+    if let Some(moon) = moon {
+        out.push_str(&format!("\n  // {}\n", moon.summary));
+        out.push_str(&indent(moon.body));
+    }
     if let Some(aurora) = aurora {
         out.push_str(&format!("\n  // {}\n", aurora.summary));
         out.push_str(&indent(aurora.body));

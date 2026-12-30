@@ -180,7 +180,7 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 | `ondine build <scene> [--out DIR] [--generation N]` | compile one scene to GLSL and QSB, write `manifest.json` |
 | `ondine activate <scene> [--name N] [--no-preview]` | build into the data dir and repoint `current` at it |
 | `ondine presets [--kind K] [--json]` | list the ready-made pieces a scene can be built from |
-| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--smoke S2] [--crystal C2] [--ocean O2] [--aurora A2] [--precip P2] [--ridge G2] [--bolt B2] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
+| `ondine combine [--recipe R] [--bars B] [--lines L] [--sky S] [--ripple R2] [--caustic C] [--smoke S2] [--crystal C2] [--ocean O2] [--aurora A2] [--moon N] [--precip P2] [--ridge G2] [--bolt B2] [--palette P] [--mood M] [--name N] [--out FILE] [--activate]` | write a scene out of those pieces |
 | `ondine scenes [install \| preview]` | list, install or re-render the scenes the wallpaper selector offers |
 | `ondine signals [--watch] [--json] [--interval MS]` | print what the daemon feeds a scene |
 | `ondine preview <scene> [--frames N] [--fps N] [--size WxH] [--out DIR] [--to mp4]` | render frames offscreen, optionally an MP4 |
@@ -190,10 +190,10 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Eighty-five pieces ship as
+Hand-writing a scene is the point, but starting from one is nicer. Eighty-nine pieces ship as
 building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
-four smokes, four crystals, four oceans, four auroras, four precipitations, four ridges, four bolts,
-eleven palettes and ten moods — and sixty-five scenes are already composed from them. Every piece
+four smokes, four crystals, four oceans, four auroras, four moons, four precipitations, four ridges,
+four bolts, eleven palettes and ten moods — and sixty-five scenes are already composed from them. Every piece
 mixes with every other, and the layers are all optional, so the central motif can be left out
 entirely, and a scene can be nothing but water, or nothing but frost.
 
@@ -329,6 +329,7 @@ Scene keys:
 | `crystal as <alias> { ... }` | jittered cells with their boundaries lit |
 | `ocean as <alias> { ... }` | a sea in perspective, with a path of light |
 | `aurora as <alias> { ... }` | curtains of light hanging from the top of the sky |
+| `moon as <alias> { ... }` | a disc whose lit limb follows the phase |
 | `precip as <alias> { ... }` | rain or snow: one set of parameters, either weather |
 | `ridge as <alias> { ... }` | layers of hills, each one paler than the one in front |
 | `bolt as <alias> { ... }` | lightning, alive only while a rule drives it |
@@ -417,6 +418,7 @@ perspective.
 | `crystal` | jittered cells whose borders are lit: frost, shards, dry seams |
 | `ocean` | water in perspective, crests tightening toward the horizon |
 | `aurora` | curtains of light: a bright lower border, rays rising and fading out above it |
+| `moon` | a sphere lit from one side, with the air around it glowing |
 | `precip` | thin streaks of rain or soft round flakes, each falling from its own cell |
 | `ridge` | folded noise silhouettes, hazed by distance |
 | `bolt` | a kinked path down the sky, with a glow that outlives it |
@@ -463,6 +465,23 @@ spark and a face turned away goes dark.
 | `opacity` | 0.9 | ink strength |
 | `color` | dark teal | a colour from the palette; the sea wants the dark end |
 | `body` | 0.35 | light held deeper than the crests |
+
+Moon is the sky's own light. The lit part is the limb a sphere of that phase would show: at 0
+nothing is lit, at 0.5 the terminator is a straight line, at 1 the whole disc is. Everything outside
+the limb stays transparent, so a crescent sits in the sky with no box around it, and the halo is the
+air the disc lights up.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `x`, `y` | 0.24, 0.22 | centre of the disc, in fractions of the frame |
+| `size` | 0.055 | radius, in fractions of the frame height |
+| `phase` | 0.5 | 0 new, 0.5 half, 1 full |
+| `halo` | 0.45 | reach of the glow around the disc; 0 leaves the sky alone |
+| `opacity` | 0.95 | strength of the disc |
+| `color` | near-white | a colour from the palette |
+
+The disc is drawn before the lightning, the hills, the weather and the stars, so rain and mountains
+fall in front of it and the stars keep their place in the sky.
 
 ### Folds
 

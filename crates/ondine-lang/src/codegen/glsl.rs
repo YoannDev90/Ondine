@@ -327,6 +327,41 @@ vec3 ocean(vec3 bg, vec2 px, float unit, vec4 react) {
 /// Curtains of light. A ribbon hangs from a line the noise swings up and down;
 /// below that line the light thins out, and the vertical streaks are what make
 /// it read as a curtain rather than a band.
+const MOON: &str = "
+vec3 moon(vec3 bg, vec2 px, float unit, vec4 react) {
+    vec2 uv = px / ubuf.u_res;
+    vec2 d = uv - vec2(MOO_X, MOO_Y);
+    // A disc has to stay round on a wide screen, so x is measured in the same
+    // pixels as y.
+    d.x *= ubuf.u_res.x / ubuf.u_res.y;
+    float radius = MOO_SIZE * (1.0 + 0.30 * clamp(react.x, 0.0, 2.0));
+    float dist = length(d);
+    float ny = clamp(d.y / radius, -1.0, 1.0);
+
+    // Phase: the terminator is the half ellipse a sphere throws across its own
+    // face. At 0 the lit limb has no width, at 0.5 it is straight, at 1 the
+    // whole disc is lit.
+    float k = 1.0 - 2.0 * MOO_PHASE;
+    float nx = d.x / radius;
+    float edge = k * sqrt(max(1.0 - ny * ny, 0.0));
+    float lit = smoothstep(-0.06, 0.06, nx - edge);
+
+    // Shade the lit face: a sphere is dimmer along its rim than at its centre.
+    float face = 0.72 + 0.28 * sqrt(max(1.0 - nx * nx - ny * ny, 0.0));
+    float disc = 1.0 - smoothstep(radius - 0.0015, radius + 0.0015, dist);
+
+    // The halo is air lit by the moon: it falls away with distance and is a
+    // little stronger on the lit side.
+    float halo = MOO_HALO * exp(-max(dist - radius, 0.0) / max(radius * 1.4, 1e-4));
+    halo *= 0.55 + 0.45 * lit;
+    halo *= 1.0 + 0.8 * clamp(react.y, 0.0, 2.0);
+
+    vec3 body = MOO_COLOR.rgb * face;
+    vec3 sky = bg + MOO_COLOR.rgb * halo * MOO_OPACITY * 0.55;
+    return mix(sky, body, disc * lit * MOO_OPACITY);
+}
+";
+
 const AURORA: &str = "
 vec3 aurora(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
@@ -820,6 +855,15 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float AUR_BODY = {:.6};", aurora.body).unwrap();
         writeln!(out, "const vec4 AUR_COLOR = {};", vec4(aurora.color)).unwrap();
     }
+    if let Some(moon) = &scene.moon {
+        writeln!(out, "const float MOO_X = {:.6};", moon.x).unwrap();
+        writeln!(out, "const float MOO_Y = {:.6};", moon.y).unwrap();
+        writeln!(out, "const float MOO_SIZE = {:.6};", moon.size).unwrap();
+        writeln!(out, "const float MOO_PHASE = {:.6};", moon.phase).unwrap();
+        writeln!(out, "const float MOO_HALO = {:.6};", moon.halo).unwrap();
+        writeln!(out, "const float MOO_OPACITY = {:.6};", moon.opacity).unwrap();
+        writeln!(out, "const vec4 MOO_COLOR = {};", vec4(moon.color)).unwrap();
+    }
     if let Some(stars) = &scene.stars {
         writeln!(out, "const float STAR_COUNT = {:.6};", stars.count).unwrap();
         writeln!(out, "const float STAR_SIZE = {:.6};", stars.size).unwrap();
@@ -881,6 +925,9 @@ pub fn emit(scene: &CheckedScene) -> String {
     }
     if scene.bolt.is_some() {
         out.push_str(BOLT);
+    }
+    if scene.moon.is_some() {
+        out.push_str(MOON);
     }
     if scene.stars.is_some() {
         out.push_str(STARS);
@@ -969,6 +1016,10 @@ fn main_function(scene: &CheckedScene) -> String {
     if scene.aurora.is_some() {
         out.push_str(&format!("    vec4 a_react = {};\n", react(Target::Aurora)));
         canvas = format!("aurora({canvas}, px, unit, a_react)");
+    }
+    if scene.moon.is_some() {
+        out.push_str(&format!("    vec4 n_react = {};\n", react(Target::Moon)));
+        canvas = format!("moon({canvas}, px, unit, n_react)");
     }
     if scene.bolt.is_some() {
         out.push_str(&format!("    vec4 b_react = {};\n", react(Target::Bolt)));

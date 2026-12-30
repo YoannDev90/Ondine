@@ -386,6 +386,7 @@ pub enum Target {
     Crystal,
     Ocean,
     Aurora,
+    Moon,
     Precip,
     Ridge,
     Bolt,
@@ -774,6 +775,37 @@ impl Default for AuroraTable {
     }
 }
 
+/// The moon over the scene: a disc whose lit limb follows the phase, with the
+/// air around it lit by the same glow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MoonTable {
+    /// Centre of the disc, in fractions of the frame.
+    pub x: f64,
+    pub y: f64,
+    /// Radius, in fractions of the frame height.
+    pub size: f64,
+    /// 0 new, 0.5 half, 1 full: the width of the lit limb.
+    pub phase: f64,
+    /// Reach of the halo around the disc, 0 leaves the sky alone.
+    pub halo: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+}
+
+impl Default for MoonTable {
+    fn default() -> Self {
+        Self {
+            x: 0.24,
+            y: 0.22,
+            size: 0.055,
+            phase: 0.5,
+            halo: 0.45,
+            opacity: 0.95,
+            color: Rgba::new(0.94, 0.96, 0.99, 1.0),
+        }
+    }
+}
+
 /// Fall in the air: rain or snow, from one parameter set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PrecipTable {
@@ -897,6 +929,7 @@ pub struct CheckedScene {
     pub crystal: Option<CrystalTable>,
     pub ocean: Option<OceanTable>,
     pub aurora: Option<AuroraTable>,
+    pub moon: Option<MoonTable>,
     pub precip: Option<PrecipTable>,
     pub ridge: Option<RidgeTable>,
     pub bolt: Option<BoltTable>,
