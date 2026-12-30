@@ -114,9 +114,9 @@ __DECLS__
     vec3 ink = paletteAt(t).rgb * clamp(1.0 + e5, 0.0, 3.0);
 ";
 
-/// The thin-line layer: the level sets of a noise field that drifts with time,
-/// which is what makes the lines creep and braid instead of sliding as one sheet.
-const FILAMENTS: &str = "
+/// The value noise the luminous layers share. Kept apart from any one layer so a
+/// scene pays for it only when something asks for it.
+const NOISE: &str = "
 float vnoise(vec2 p) {
     vec2 cell = floor(p);
     vec2 f = fract(p);
@@ -138,7 +138,11 @@ float fbm(vec2 p) {
     }
     return v;
 }
+";
 
+/// The thin-line layer: the level sets of a noise field that drifts with time,
+/// which is what makes the lines creep and braid instead of sliding as one sheet.
+const FILAMENTS: &str = "
 vec3 filaments(vec3 bg, vec2 px, float unit, vec3 react) {
     vec2 p = px / unit;
     float t = ubuf.u_time * FIL_DRIFT * (1.0 + react.x * 2.5);
@@ -201,6 +205,156 @@ vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
 }
 ";
 
+/// Rings spreading from drops on a liquid surface. Each source keeps its own
+/// clock, so the fronts slide through each other and interfere; a rule that
+/// fires sends one more front from the centre.
+const RIPPLE: &str = "
+vec3 ripple(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 p = px / unit;
+    float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
+    float cols = max(1.0, floor(sqrt(RIP_SOURCES * aspect) + 0.5));
+    vec2 cellSize = vec2(aspect / cols, 1.0 / max(1.0, ceil(RIP_SOURCES / cols)));
+    float t = ubuf.u_time;
+
+    float crest = 0.0;
+    float pool = 0.0;
+    float radial = 0.0;
+
+        // One source per cell, laid out across the frame. The bound is the most the
+    // checker allows, so a portrait screen does not lose the last row.
+    for (int s = 0; s < 12; ++s) {
+        if (float(s) >= RIP_SOURCES) {
+            break;
+        }
+        vec2 cell = vec2(mod(float(s), cols), floor(float(s) / cols));
+        vec2 at = (cell + 0.5 + 0.38 * (vec2(hash21(cell + 7.0), hash21(cell + 17.0)) - 0.5)) * cellSize;
+        float clock = fract(t * (0.16 + 0.10 * hash21(cell + 29.0)) + hash21(cell + 41.0));
+        vec2 d = p - at;
+        float r = length(d) + 1e-4;
+        // A perfect circle reads as a target, not as water. The bend is
+        // angular only and grows with the radius, so a front stays a closed
+        // curve instead of folding back over itself. Two harmonics of the
+        // angle, not noise: a noise cell border shifts the front by a whole
+        // ring along a straight seam, which cuts the frame into bands.
+        float a = atan(d.y, d.x);
+        float seed = hash21(cell + 61.0) * 6.283185;
+        float wobble = sin(a * 3.0 + seed + t * 0.40)
+                     + 0.5 * sin(a * 5.0 - seed * 1.7 - t * 0.27);
+        // The warp saturates past the reach: left to grow with the radius it
+        // bends the far fronts into wandering parallel lines, which is the
+        // contour look the ripple is meant to break away from.
+        float bend = RIP_REFRACT * wobble * 0.5 * min(r, RIP_REACH);
+        float phase = (r - clock * RIP_REACH + bend) * RIP_WAVES;
+        float gap = abs(fract(phase + 0.5) - 0.5);
+        // The antialiasing width comes from the radius, never from the phase:
+        // the phase holds an atan, and fwidth of an atan is infinite along
+        // its branch cut, which smears a hard ray out of every source.
+        float aa = min(fwidth(r) * RIP_WAVES * 1.2, 0.35);
+        float line = 1.0 - smoothstep(RIP_WIDTH, RIP_WIDTH + aa, gap);
+        // A front is lit unevenly along its own length, the way a real crest is
+        // bright where it focuses and dim elsewhere. Without this the rings come
+        // out as contour lines of equal ink, which is the look to avoid.
+        float shine = 0.45 + 0.55 * sin(a * 2.0 + seed * 3.1 + t * 0.55);
+        // A front fades with distance and with its own age.
+        float env = exp(-r * RIP_DECAY) * (1.0 - clock);
+        crest += line * env * shine + exp(-gap * 3.0) * env * 0.22;
+        radial += line * env * clamp(r / max(RIP_REACH, 0.05), 0.0, 1.0);
+        pool += exp(-r * 2.6) * (0.35 + 0.65 * (1.0 - clock));
+    }
+
+    // A rule that fires drops one stone in the water: a single front leaving the
+    // centre, not another train of rings.
+    float stone = clamp(react.x, 0.0, 1.0);
+    if (stone > 0.002) {
+        vec2 fit = (px - CENTER * ubuf.u_res) / unit;
+        float r = length(fit) + 1e-4;
+        float front = (1.0 - stone) * RIP_REACH;
+        float spread = 0.010 + 0.030 * (1.0 - stone);
+        float x = (r - front) / spread;
+        float ring = exp(-x * x) * exp(-r * RIP_DECAY * 0.5) * stone;
+        crest += ring * 1.3;
+        radial += ring * 0.8;
+        pool += exp(-r * 3.0) * stone * 0.6;
+    }
+
+    // The water is not lit evenly: a slow field under the fronts keeps the frame
+    // from reading as a set of contours on black.
+    float deep = 0.45 + 0.95 * fbm(p * 1.7 + vec2(t * 0.03, 3.1));
+    pool *= deep;
+
+    // A front takes its colour from how far it has travelled, so one scene reads
+    // as several bands of water.
+    float hue = clamp(0.12 + 0.75 * (radial / max(crest, 1e-3)), 0.0, 1.0);
+    vec3 ink = mix(RIP_COLOR.rgb, paletteAt(hue).rgb, 0.75);
+    ink *= clamp(1.0 + react.y, 0.0, 2.5);
+    ink = mix(ink, vec3(dot(ink, vec3(0.33))), clamp(react.z, 0.0, 1.0) * 0.6);
+
+    // The body is colour in the water, not light added to it: adding would veil
+    // the frame in milk instead of making it look deep.
+    vec3 rgb = mix(bg, ink * 0.55, clamp(pool * RIP_BODY, 0.0, 0.85));
+    rgb = mix(rgb, ink, clamp(crest * RIP_OPACITY, 0.0, 1.0));
+    rgb += ink * pow(clamp(crest, 0.0, 1.5), 2.5) * 0.35;
+    return rgb;
+}
+";
+
+/// The bright web under a moving water surface: light focused by the bent
+/// surface onto the bottom. The lattice is only the skeleton; the warp is what
+/// draws the rounded cells.
+const CAUSTIC: &str = "
+vec3 caustic(vec3 bg, vec2 px, float unit, vec3 react) {
+    vec2 p = px / unit;
+    float aspect = max(ubuf.u_res.x / ubuf.u_res.y, 0.1);
+    vec2 q = vec2(p.x * aspect, p.y) * CAU_SCALE;
+    float t = ubuf.u_time * CAU_SPEED * (1.0 + 1.5 * clamp(react.x, 0.0, 2.0));
+    q += vec2(t * CAU_DRIFT, t * CAU_DRIFT * 0.4);
+
+    // A caustic is where a water surface focuses light, so model the focusing
+    // instead of drawing a web: five travelling waves make a height field, its
+    // curvature bends the rays, and the light piles up wherever the bending
+    // shrinks the beam to nothing. That is a curve, not a cell.
+    float hxx = 0.0;
+    float hyy = 0.0;
+    float hxy = 0.0;
+    for (int i = 0; i < 7; ++i) {
+        float fi = float(i);
+        float angle = 2.399963 * fi + 0.4;
+        vec2 k = vec2(cos(angle), sin(angle)) * (1.0 + 0.62 * fi);
+        float amp = 0.55 / (1.0 + 0.35 * fi);
+        float phase = dot(k, q) + t * (0.6 + 0.31 * fi);
+        float bend = sin(phase);
+        hxx -= amp * k.x * k.x * bend;
+        hyy -= amp * k.y * k.y * bend;
+        hxy -= amp * k.x * k.y * bend;
+    }
+    // How much one patch of surface covers on the bottom: where the beam
+    // narrows, the determinant goes to zero and the light runs off to infinity.
+    float det = (1.0 + CAU_REFRACT * hxx) * (1.0 + CAU_REFRACT * hyy)
+              - CAU_REFRACT * CAU_REFRACT * hxy * hxy;
+    // The band has to be measured in the determinant's own gradient, or the
+    // curves vanish at one resolution and blur at another.
+    float band = max(fwidth(det), 1e-6) * max(CAU_SHARP, 0.5);
+    float curve = 1.0 - smoothstep(0.0, band, abs(det));
+    // Light does not stop at the edge of a fold: it pools around it.
+    float pool = clamp(1.0 / (abs(det) + 0.30) - 1.6, 0.0, 1.0);
+    float lit = clamp(curve + 0.45 * pool, 0.0, 1.0);
+
+    // The colour varies smoothly: a per-cell hash would paint the frame as a
+    // quilt of squares, which water never does. The slow field under it is the
+    // depth of the pool, so the light is not spread evenly over the frame.
+    float tone = fbm(q * 0.7 + 4.3);
+    lit *= 0.35 + 1.1 * fbm(q * 0.22 + vec2(t * 0.05, 2.7));
+    vec3 ink = mix(CAU_COLOR.rgb, paletteAt(clamp(0.15 + 0.55 * tone, 0.0, 1.0)).rgb, 0.75);
+    ink *= clamp(1.0 + react.y, 0.0, 2.5);
+    ink = mix(ink, vec3(dot(ink, vec3(0.33))), clamp(react.z, 0.0, 1.0) * 0.6);
+
+    vec3 water = mix(bg, ink * 0.45, clamp(CAU_BODY * (0.15 + 0.85 * tone), 0.0, 1.0));
+    vec3 rgb = mix(water, ink, clamp(lit * CAU_OPACITY, 0.0, 1.0));
+    rgb += ink * lit * lit * 0.25;
+    return rgb;
+}
+";
+
 pub fn emit(scene: &CheckedScene) -> String {
     let mut out = String::from(HEADER);
 
@@ -239,6 +393,27 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float FIL_DUST = {:.6};", filaments.dust).unwrap();
         writeln!(out, "const vec4 FIL_COLOR = {};", vec4(filaments.color)).unwrap();
     }
+    if let Some(ripple) = &scene.ripple {
+        writeln!(out, "const float RIP_SOURCES = {:.6};", ripple.sources).unwrap();
+        writeln!(out, "const float RIP_REACH = {:.6};", ripple.reach).unwrap();
+        writeln!(out, "const float RIP_WAVES = {:.6};", ripple.waves).unwrap();
+        writeln!(out, "const float RIP_DECAY = {:.6};", ripple.decay).unwrap();
+        writeln!(out, "const float RIP_WIDTH = {:.6};", ripple.width).unwrap();
+        writeln!(out, "const float RIP_OPACITY = {:.6};", ripple.opacity).unwrap();
+        writeln!(out, "const float RIP_BODY = {:.6};", ripple.body).unwrap();
+        writeln!(out, "const float RIP_REFRACT = {:.6};", ripple.refract).unwrap();
+        writeln!(out, "const vec4 RIP_COLOR = {};", vec4(ripple.color)).unwrap();
+    }
+    if let Some(caustic) = &scene.caustic {
+        writeln!(out, "const float CAU_SCALE = {:.6};", caustic.scale).unwrap();
+        writeln!(out, "const float CAU_SPEED = {:.6};", caustic.speed).unwrap();
+        writeln!(out, "const float CAU_DRIFT = {:.6};", caustic.drift).unwrap();
+        writeln!(out, "const float CAU_REFRACT = {:.6};", caustic.refract).unwrap();
+        writeln!(out, "const float CAU_SHARP = {:.6};", caustic.sharpness).unwrap();
+        writeln!(out, "const float CAU_OPACITY = {:.6};", caustic.opacity).unwrap();
+        writeln!(out, "const float CAU_BODY = {:.6};", caustic.body).unwrap();
+        writeln!(out, "const vec4 CAU_COLOR = {};", vec4(caustic.color)).unwrap();
+    }
     if let Some(stars) = &scene.stars {
         writeln!(out, "const float STAR_COUNT = {:.6};", stars.count).unwrap();
         writeln!(out, "const float STAR_SIZE = {:.6};", stars.size).unwrap();
@@ -252,8 +427,17 @@ pub fn emit(scene: &CheckedScene) -> String {
     if scene.family.is_some() {
         out.push_str(STRANDS_HELPERS);
     }
+    if scene.filaments.is_some() || scene.ripple.is_some() || scene.caustic.is_some() {
+        out.push_str(NOISE);
+    }
+    if scene.caustic.is_some() {
+        out.push_str(CAUSTIC);
+    }
     if scene.filaments.is_some() {
         out.push_str(FILAMENTS);
+    }
+    if scene.ripple.is_some() {
+        out.push_str(RIPPLE);
     }
     if scene.stars.is_some() {
         out.push_str(STARS);
@@ -309,12 +493,20 @@ fn main_function(scene: &CheckedScene) -> String {
     out.push_str("    vec3 bg = BACKGROUND.rgb * (0.85 + 0.30 * (1.0 - uv.y)) + grain;\n");
 
     let mut canvas = "bg".to_string();
+    if scene.caustic.is_some() {
+        out.push_str(&format!("    vec3 c_react = {};\n", react(Target::Caustic)));
+        canvas = format!("caustic({canvas}, px, unit, c_react)");
+    }
     if scene.filaments.is_some() {
         out.push_str(&format!(
             "    vec3 f_react = {};\n",
             react(Target::Filaments)
         ));
         canvas = format!("filaments({canvas}, px, unit, f_react)");
+    }
+    if scene.ripple.is_some() {
+        out.push_str(&format!("    vec3 r_react = {};\n", react(Target::Ripple)));
+        canvas = format!("ripple({canvas}, px, unit, r_react)");
     }
     if scene.stars.is_some() {
         out.push_str(&format!("    vec3 s_react = {};\n", react(Target::Stars)));

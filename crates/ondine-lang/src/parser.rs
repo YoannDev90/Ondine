@@ -128,6 +128,8 @@ impl Parser {
         let mut families = Vec::new();
         let mut filaments = None;
         let mut stars = None;
+        let mut ripple = None;
+        let mut caustic = None;
 
         loop {
             if self.eat_punct('}') {
@@ -182,6 +184,18 @@ impl Parser {
                         }
                         stars = Some(self.parse_layer("stars")?);
                     }
+                    "ripple" => {
+                        if ripple.is_some() {
+                            return Err(self.error("only one ripple layer per scene"));
+                        }
+                        ripple = Some(self.parse_layer("ripple")?);
+                    }
+                    "caustic" => {
+                        if caustic.is_some() {
+                            return Err(self.error("only one caustic layer per scene"));
+                        }
+                        caustic = Some(self.parse_layer("caustic")?);
+                    }
                     "text" => return Err(self.error("text layers are not supported yet")),
                     other => {
                         return Err(self.error(format!("unexpected '{other}' in the scene body")))
@@ -220,6 +234,8 @@ impl Parser {
             families,
             filaments,
             stars,
+            ripple,
+            caustic,
             rules,
         })
     }

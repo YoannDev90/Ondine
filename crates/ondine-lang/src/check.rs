@@ -1,8 +1,8 @@
 use crate::ast::{self, CmpOp, Expr, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
-    ActionKind, Channel, CheckedScene, CompiledAction, CompiledRule, Ease, FamilyTable, Program,
-    SignalId, StarTable, Target,
+    ActionKind, CausticTable, Channel, CheckedScene, CompiledAction, CompiledRule, Ease,
+    FamilyTable, Program, RippleTable, SignalId, StarTable, Target,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -10,6 +10,19 @@ const FILAMENT_PARAMS: [&str; 8] = [
     "count", "scale", "warp", "drift", "width", "opacity", "color", "dust",
 ];
 const STAR_PARAMS: [&str; 5] = ["count", "size", "brightness", "twinkle", "color"];
+const RIPPLE_PARAMS: [&str; 9] = [
+    "sources", "reach", "waves", "decay", "width", "opacity", "color", "body", "refract",
+];
+const CAUSTIC_PARAMS: [&str; 8] = [
+    "scale",
+    "speed",
+    "drift",
+    "refract",
+    "sharpness",
+    "opacity",
+    "color",
+    "body",
+];
 
 pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut errors = Vec::new();
@@ -25,11 +38,16 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         ));
         return Err(errors);
     }
-    if scene.families.is_empty() && scene.filaments.is_none() && scene.stars.is_none() {
+    if scene.families.is_empty()
+        && scene.filaments.is_none()
+        && scene.stars.is_none()
+        && scene.ripple.is_none()
+        && scene.caustic.is_none()
+    {
         errors.push(Diagnostic::new(
             1,
             1,
-            "a scene needs at least one layer: strands, filaments or stars",
+            "a scene needs at least one layer: strands, filaments, stars, ripple or caustic",
         ));
         return Err(errors);
     }
@@ -74,6 +92,28 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         None => None,
     };
 
+    let ripple = match &scene.ripple {
+        Some(layer) => match check_ripple(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let caustic = match &scene.caustic {
+        Some(layer) => match check_caustic(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(mut layer_errors) => {
+                errors.append(&mut layer_errors);
+                None
+            }
+        },
+        None => None,
+    };
+
     let targets = [
         (
             family.as_ref().map_or("", |table| table.alias.as_str()),
@@ -86,6 +126,14 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         (
             scene.stars.as_ref().map_or("", |l| l.alias.as_str()),
             Target::Stars,
+        ),
+        (
+            scene.ripple.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Ripple,
+        ),
+        (
+            scene.caustic.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Caustic,
         ),
     ];
     let mut program = Program::default();
@@ -109,6 +157,8 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         family,
         filaments,
         stars,
+        ripple,
+        caustic,
         program,
     })
 }
@@ -279,6 +329,149 @@ fn check_filaments(
             layer.line,
             layer.col,
             "filaments scale must be positive",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Diagnostic>> {
+    let mut errors = Vec::new();
+
+    for (name, _) in &layer.params {
+        if !RIPPLE_PARAMS.contains(&name.as_str()) {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!(
+                    "unknown ripple parameter '{name}' (expected one of {})",
+                    RIPPLE_PARAMS.join(", ")
+                ),
+            ));
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+
+    let mut table = RippleTable::default();
+    for (name, expr) in &layer.params {
+        let line = layer.line;
+        let col = layer.col;
+        match name.as_str() {
+            "color" => match ctx.at(0.0).color(expr) {
+                Ok(color) => table.color = color,
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+            field => match constant(expr, ctx) {
+                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
+                    line,
+                    col,
+                    format!("ripple '{field}' cannot be negative"),
+                )),
+                Ok(value) => match field {
+                    "sources" => table.sources = value,
+                    "reach" => table.reach = value,
+                    "waves" => table.waves = value,
+                    "decay" => table.decay = value,
+                    "width" => table.width = value,
+                    "opacity" => table.opacity = value,
+                    "body" => table.body = value,
+                    "refract" => table.refract = value,
+                    _ => unreachable!("validated above"),
+                },
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+        }
+    }
+
+    if !(1.0..=12.0).contains(&table.sources) {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ripple sources must be between 1 and 12",
+        ));
+    }
+    if table.waves < 1.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "ripple waves must be at least 1",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_caustic(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CausticTable, Vec<Diagnostic>> {
+    let mut errors = Vec::new();
+
+    for (name, _) in &layer.params {
+        if !CAUSTIC_PARAMS.contains(&name.as_str()) {
+            errors.push(Diagnostic::new(
+                layer.line,
+                layer.col,
+                format!(
+                    "unknown caustic parameter '{name}' (expected one of {})",
+                    CAUSTIC_PARAMS.join(", ")
+                ),
+            ));
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+
+    let mut table = CausticTable::default();
+    for (name, expr) in &layer.params {
+        let line = layer.line;
+        let col = layer.col;
+        match name.as_str() {
+            "color" => match ctx.at(0.0).color(expr) {
+                Ok(color) => table.color = color,
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+            field => match constant(expr, ctx) {
+                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
+                    line,
+                    col,
+                    format!("caustic '{field}' cannot be negative"),
+                )),
+                Ok(value) => match field {
+                    "scale" => table.scale = value,
+                    "speed" => table.speed = value,
+                    "drift" => table.drift = value,
+                    "refract" => table.refract = value,
+                    "sharpness" => table.sharpness = value,
+                    "opacity" => table.opacity = value,
+                    "body" => table.body = value,
+                    _ => unreachable!("validated above"),
+                },
+                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+            },
+        }
+    }
+
+    if table.scale <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "caustic scale must be positive",
+        ));
+    }
+    if table.sharpness < 1.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "caustic sharpness must be at least 1",
         ));
     }
     if !errors.is_empty() {

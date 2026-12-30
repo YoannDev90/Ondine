@@ -72,8 +72,9 @@ impl Family {
     }
 }
 
-/// A layer written as `<keyword> as <alias> { ... }`: the filaments and the
-/// stars. Unlike a family there is no index, so every parameter is constant.
+/// A layer written as `<keyword> as <alias> { ... }`: the filaments, the stars,
+/// the ripples and the caustics. Unlike a family there is no index, so every
+/// parameter is constant.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
     pub alias: String,
@@ -132,5 +133,7 @@ pub struct Scene {
     pub families: Vec<Family>,
     pub filaments: Option<Layer>,
     pub stars: Option<Layer>,
+    pub ripple: Option<Layer>,
+    pub caustic: Option<Layer>,
     pub rules: Vec<Rule>,
 }

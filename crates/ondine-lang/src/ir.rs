@@ -246,13 +246,15 @@ pub enum ActionKind {
     Release,
 }
 
-/// What an action may steer. The strands are the logo, the two layers are the
-/// luminous ones; a scene that never names the strands keeps them still.
+/// What an action may steer. The strands are the logo, the other four are the
+/// luminous layers; a scene that never names a layer keeps it still.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Strands,
     Filaments,
     Stars,
+    Ripple,
+    Caustic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -356,6 +358,80 @@ impl Default for StarTable {
     }
 }
 
+/// Expanding fronts on a liquid surface: drop sources that keep sending rings
+/// outwards, fading as they travel and interfering where they meet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RippleTable {
+    /// Drop sources, laid out on a jittered grid over the frame.
+    pub sources: f64,
+    /// Radius the front reaches over one drop cycle, screen heights.
+    pub reach: f64,
+    /// Rings between a source and the front edge.
+    pub waves: f64,
+    /// How fast the fronts fade with distance, per screen height.
+    pub decay: f64,
+    /// Half thickness of a front, in ring units.
+    pub width: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// Light in the water itself, under the fronts.
+    pub body: f64,
+    /// How much the surface bends the fronts, so they wobble as they travel.
+    pub refract: f64,
+}
+
+impl Default for RippleTable {
+    fn default() -> Self {
+        Self {
+            sources: 6.0,
+            reach: 1.30,
+            waves: 9.0,
+            decay: 1.2,
+            width: 0.05,
+            opacity: 0.50,
+            color: Rgba::new(0.6, 0.9, 1.0, 1.0),
+            body: 0.20,
+            refract: 0.35,
+        }
+    }
+}
+
+/// The bright web a moving water surface throws on the bottom: a warped lattice
+/// where the bent surface focuses light into thin, rounded cells.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CausticTable {
+    /// Density of the wave field across the frame.
+    pub scale: f64,
+    /// Speed of the surface, in lattice cells per second.
+    pub speed: f64,
+    /// Directional slide of the whole pattern.
+    pub drift: f64,
+    /// How hard the surface bends the light: the higher, the more the frames
+    /// fold, and a fold is where a caustic curve appears.
+    pub refract: f64,
+    /// Thickness of a bright curve, in pixels of its own gradient.
+    pub sharpness: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+    /// Fill light between the bright lines, the pool floor.
+    pub body: f64,
+}
+
+impl Default for CausticTable {
+    fn default() -> Self {
+        Self {
+            scale: 6.0,
+            speed: 0.30,
+            drift: 0.05,
+            refract: 0.85,
+            sharpness: 2.0,
+            opacity: 0.55,
+            color: Rgba::new(0.55, 0.95, 0.95, 1.0),
+            body: 0.25,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedScene {
     pub name: String,
@@ -367,5 +443,7 @@ pub struct CheckedScene {
     pub family: Option<FamilyTable>,
     pub filaments: Option<FilamentTable>,
     pub stars: Option<StarTable>,
+    pub ripple: Option<RippleTable>,
+    pub caustic: Option<CausticTable>,
     pub program: Program,
 }
