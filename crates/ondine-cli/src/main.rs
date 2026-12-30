@@ -37,6 +37,8 @@ enum ScenesAction {
 }
 
 #[derive(Subcommand)]
+// Combine carries a flag per layer, which outweighs the other variants.
+#[allow(clippy::large_enum_variant)]
 enum Command {
     /// Parse and check a scene without building it
     Check { scene: PathBuf },

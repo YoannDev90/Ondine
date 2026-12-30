@@ -437,7 +437,7 @@ const OCEAN_PARAMS: [&str; 8] = [
 
 /// Rejects a parameter the layer does not take, so a typo is a message and not
 /// a silently ignored line.
-fn allowed<'a>(layer: &'a ast::Layer, kind: &str, known: &[&str]) -> Result<(), Vec<Diagnostic>> {
+fn allowed(layer: &ast::Layer, kind: &str, known: &[&str]) -> Result<(), Vec<Diagnostic>> {
     let mut errors = Vec::new();
     for (name, _) in &layer.params {
         if !known.contains(&name.as_str()) {
