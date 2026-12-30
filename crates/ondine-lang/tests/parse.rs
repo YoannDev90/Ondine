@@ -51,7 +51,7 @@ fn parses_rule_with_threshold() {
     let scene = parse(&src).expect("scene with rule should parse");
     assert_eq!(scene.rules.len(), 1);
     let rule = &scene.rules[0];
-    assert_eq!(rule.source, "cpu.load");
+    assert_eq!(rule.source.as_deref(), Some("cpu.load"));
     assert_eq!(rule.condition, Some((CmpOp::Gt, 0.8)));
     assert_eq!(rule.actions.len(), 1);
     assert_eq!(rule.actions[0].target, "s");

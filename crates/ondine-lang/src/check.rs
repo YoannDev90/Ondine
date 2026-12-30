@@ -2,8 +2,8 @@ use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
-    CompiledRule, CrystalTable, Ease, FamilyTable, OceanTable, PrecipTable, Program, RidgeTable,
-    RippleTable, SignalId, SmokeTable, StarTable, Target,
+    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, OceanTable, PrecipTable, Program,
+    RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, Target, Trigger, Value,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -63,6 +63,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let ctx = EvalCtx {
         palette: &scene.palette,
         index: None,
+        lets: &[],
     };
 
     // The strands are optional: a scene can be the luminous layers alone, with
@@ -250,6 +251,43 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         ),
     ];
     let mut program = Program::default();
+    let mut visible: Vec<String> = Vec::new();
+    for binding in &scene.lets {
+        if let Some(signal) = SignalId::from_name(&binding.name) {
+            errors.push(Diagnostic::new(
+                binding.line,
+                binding.col,
+                format!(
+                    "'{}' is a signal, so it cannot be a let name",
+                    signal.name()
+                ),
+            ));
+            continue;
+        }
+        if visible.contains(&binding.name) {
+            errors.push(Diagnostic::new(
+                binding.line,
+                binding.col,
+                format!("'{}' is already bound", binding.name),
+            ));
+            continue;
+        }
+        let ctx = EvalCtx {
+            lets: &visible,
+            ..ctx
+        };
+        match ctx.formula(&binding.value) {
+            Ok(formula) => {
+                program.lets.push((binding.name.clone(), formula));
+                visible.push(binding.name.clone());
+            }
+            Err(message) => errors.push(Diagnostic::new(binding.line, binding.col, message)),
+        }
+    }
+    let ctx = EvalCtx {
+        lets: &visible,
+        ..ctx
+    };
     for rule in &scene.rules {
         match compile_rule(rule, &targets, &ctx) {
             Ok(compiled) => program.rules.push(compiled),
@@ -1060,22 +1098,42 @@ fn compile_rule(
 ) -> Result<CompiledRule, Vec<Diagnostic>> {
     let mut errors = Vec::new();
 
-    let source = match SignalId::from_name(&rule.source) {
-        Some(id) => Some(id),
-        None => {
-            let known: Vec<&str> = SignalId::ALL.iter().map(|s| s.name()).collect();
+    let trigger = match (&rule.source, rule.every) {
+        (Some(source), None) => match SignalId::from_name(source) {
+            Some(id) => Some(Trigger::Signal {
+                source: id,
+                condition: rule.condition,
+            }),
+            None => {
+                let known: Vec<&str> = SignalId::ALL.iter().map(|s| s.name()).collect();
+                errors.push(Diagnostic::new(
+                    rule.line,
+                    rule.col,
+                    format!("unknown signal '{source}' (known: {})", known.join(", ")),
+                ));
+                None
+            }
+        },
+        (None, Some(period_s)) if period_s > 0.0 => Some(Trigger::Every { period_s }),
+        (None, Some(_)) => {
             errors.push(Diagnostic::new(
                 rule.line,
                 rule.col,
-                format!(
-                    "unknown signal '{}' (known: {})",
-                    rule.source,
-                    known.join(", ")
-                ),
+                "every needs a period above zero".to_string(),
             ));
             None
         }
+        (None, None) => None,
+        (Some(_), Some(_)) => unreachable!("the parser writes one or the other"),
     };
+
+    if rule.every.is_some() && rule.condition.is_some() {
+        errors.push(Diagnostic::new(
+            rule.line,
+            rule.col,
+            "every runs on a clock, so it takes no threshold".to_string(),
+        ));
+    }
 
     let mut actions = Vec::new();
     for action in &rule.actions {
@@ -1106,12 +1164,8 @@ fn compile_rule(
         }
     }
 
-    match source {
-        Some(source) if errors.is_empty() => Ok(CompiledRule {
-            source,
-            condition: rule.condition,
-            actions,
-        }),
+    match trigger {
+        Some(trigger) if errors.is_empty() => Ok(CompiledRule { trigger, actions }),
         _ => Err(errors),
     }
 }
@@ -1124,13 +1178,6 @@ fn compile_action(
     let fail = |message: String| Diagnostic::new(action.line, action.col, message);
     let positional = action.positional();
 
-    let first_value = || -> Result<f64, Diagnostic> {
-        let expr = positional
-            .first()
-            .ok_or_else(|| fail(format!("{} needs a value", action.name)))?;
-        ctx.number(expr).map_err(fail)
-    };
-
     match action.name.as_str() {
         "pulse" => push(action, target, Channel::Energy, Ease::Linear, ctx),
         "tighten" => push(action, target, Channel::Spread, Ease::OutSine, ctx),
@@ -1139,7 +1186,10 @@ fn compile_action(
         // Leaning is not loudness: wind drives an amount, not a brightness.
         "lean" => push(action, target, Channel::Reach, Ease::OutSine, ctx),
         "hold" => {
-            let value = first_value()?;
+            let expr = positional
+                .first()
+                .ok_or_else(|| fail("hold needs a value".to_string()))?;
+            let value = ctx.value(expr).map_err(fail)?;
             Ok(CompiledAction {
                 target,
                 channel: Channel::Energy,
@@ -1175,7 +1225,7 @@ fn push(
             action.name
         )));
     }
-    let value = ctx.number(positional[0]).map_err(fail)?;
+    let value = ctx.value(positional[0]).map_err(fail)?;
     let decay_s = match action.named("over") {
         Some(expr) => ctx.number(expr).map_err(fail)?,
         None => 0.5,
@@ -1201,6 +1251,8 @@ fn push(
 struct EvalCtx<'a> {
     palette: &'a [Rgba],
     index: Option<f64>,
+    /// Names bound by `let` above this point.
+    lets: &'a [String],
 }
 
 impl EvalCtx<'_> {
@@ -1208,6 +1260,7 @@ impl EvalCtx<'_> {
         EvalCtx {
             palette: self.palette,
             index: Some(index),
+            lets: self.lets,
         }
     }
 
@@ -1219,6 +1272,9 @@ impl EvalCtx<'_> {
                 .ok_or_else(|| "i is only valid inside a family".to_string()),
             Expr::Name(name) => match name.as_str() {
                 "pi" => Ok(std::f64::consts::PI),
+                other if self.lets.iter().any(|let_name| let_name == other) => Err(format!(
+                    "'{other}' is a let binding, so it can only be used where a value is drawn"
+                )),
                 other => Err(format!("unknown name '{other}'")),
             },
             Expr::Neg(inner) => Ok(-self.number(inner)?),
@@ -1276,6 +1332,64 @@ impl EvalCtx<'_> {
                 }
             }
             Expr::PaletteIndex(inner) => self.number(inner),
+        }
+    }
+
+    /// A value an action hands to a channel: a literal when the expression has
+    /// nothing live in it, a formula the daemon recomputes otherwise.
+    fn value(&self, expr: &Expr) -> Result<Value, String> {
+        if !self.live(expr) {
+            return Ok(Value::Fixed(self.number(expr)?));
+        }
+        Ok(Value::Formula(self.formula(expr)?))
+    }
+
+    /// True when a name in the expression is a signal or a `let` binding, i.e.
+    /// when the value cannot be settled at build time.
+    fn live(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::Name(name) => {
+                SignalId::from_name(name).is_some() || self.lets.iter().any(|l| l == name)
+            }
+            Expr::Number(_) | Expr::Index => false,
+            Expr::Neg(inner) | Expr::PaletteIndex(inner) => self.live(inner),
+            Expr::Binary(_, left, right) => self.live(left) || self.live(right),
+            Expr::Call(_, args) => args.iter().any(|arg| self.live(arg)),
+        }
+    }
+
+    fn formula(&self, expr: &Expr) -> Result<Formula, String> {
+        match expr {
+            Expr::Number(value) => Ok(Formula::Lit(*value)),
+            Expr::Index => Err("i is only valid inside a family".to_string()),
+            Expr::PaletteIndex(_) => Err("a rule value cannot be a colour".to_string()),
+            Expr::Neg(inner) => Ok(Formula::Neg(Box::new(self.formula(inner)?))),
+            Expr::Binary(op, left, right) => Ok(Formula::Binary(
+                *op,
+                Box::new(self.formula(left)?),
+                Box::new(self.formula(right)?),
+            )),
+            Expr::Name(name) => {
+                if let Some(signal) = SignalId::from_name(name) {
+                    return Ok(Formula::Signal(signal));
+                }
+                if self.lets.iter().any(|l| l == name) {
+                    return Ok(Formula::Let(name.clone()));
+                }
+                if name == "pi" {
+                    return Ok(Formula::Lit(std::f64::consts::PI));
+                }
+                Err(format!("unknown name '{name}'"))
+            }
+            Expr::Call(name, args) => {
+                let args: Result<Vec<Formula>, String> =
+                    args.iter().map(|arg| self.formula(arg)).collect();
+                let args = args?;
+                let probe = vec![0.0; args.len()];
+                crate::ir::call(name, &probe)
+                    .ok_or_else(|| format!("unknown function '{name}'"))?;
+                Ok(Formula::Call(name.clone(), args))
+            }
         }
     }
 

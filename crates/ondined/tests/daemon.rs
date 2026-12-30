@@ -1,6 +1,6 @@
 use ondine_lang::ast::CmpOp;
 use ondine_lang::ir::{
-    ActionKind, Channel, CompiledAction, CompiledRule, Program, SignalId, Target,
+    ActionKind, Channel, CompiledAction, CompiledRule, Program, SignalId, Target, Trigger,
 };
 use ondine_signals::{cpu_used_fraction, mem_used_fraction};
 use ondine_vm::SignalValues;
@@ -69,13 +69,16 @@ fn memory_sampler_computes_used_fraction() {
 
 fn hold_program(channel: Channel, value: f64) -> Program {
     Program {
+        lets: Vec::new(),
         rules: vec![CompiledRule {
-            source: SignalId::CpuLoad,
-            condition: Some((CmpOp::Gt, 0.5)),
+            trigger: Trigger::Signal {
+                source: SignalId::CpuLoad,
+                condition: Some((CmpOp::Gt, 0.5)),
+            },
             actions: vec![CompiledAction {
                 target: Target::Strands,
                 channel,
-                kind: ActionKind::Hold(value),
+                kind: ActionKind::Hold(value.into()),
             }],
         }],
     }

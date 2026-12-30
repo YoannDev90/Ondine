@@ -115,9 +115,22 @@ impl Action {
     }
 }
 
+/// A `let` binding at the top of a scene: a name a rule may use in place of a
+/// literal, either as a constant or as a formula the daemon resolves each tick.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Let {
+    pub name: String,
+    pub value: Expr,
+    pub line: u32,
+    pub col: u32,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rule {
-    pub source: String,
+    /// The signal it watches, for `on`; `None` for `every`.
+    pub source: Option<String>,
+    /// The period in seconds, for `every`.
+    pub every: Option<f64>,
     pub condition: Option<(CmpOp, f64)>,
     pub actions: Vec<Action>,
     pub line: u32,
@@ -177,6 +190,7 @@ pub struct Scene {
     pub precip: Option<Layer>,
     pub ridge: Option<Layer>,
     pub bolt: Option<Layer>,
+    pub lets: Vec<Let>,
     pub modifiers: Vec<Modifier>,
     pub finish: Option<Finish>,
     pub rules: Vec<Rule>,

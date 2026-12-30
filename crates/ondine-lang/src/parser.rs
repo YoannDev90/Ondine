@@ -1,4 +1,6 @@
-use crate::ast::{Action, CmpOp, Expr, Family, Finish, Layer, Modifier, Op, Rgba, Rule, Scene};
+use crate::ast::{
+    Action, CmpOp, Expr, Family, Finish, Layer, Let, Modifier, Op, Rgba, Rule, Scene,
+};
 use crate::error::Diagnostic;
 use crate::lexer::{tokenize, Spanned, Token};
 
@@ -181,6 +183,7 @@ impl Parser {
         let mut ridge = None;
         let mut bolt = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
+        let mut lets: Vec<Let> = Vec::new();
         let mut finish = None;
 
         loop {
@@ -296,6 +299,7 @@ impl Parser {
                         }
                         aurora = Some(self.parse_layer("aurora")?);
                     }
+                    "let" => lets.push(self.parse_let()?),
                     "mirror" => {
                         self.pos += 1;
                         self.expect_punct(':')?;
@@ -341,6 +345,10 @@ impl Parser {
             match self.peek_ident().map(|s| s.to_string()) {
                 None => break,
                 Some(name) if name == "on" => rules.push(self.parse_rule()?),
+                Some(name) if name == "every" => rules.push(self.parse_every()?),
+                // `let` reads best above the rules it feeds, which is outside
+                // the scene block as often as inside it.
+                Some(name) if name == "let" => lets.push(self.parse_let()?),
                 Some(name) if name == "text" => {
                     return Err(self.error("text layers are not supported yet"))
                 }
@@ -375,6 +383,7 @@ impl Parser {
             precip,
             ridge,
             bolt,
+            lets,
             modifiers,
             finish,
             rules,
@@ -454,6 +463,65 @@ impl Parser {
         })
     }
 
+    /// `let name = <expr>`: a value a rule may name instead of a literal.
+    fn parse_let(&mut self) -> Result<Let, Diagnostic> {
+        let (line, col) = self.here();
+        self.expect_ident("let")?;
+        let mut name = self.take_ident()?;
+        // A dotted name parses so the checker can refuse it by name.
+        while self.eat_punct('.') {
+            name.push('.');
+            name.push_str(&self.take_ident()?);
+        }
+        self.expect_punct('=')?;
+        let value = self.parse_expr()?;
+        if self.eat_punct(',') {
+            // A trailing comma is welcome, a second binding on the same line is not.
+        }
+        Ok(Let {
+            name,
+            value,
+            line,
+            col,
+        })
+    }
+
+    /// `every 30s { ... }`: the same actions as `on`, on a clock instead of a
+    /// signal.
+    fn parse_every(&mut self) -> Result<Rule, Diagnostic> {
+        let (line, col) = self.here();
+        self.expect_ident("every")?;
+        let every = match self.peek().map(|s| s.token.clone()) {
+            Some(Token::Duration(seconds)) => {
+                self.pos += 1;
+                seconds
+            }
+            _ => self.take_number()?,
+        };
+        // A threshold is not an error at parse time: the checker says why in
+        // words instead of "expected '{'".
+        let condition = match self.peek().map(|s| &s.token) {
+            Some(Token::Punct('>')) => {
+                self.pos += 1;
+                Some((CmpOp::Gt, self.take_number()?))
+            }
+            Some(Token::Punct('<')) => {
+                self.pos += 1;
+                Some((CmpOp::Lt, self.take_number()?))
+            }
+            _ => None,
+        };
+        let actions = self.parse_action_block()?;
+        Ok(Rule {
+            source: None,
+            every: Some(every),
+            condition,
+            actions,
+            line,
+            col,
+        })
+    }
+
     fn parse_rule(&mut self) -> Result<Rule, Diagnostic> {
         let (line, col) = self.here();
         self.expect_ident("on")?;
@@ -475,6 +543,18 @@ impl Parser {
             _ => None,
         };
 
+        let actions = self.parse_action_block()?;
+        Ok(Rule {
+            source: Some(source),
+            every: None,
+            condition,
+            actions,
+            line,
+            col,
+        })
+    }
+
+    fn parse_action_block(&mut self) -> Result<Vec<Action>, Diagnostic> {
         self.expect_punct('{')?;
         let mut actions = Vec::new();
         loop {
@@ -487,14 +567,7 @@ impl Parser {
             actions.push(self.parse_action()?);
             self.eat_punct(',');
         }
-
-        Ok(Rule {
-            source,
-            condition,
-            actions,
-            line,
-            col,
-        })
+        Ok(actions)
     }
 
     fn parse_action(&mut self) -> Result<Action, Diagnostic> {
@@ -637,6 +710,13 @@ impl Parser {
                 }
                 if name == "i" {
                     return Ok(Expr::Index);
+                }
+                // A signal is written `weather.wind`, so a dotted name has to
+                // survive the expression parser as one name.
+                let mut name = name;
+                while self.eat_punct('.') {
+                    name.push('.');
+                    name.push_str(&self.take_ident()?);
                 }
                 Ok(Expr::Name(name))
             }

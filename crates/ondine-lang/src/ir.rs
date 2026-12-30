@@ -285,14 +285,14 @@ impl Ease {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ActionKind {
     Push {
-        value: f64,
+        value: Value,
         decay_s: f64,
         ease: Ease,
     },
-    Hold(f64),
+    Hold(Value),
     Release,
 }
 
@@ -314,7 +314,75 @@ pub enum Target {
     Bolt,
 }
 
+/// A value a rule hands to a channel. A literal is settled at build time; a
+/// formula over signals and `let` bindings is recomputed at every tick, which
+/// is what lets wind drive an amount continuously instead of in steps.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Fixed(f64),
+    Formula(Formula),
+}
+
+impl Value {
+    pub fn fixed(&self) -> Option<f64> {
+        match self {
+            Value::Fixed(value) => Some(*value),
+            Value::Formula(_) => None,
+        }
+    }
+}
+
+impl From<f64> for Value {
+    fn from(value: f64) -> Self {
+        Value::Fixed(value)
+    }
+}
+
+/// An expression the daemon evaluates each tick: a signal, a `let` binding, or
+/// arithmetic and functions over the two.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Formula {
+    Lit(f64),
+    Signal(SignalId),
+    Let(String),
+    Neg(Box<Formula>),
+    Binary(crate::ast::Op, Box<Formula>, Box<Formula>),
+    Call(String, Vec<Formula>),
+}
+
+/// The functions a formula may call. Shared with the build-time evaluator so a
+/// constant and a live value cannot disagree.
+pub fn call(name: &str, args: &[f64]) -> Option<f64> {
+    let n = args.len();
+    Some(match name {
+        "abs" if n == 1 => args[0].abs(),
+        "min" if n == 2 => args[0].min(args[1]),
+        "max" if n == 2 => args[0].max(args[1]),
+        "pow" if n == 2 => args[0].powf(args[1]),
+        "floor" if n == 1 => args[0].floor(),
+        "clamp" if n == 3 => args[0].clamp(args[1], args[2]),
+        "lerp" if n == 3 => args[0] + (args[1] - args[0]) * args[2],
+        "smoothstep" if n == 3 => {
+            let t = ((args[2] - args[0]) / (args[1] - args[0])).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        }
+        _ => return None,
+    })
+}
+
+/// How often, or on what, a rule runs.
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Trigger {
+    /// A signal crossing a threshold, on the rising edge.
+    Signal {
+        source: SignalId,
+        condition: Option<(CmpOp, f64)>,
+    },
+    /// A period, measured in seconds of running time.
+    Every { period_s: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct CompiledAction {
     pub target: Target,
     pub channel: Channel,
@@ -323,13 +391,15 @@ pub struct CompiledAction {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledRule {
-    pub source: SignalId,
-    pub condition: Option<(CmpOp, f64)>,
+    pub trigger: Trigger,
     pub actions: Vec<CompiledAction>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Program {
+    /// `let` bindings, already in the order they were written: a binding may
+    /// only name an earlier one, so one pass evaluates the lot.
+    pub lets: Vec<(String, Formula)>,
     pub rules: Vec<CompiledRule>,
 }
 

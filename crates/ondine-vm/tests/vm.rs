@@ -1,5 +1,5 @@
 use ondine_lang::ir::{
-    ActionKind, Channel, CompiledAction, CompiledRule, Ease, Program, SignalId, Target,
+    ActionKind, Channel, CompiledAction, CompiledRule, Ease, Program, SignalId, Target, Trigger,
 };
 use ondine_vm::{SignalValues, Vm};
 
@@ -8,7 +8,7 @@ fn pulse(value: f64, decay_s: f64, ease: Ease) -> CompiledAction {
         target: Target::Strands,
         channel: Channel::Energy,
         kind: ActionKind::Push {
-            value,
+            value: value.into(),
             decay_s,
             ease,
         },
@@ -17,14 +17,19 @@ fn pulse(value: f64, decay_s: f64, ease: Ease) -> CompiledAction {
 
 fn rule(source: SignalId, threshold: Option<f64>, actions: Vec<CompiledAction>) -> CompiledRule {
     CompiledRule {
-        source,
-        condition: threshold.map(|t| (ondine_lang::ast::CmpOp::Gt, t)),
+        trigger: Trigger::Signal {
+            source,
+            condition: threshold.map(|t| (ondine_lang::ast::CmpOp::Gt, t)),
+        },
         actions,
     }
 }
 
 fn program(rules: Vec<CompiledRule>) -> Program {
-    Program { rules }
+    Program {
+        lets: Vec::new(),
+        rules,
+    }
 }
 
 fn signals(cpu: f64, ram: f64) -> SignalValues {
@@ -115,7 +120,7 @@ fn hold_overrides_pulse() {
             vec![CompiledAction {
                 target: Target::Strands,
                 channel: Channel::Energy,
-                kind: ActionKind::Hold(0.6),
+                kind: ActionKind::Hold(0.6.into()),
             }],
         ),
     ]));
@@ -139,7 +144,7 @@ fn release_clears_channel() {
             vec![CompiledAction {
                 target: Target::Strands,
                 channel: Channel::Energy,
-                kind: ActionKind::Hold(0.6),
+                kind: ActionKind::Hold(0.6.into()),
             }],
         ),
         rule(
@@ -169,13 +174,15 @@ fn snapshot_has_six_channels() {
 #[test]
 fn spread_channel_is_independent() {
     let mut vm = Vm::new(program(vec![CompiledRule {
-        source: SignalId::CpuLoad,
-        condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
+        trigger: Trigger::Signal {
+            source: SignalId::CpuLoad,
+            condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
+        },
         actions: vec![CompiledAction {
             target: Target::Strands,
             channel: Channel::Spread,
             kind: ActionKind::Push {
-                value: 0.3,
+                value: 0.3.into(),
                 decay_s: 1.0,
                 ease: Ease::Linear,
             },
@@ -199,4 +206,70 @@ fn phase_advances_with_spin() {
         (delta - std::f64::consts::FRAC_PI_2).abs() < 1e-6,
         "{delta}"
     );
+}
+
+#[test]
+fn a_live_value_follows_the_signal_it_names() {
+    // `hold(weather.wind * 2)` has to move with the wind, not freeze at the
+    // value it happened to have when the rule fired.
+    let program = Program {
+        lets: vec![(
+            "gust".to_string(),
+            ondine_lang::ir::Formula::Binary(
+                ondine_lang::ast::Op::Mul,
+                Box::new(ondine_lang::ir::Formula::Signal(SignalId::WeatherWind)),
+                Box::new(ondine_lang::ir::Formula::Lit(2.0)),
+            ),
+        )],
+        rules: vec![CompiledRule {
+            trigger: Trigger::Signal {
+                source: SignalId::CpuLoad,
+                condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
+            },
+            actions: vec![CompiledAction {
+                target: Target::Strands,
+                channel: Channel::Reach,
+                kind: ActionKind::Hold(ondine_lang::ir::Value::Formula(
+                    ondine_lang::ir::Formula::Let("gust".to_string()),
+                )),
+            }],
+        }],
+    };
+    let mut vm = Vm::new(program);
+    let mut signals = SignalValues::default();
+    signals.set(SignalId::CpuLoad, 1.0);
+    signals.set(SignalId::WeatherWind, 0.25);
+    vm.step(&signals, 0.0);
+    assert!((vm.snapshot()[Channel::Reach.index()] - 0.5).abs() < 1e-9);
+
+    signals.set(SignalId::WeatherWind, 0.5);
+    vm.step(&signals, 0.1);
+    assert!((vm.snapshot()[Channel::Reach.index()] - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn every_fires_on_its_period_and_only_once_per_period() {
+    let mut pulses = 0;
+    let program = Program {
+        lets: Vec::new(),
+        rules: vec![CompiledRule {
+            trigger: Trigger::Every { period_s: 2.0 },
+            actions: vec![pulse(0.5, 0.5, Ease::Linear)],
+        }],
+    };
+    let mut vm = Vm::new(program);
+    let signals = SignalValues::default();
+    let mut last = 0.0;
+    for step in 0..120 {
+        let now = step as f64 * (1.0 / 30.0);
+        vm.step(&signals, now);
+        let energy = vm.snapshot()[Channel::Energy.index()];
+        if energy > 0.0 && last == 0.0 {
+            pulses += 1;
+        }
+        last = energy;
+    }
+    // Four seconds of clock at a two second period: the first fire, then one
+    // at 2 s. Every rule fires as soon as it can, so a scene is alive at once.
+    assert_eq!(pulses, 2, "fired {pulses} times in 4 s");
 }

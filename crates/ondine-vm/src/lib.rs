@@ -1,4 +1,4 @@
-use ondine_lang::ir::{ActionKind, Channel, Ease, Program, SignalId};
+use ondine_lang::ir::{ActionKind, Channel, Ease, Formula, Program, SignalId, Trigger, Value};
 
 const TAU: f64 = std::f64::consts::TAU;
 
@@ -22,13 +22,19 @@ impl SignalValues {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct Envelope {
     amplitude: f64,
     decay_s: f64,
     ease: Ease,
     started: Option<f64>,
     hold: Option<f64>,
+    /// A value that is recomputed every tick instead of latched: `hold(wind)`
+    /// is a mapping, not a snapshot of the wind at the moment it fired.
+    live: Option<Formula>,
+    /// True when the live value pins the channel instead of setting the height
+    /// of a pulse.
+    live_hold: bool,
 }
 
 impl Default for Envelope {
@@ -39,6 +45,8 @@ impl Default for Envelope {
             ease: Ease::Linear,
             started: None,
             hold: None,
+            live: None,
+            live_hold: false,
         }
     }
 }
@@ -81,6 +89,20 @@ impl Envelope {
     fn release(&mut self) {
         self.hold = None;
         self.started = None;
+        self.live = None;
+    }
+
+    /// Re-evaluates a live value: the pulse height, or the pinned channel.
+    fn track(&mut self, formula: Option<&Formula>, signals: &SignalValues, lets: &[(String, f64)]) {
+        let Some(formula) = formula else {
+            return;
+        };
+        let value = evaluate(formula, signals, lets);
+        if self.live_hold {
+            self.hold = Some(value);
+        } else if self.started.is_some() {
+            self.amplitude = value;
+        }
     }
 }
 
@@ -89,6 +111,8 @@ pub struct Vm {
     program: Program,
     envelopes: [Envelope; 6],
     previous: [f64; SignalId::COUNT],
+    /// When each `every` rule runs next, aligned with `program.rules`.
+    every_due: Vec<f64>,
     now: f64,
     phase: f64,
     spin_hz: f64,
@@ -98,10 +122,19 @@ pub struct Vm {
 
 impl Vm {
     pub fn new(program: Program) -> Self {
+        let every_due = program
+            .rules
+            .iter()
+            .map(|rule| match rule.trigger {
+                Trigger::Every { .. } => 0.0,
+                Trigger::Signal { .. } => f64::INFINITY,
+            })
+            .collect();
         Self {
             program,
-            envelopes: [Envelope::default(); 6],
+            envelopes: std::array::from_fn(|_| Envelope::default()),
             previous: [0.0; SignalId::COUNT],
+            every_due,
             now: 0.0,
             phase: 0.0,
             spin_hz: 0.05,
@@ -147,28 +180,79 @@ impl Vm {
         self.now = now;
         self.phase = (self.phase + self.spin_hz * TAU * dt).rem_euclid(TAU);
 
-        for rule in &self.program.rules {
-            let value = signals.get(rule.source);
-            let previous = self.previous[rule.source.index()];
-            let triggered = match rule.condition {
-                Some((op, threshold)) => match op {
-                    ondine_lang::ast::CmpOp::Gt => value > threshold && previous <= threshold,
-                    ondine_lang::ast::CmpOp::Lt => value < threshold && previous >= threshold,
-                },
-                None => value > 0.0 && previous <= 0.0,
+        // `let` bindings are evaluated once per tick, in the order they were
+        // written, so a binding may name an earlier one.
+        let mut lets: Vec<(String, f64)> = Vec::with_capacity(self.program.lets.len());
+        for (name, formula) in &self.program.lets {
+            let value = evaluate(formula, signals, &lets);
+            lets.push((name.clone(), value));
+        }
+
+        for envelope in &mut self.envelopes {
+            let live = envelope.live.clone();
+            envelope.track(live.as_ref(), signals, &lets);
+        }
+
+        for (index, rule) in self.program.rules.iter().enumerate() {
+            let triggered = match rule.trigger {
+                Trigger::Signal { source, condition } => {
+                    let value = signals.get(source);
+                    let previous = self.previous[source.index()];
+                    match condition {
+                        Some((op, threshold)) => match op {
+                            ondine_lang::ast::CmpOp::Gt => {
+                                value > threshold && previous <= threshold
+                            }
+                            ondine_lang::ast::CmpOp::Lt => {
+                                value < threshold && previous >= threshold
+                            }
+                        },
+                        None => value > 0.0 && previous <= 0.0,
+                    }
+                }
+                Trigger::Every { period_s } => {
+                    if now >= self.every_due[index] {
+                        // Step by whole periods so a long stall does not queue
+                        // up a burst of pulses when the machine wakes.
+                        let mut due = self.every_due[index] + period_s;
+                        while due <= now {
+                            due += period_s;
+                        }
+                        self.every_due[index] = due;
+                        true
+                    } else {
+                        false
+                    }
+                }
             };
             if !triggered {
                 continue;
             }
             for action in &rule.actions {
                 let envelope = &mut self.envelopes[action.channel.index()];
-                match action.kind {
+                match &action.kind {
                     ActionKind::Push {
                         value,
                         decay_s,
                         ease,
-                    } => envelope.push(value, decay_s, ease, now),
-                    ActionKind::Hold(value) => envelope.hold(value),
+                    } => {
+                        envelope.live = match value {
+                            Value::Formula(formula) => Some(formula.clone()),
+                            Value::Fixed(_) => None,
+                        };
+                        envelope.live_hold = false;
+                        let height = evaluate_value(value, signals, &lets);
+                        envelope.push(height, *decay_s, *ease, now);
+                    }
+                    ActionKind::Hold(value) => {
+                        envelope.live = match value {
+                            Value::Formula(formula) => Some(formula.clone()),
+                            Value::Fixed(_) => None,
+                        };
+                        envelope.live_hold = true;
+                        let pinned = evaluate_value(value, signals, &lets);
+                        envelope.hold(pinned);
+                    }
                     ActionKind::Release => envelope.release(),
                 }
             }
@@ -176,6 +260,43 @@ impl Vm {
 
         for signal in SignalId::ALL {
             self.previous[signal.index()] = signals.get(signal);
+        }
+    }
+}
+
+fn evaluate_value(value: &Value, signals: &SignalValues, lets: &[(String, f64)]) -> f64 {
+    match value {
+        Value::Fixed(number) => *number,
+        Value::Formula(formula) => evaluate(formula, signals, lets),
+    }
+}
+
+fn evaluate(formula: &Formula, signals: &SignalValues, lets: &[(String, f64)]) -> f64 {
+    match formula {
+        Formula::Lit(number) => *number,
+        Formula::Signal(signal) => signals.get(*signal),
+        Formula::Let(name) => lets
+            .iter()
+            .find(|(bound, _)| bound == name)
+            .map(|(_, value)| *value)
+            .unwrap_or(0.0),
+        Formula::Neg(inner) => -evaluate(inner, signals, lets),
+        Formula::Binary(op, left, right) => {
+            let left = evaluate(left, signals, lets);
+            let right = evaluate(right, signals, lets);
+            match op {
+                ondine_lang::ast::Op::Add => left + right,
+                ondine_lang::ast::Op::Sub => left - right,
+                ondine_lang::ast::Op::Mul => left * right,
+                ondine_lang::ast::Op::Div => left / right,
+            }
+        }
+        Formula::Call(name, args) => {
+            let values: Vec<f64> = args
+                .iter()
+                .map(|arg| evaluate(arg, signals, lets))
+                .collect();
+            ondine_lang::ir::call(name, &values).unwrap_or(0.0)
         }
     }
 }

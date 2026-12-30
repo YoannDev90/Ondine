@@ -17,6 +17,10 @@ scene "t" {
 }
 "##;
 
+fn scaffold(extra: &str) -> String {
+    format!("{BASE}{extra}")
+}
+
 fn checked(extra: &str) -> Result<ondine_lang::ir::CheckedScene, String> {
     let src = format!("{BASE}{extra}");
     let scene = parse(&src).map_err(|e| e.to_string())?;
@@ -134,9 +138,12 @@ fn compiles_pulse_rule_to_spread_channel() {
     assert_eq!(scene.program.rules.len(), 1);
     let rule = &scene.program.rules[0];
     assert_eq!(rule.actions[0].channel, ondine_lang::ir::Channel::Energy);
-    match rule.actions[0].kind {
+    match &rule.actions[0].kind {
         ondine_lang::ir::ActionKind::Push { value, decay_s, .. } => {
-            assert!((value - 0.15).abs() < 1e-12);
+            assert!(
+                value.fixed().is_some_and(|v| (v - 0.15).abs() < 1e-12),
+                "{value:?}"
+            );
             assert!((decay_s - 0.48).abs() < 1e-12);
         }
         ref other => panic!("expected push, got {other:?}"),
@@ -244,4 +251,91 @@ scene "all" {{
         checked.program.rules.len(),
         ondine_lang::ir::SignalId::COUNT
     );
+}
+
+#[test]
+fn a_let_turns_a_signal_into_a_live_value() {
+    let scene =
+        checked("\n  let gust = weather.wind * 1.5\n  on weather.wind > 0.2 { s.lean(gust) }")
+            .expect("valid scene");
+    assert_eq!(scene.program.lets.len(), 1);
+    assert_eq!(scene.program.lets[0].0, "gust");
+    match &scene.program.rules[0].actions[0].kind {
+        ondine_lang::ir::ActionKind::Push { value, .. } => {
+            assert!(
+                value.fixed().is_none(),
+                "a signal-backed value stays live: {value:?}"
+            );
+        }
+        other => panic!("expected push, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_constant_expression_stays_fixed() {
+    let scene = checked("\n  on cpu.load > 0.5 { s.pulse(lerp(0.1, 0.3, 0.5)) }").expect("valid");
+    match &scene.program.rules[0].actions[0].kind {
+        ondine_lang::ir::ActionKind::Push { value, .. } => {
+            assert!(
+                value.fixed().is_some_and(|v| (v - 0.2).abs() < 1e-12),
+                "{value:?}"
+            );
+        }
+        other => panic!("expected push, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_let_cannot_name_itself_or_a_later_one() {
+    let errors = check(
+        &parse(&scaffold(
+            "\n  let a = b + 1\n  let b = 0.5\n  on cpu.load > 0.5 { s.pulse(a) }",
+        ))
+        .unwrap(),
+    )
+    .expect_err("forward reference");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("unknown name 'b'"), "{text}");
+}
+
+#[test]
+fn a_let_cannot_take_a_signal_name() {
+    let errors = check(
+        &parse(&scaffold(
+            "\n  let cpu.load = 0.5\n  on cpu.load > 0.5 { s.pulse(0.2) }",
+        ))
+        .unwrap(),
+    )
+    .expect_err("shadowing a signal");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("cannot be a let name"), "{text}");
+}
+
+#[test]
+fn every_compiles_to_a_period() {
+    let scene = checked("\n  every 30s { s.pulse(0.2, over: 2s) }").expect("valid scene");
+    assert_eq!(
+        scene.program.rules[0].trigger,
+        ondine_lang::ir::Trigger::Every { period_s: 30.0 }
+    );
+}
+
+#[test]
+fn every_refuses_a_threshold() {
+    let errors = check(&parse(&scaffold("\n  every 30s > 0.5 { s.pulse(0.2) }")).unwrap())
+        .expect_err("threshold on a clock");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("takes no threshold"), "{text}");
 }
