@@ -72,10 +72,20 @@ pub enum SignalId {
     WeatherSoon,
     MoonPhase,
     MoonHeight,
+    MoonAzimuth,
+    TimeSeason,
+    WeatherHumidity,
+    WeatherPressure,
+    WeatherGust,
+    WeatherSnow,
+    WeatherCode,
+    IdleSeconds,
+    ScreenLocked,
+    PowerSaving,
 }
 
 impl SignalId {
-    pub const ALL: [SignalId; 27] = [
+    pub const ALL: [SignalId; 37] = [
         SignalId::CpuLoad,
         SignalId::CpuTemp,
         SignalId::RamUsed,
@@ -103,6 +113,16 @@ impl SignalId {
         SignalId::WeatherSoon,
         SignalId::MoonPhase,
         SignalId::MoonHeight,
+        SignalId::MoonAzimuth,
+        SignalId::TimeSeason,
+        SignalId::WeatherHumidity,
+        SignalId::WeatherPressure,
+        SignalId::WeatherGust,
+        SignalId::WeatherSnow,
+        SignalId::WeatherCode,
+        SignalId::IdleSeconds,
+        SignalId::ScreenLocked,
+        SignalId::PowerSaving,
     ];
 
     pub const COUNT: usize = Self::ALL.len();
@@ -136,6 +156,16 @@ impl SignalId {
             SignalId::WeatherSoon => 24,
             SignalId::MoonPhase => 25,
             SignalId::MoonHeight => 26,
+            SignalId::MoonAzimuth => 27,
+            SignalId::TimeSeason => 28,
+            SignalId::WeatherHumidity => 29,
+            SignalId::WeatherPressure => 30,
+            SignalId::WeatherGust => 31,
+            SignalId::WeatherSnow => 32,
+            SignalId::WeatherCode => 33,
+            SignalId::IdleSeconds => 34,
+            SignalId::ScreenLocked => 35,
+            SignalId::PowerSaving => 36,
         }
     }
 
@@ -168,6 +198,16 @@ impl SignalId {
             SignalId::WeatherSoon => "weather.soon",
             SignalId::MoonPhase => "moon.phase",
             SignalId::MoonHeight => "moon.height",
+            SignalId::MoonAzimuth => "moon.azimuth",
+            SignalId::TimeSeason => "time.season",
+            SignalId::WeatherHumidity => "weather.humidity",
+            SignalId::WeatherPressure => "weather.pressure",
+            SignalId::WeatherGust => "weather.gust",
+            SignalId::WeatherSnow => "weather.snow",
+            SignalId::WeatherCode => "weather.code",
+            SignalId::IdleSeconds => "idle.seconds",
+            SignalId::ScreenLocked => "screen.locked",
+            SignalId::PowerSaving => "power.saving",
         }
     }
 
@@ -201,6 +241,18 @@ impl SignalId {
             SignalId::WeatherSoon => "0..1 rain due within three hours, weather cache",
             SignalId::MoonPhase => "0 new moon, 0.5 half, 1 full",
             SignalId::MoonHeight => "0..1 elevation of the moon, 0 below the horizon",
+            SignalId::MoonAzimuth => "0..1 of the moon's arc, 0.5 at the top",
+            SignalId::TimeSeason => "0..1 of the year from the December solstice",
+            SignalId::WeatherHumidity => "0..1 relative humidity, weather cache",
+            SignalId::WeatherPressure => "0..1, 970..1040 hPa, weather cache",
+            SignalId::WeatherGust => "0..1, 0..100 km/h gust, weather cache",
+            SignalId::WeatherSnow => "0..1 snowfall, 5 cm/h maps to 1, weather cache",
+            SignalId::WeatherCode => {
+                "WMO weather code, /100 so rain reads 0.6..0.7 and snow 0.7..0.8"
+            }
+            SignalId::IdleSeconds => "0..1, 0..30 min without input, screensaver over D-Bus",
+            SignalId::ScreenLocked => "1 while the session is locked, logind or screensaver",
+            SignalId::PowerSaving => "1 while running on battery, power_supply",
         }
     }
 

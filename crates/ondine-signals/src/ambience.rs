@@ -42,6 +42,15 @@ pub struct Weather {
     /// Rain still to come: what makes a scene darken before the shower
     /// arrives instead of after.
     pub soon: f64,
+    pub humidity: f64,
+    /// Falling pressure is the oldest storm warning there is.
+    pub pressure: f64,
+    /// Gusts run ahead of the mean wind, and that is what a shower leans into.
+    pub gust: f64,
+    pub snow: f64,
+    /// The WMO code divided by a hundred, so `> 0.7` is snow and `> 0.6` is
+    /// rain: a scene tests one number instead of a table.
+    pub code: f64,
 }
 
 pub fn config_path() -> PathBuf {
@@ -110,6 +119,11 @@ pub fn read_weather(path: &Path, now: u64) -> Option<Weather> {
         temp: scale("temp_c", -20.0, 40.0),
         rain: scale("rain_mm", 0.0, 10.0),
         soon: scale("rain_soon_mm", 0.0, 10.0),
+        humidity: scale("humidity_pct", 0.0, 100.0),
+        pressure: scale("pressure_hpa", 970.0, 1040.0),
+        gust: scale("gust_kmh", 0.0, 100.0),
+        snow: scale("snow_cm", 0.0, 5.0),
+        code: scale("code", 0.0, 100.0),
     })
 }
 
@@ -155,6 +169,14 @@ pub fn sun(place: Place, tm: &libc::tm) -> Sun {
         azimuth,
         phase: ((sin_elevation + 0.18) / 0.30).clamp(0.0, 1.0),
     }
+}
+
+/// Where the year stands: `0` at the December solstice, `0.25` at the March
+/// equinox, `0.5` at the June solstice and `0.75` at the September equinox.
+/// Only the day of the year matters, so no place is needed.
+pub fn season(tm: &libc::tm) -> f64 {
+    // Day 354 is 21 December, the solstice; the tropical year sets the scale.
+    (tm.tm_yday as f64 - 354.0).rem_euclid(365.2422) / 365.2422
 }
 
 /// The moon over `place` at the broken-down local time in `tm`.
@@ -367,5 +389,45 @@ mod tests {
             None,
             "an old reading is dropped"
         );
+    }
+
+    #[test]
+    fn the_year_turns_from_the_december_solstice() {
+        // 21 December is the solstice, 20 March the equinox, 21 June the other
+        // solstice. A season has to land on each of them in turn.
+        assert!(
+            (season(&tm(354, 12)) - 0.0).abs() < 0.02 || (season(&tm(354, 12)) - 1.0).abs() < 0.02
+        );
+        let spring = season(&tm(78, 12));
+        assert!((spring - 0.25).abs() < 0.03, "March equinox reads {spring}");
+        let summer = season(&tm(171, 12));
+        assert!((summer - 0.5).abs() < 0.03, "June solstice reads {summer}");
+        let autumn = season(&tm(265, 12));
+        assert!(
+            (autumn - 0.75).abs() < 0.03,
+            "September equinox reads {autumn}"
+        );
+    }
+
+    #[test]
+    fn a_weather_cache_with_the_new_fields_reads_them() {
+        let path = std::env::temp_dir().join(format!("ondine-weather-{}", std::process::id()));
+        std::fs::write(
+            &path,
+            "fetched = 1000\nwind_kmh = 25\ngust_kmh = 50\nhumidity_pct = 80\n\
+             pressure_hpa = 1005\nsnow_cm = 2.5\ncode = 71\n",
+        )
+        .expect("write");
+        let weather = read_weather(&path, 1000).expect("reads");
+        assert!((weather.gust - 0.5).abs() < 1e-9, "{}", weather.gust);
+        assert!((weather.humidity - 0.8).abs() < 1e-9);
+        assert!(
+            (weather.pressure - 0.5).abs() < 1e-9,
+            "{}",
+            weather.pressure
+        );
+        assert!((weather.snow - 0.5).abs() < 1e-9);
+        assert!((weather.code - 0.71).abs() < 1e-9);
+        let _ = std::fs::remove_file(&path);
     }
 }

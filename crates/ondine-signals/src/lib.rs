@@ -5,6 +5,7 @@
 //! synthetic samples. All continuous signals are normalised to `0..1`.
 
 pub mod ambience;
+pub mod session;
 
 use ondine_lang::ir::SignalId;
 use ondine_vm::SignalValues;
@@ -367,6 +368,9 @@ pub struct Sampler {
     place: Option<ambience::Place>,
     place_read: bool,
     weather: Option<(Instant, Option<ambience::Weather>)>,
+    idle: Option<(Instant, Option<f64>)>,
+    locked: Option<(Instant, Option<bool>)>,
+    on_battery: Option<(Instant, Option<bool>)>,
 }
 
 /// How often the weather cache is re-read: the fetcher writes it on its own
@@ -386,6 +390,9 @@ impl Sampler {
             place: None,
             place_read: false,
             weather: None,
+            idle: None,
+            locked: None,
+            on_battery: None,
         }
     }
 
@@ -444,6 +451,19 @@ impl Sampler {
             values.set(SignalId::BatteryCharging, charging);
         }
 
+        if let Some(on_battery) = self.on_battery() {
+            values.set(SignalId::PowerSaving, if on_battery { 1.0 } else { 0.0 });
+        }
+        if let Some(idle) = self.idle_seconds() {
+            values.set(
+                SignalId::IdleSeconds,
+                (idle / session::IDLE_FULL_SECONDS).clamp(0.0, 1.0),
+            );
+        }
+        if let Some(locked) = self.locked() {
+            values.set(SignalId::ScreenLocked, if locked { 1.0 } else { 0.0 });
+        }
+
         if let Some(level) = self.audio_volume() {
             values.set(SignalId::AudioVolume, level);
         }
@@ -460,6 +480,7 @@ impl Sampler {
             let seconds =
                 broken.tm_hour as f64 * 3600.0 + broken.tm_min as f64 * 60.0 + broken.tm_sec as f64;
             values.set(SignalId::TimeDay, day_fraction(seconds));
+            values.set(SignalId::TimeSeason, ambience::season(&broken));
 
             if let Some(place) = self.place() {
                 let sun = ambience::sun(place, &broken);
@@ -469,6 +490,7 @@ impl Sampler {
                 let moon = ambience::moon(place, &broken);
                 values.set(SignalId::MoonHeight, moon.height);
                 values.set(SignalId::MoonPhase, moon.phase);
+                values.set(SignalId::MoonAzimuth, moon.azimuth);
             }
 
             if let Some(weather) = self.weather(now) {
@@ -477,6 +499,11 @@ impl Sampler {
                 values.set(SignalId::WeatherTemp, weather.temp);
                 values.set(SignalId::WeatherRain, weather.rain);
                 values.set(SignalId::WeatherSoon, weather.soon);
+                values.set(SignalId::WeatherHumidity, weather.humidity);
+                values.set(SignalId::WeatherPressure, weather.pressure);
+                values.set(SignalId::WeatherGust, weather.gust);
+                values.set(SignalId::WeatherSnow, weather.snow);
+                values.set(SignalId::WeatherCode, weather.code);
             }
         }
 
@@ -510,6 +537,43 @@ impl Sampler {
     }
 
     /// `wpctl` forks, so it is asked at most once a second.
+    /// The screensaver answers in milliseconds and forks to do it, so it is
+    /// asked twice a second at most.
+    fn idle_seconds(&mut self) -> Option<f64> {
+        if let Some((at, value)) = self.idle {
+            if at.elapsed().as_secs_f64() < 0.5 {
+                return value;
+            }
+        }
+        let value = session::read_idle_seconds();
+        self.idle = Some((Instant::now(), value));
+        value
+    }
+
+    /// The lock state changes rarely: once every two seconds is plenty.
+    fn locked(&mut self) -> Option<bool> {
+        if let Some((at, value)) = self.locked {
+            if at.elapsed().as_secs_f64() < 2.0 {
+                return value;
+            }
+        }
+        let value = session::read_locked();
+        self.locked = Some((Instant::now(), value));
+        value
+    }
+
+    /// Which way the power is flowing barely moves: ten seconds is generous.
+    fn on_battery(&mut self) -> Option<bool> {
+        if let Some((at, value)) = self.on_battery {
+            if at.elapsed().as_secs_f64() < 10.0 {
+                return value;
+            }
+        }
+        let value = session::read_on_battery(Path::new("/sys/class/power_supply"));
+        self.on_battery = Some((Instant::now(), value));
+        value
+    }
+
     fn audio_volume(&mut self) -> Option<f64> {
         if let Some((at, value)) = self.audio {
             if at.elapsed().as_secs_f64() < 1.0 {

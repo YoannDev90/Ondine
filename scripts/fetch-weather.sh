@@ -29,8 +29,8 @@ fi
 url="https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude"
 # `current` is what the sky is doing; `hourly` is what it is about to do, so a
 # scene can darken before the shower instead of after it.
-url="$url&current=wind_speed_10m,cloud_cover,temperature_2m,precipitation"
-url="$url&hourly=precipitation&forecast_days=1"
+url="$url&current=wind_speed_10m,wind_gusts_10m,cloud_cover,temperature_2m,precipitation,relative_humidity_2m,surface_pressure,weather_code"
+url="$url&hourly=precipitation,snowfall&forecast_days=1"
 
 weather=$(curl -fsS --max-time 20 "$url") || {
     echo "the weather service did not answer; keeping the old cache" >&2
@@ -53,12 +53,17 @@ print("# written by scripts/fetch-weather.sh")
 print(f"fetched = {int(time.time())}")
 for key, field in (
     ("wind_kmh", "wind_speed_10m"),
+    ("gust_kmh", "wind_gusts_10m"),
     ("cloud_pct", "cloud_cover"),
     ("temp_c", "temperature_2m"),
     ("rain_mm", "precipitation"),
+    ("humidity_pct", "relative_humidity_2m"),
+    ("pressure_hpa", "surface_pressure"),
+    ("code", "weather_code"),
 ):
-    print("%s = %s" % (key, current[field]))
+    print("%s = %s" % (key, current.get(field, 0)))
 print("rain_soon_mm = %s" % soon)
+print("snow_cm = %s" % max(hourly["snowfall"][start:start + 4] or [0.0]))
 ' > "$cache.new"
 
 mv "$cache.new" "$cache"
