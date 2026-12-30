@@ -1,4 +1,4 @@
-use crate::ast::Rgba;
+use crate::ast::{Modifier, Rgba};
 use crate::ir::{Channel, CheckedScene, Target};
 use std::fmt::Write;
 
@@ -202,6 +202,45 @@ vec3 stars(vec3 bg, vec2 px, float unit, vec3 react) {
     alpha *= clamp(1.0 + react.y, 0.0, 2.5);
     vec3 tint = STAR_COLOR.rgb * (1.0 - 0.5 * clamp(react.z, 0.0, 2.0));
     return mix(bg, tint, clamp(alpha, 0.0, 1.0));
+}
+";
+
+/// The folds that repeat, mirror or wrap the frame. Each one maps the sampling
+/// coordinate onto the part of the frame it wants read, so a scene pays for a
+/// fold only when it asks for one and every layer sees the folded frame.
+const FOLDS: &str = "
+vec2 fold_mirror(vec2 p, vec2 axes) {
+    vec2 half_res = ubuf.u_res * 0.5;
+    vec2 q = mod(p, ubuf.u_res);
+    return mix(p, half_res - abs(q - half_res), axes);
+}
+
+vec2 fold_tile(vec2 p, float n) {
+    vec2 size = ubuf.u_res / n;
+    return mod(p, size) * n;
+}
+
+vec2 fold_kaleidoscope(vec2 p, float n) {
+    vec2 c = CENTER * ubuf.u_res;
+    vec2 d = p - c;
+    float seg = 6.28318530718 / n;
+    float a = abs(mod(atan(d.y, d.x), seg) - seg * 0.5);
+    return c + vec2(cos(a), sin(a)) * length(d);
+}
+
+// Reads the frame as (angle, radius): horizontal lines come out as rings and
+// vertical lines as spokes.
+vec2 fold_polar(vec2 p) {
+    vec2 c = CENTER * ubuf.u_res;
+    vec2 d = p - c;
+    float half_h = max(ubuf.u_res.y * 0.5, 1.0);
+    float r = length(d) / half_h;
+    // A triangle wave of the angle, not the angle itself: the angle jumps from
+    // one turn to the next, and that jump is a hard seam across the frame. The
+    // fold turns it into a mirror, which reads as a symmetry.
+    float turn = atan(d.y, d.x) * 0.15915494;
+    float a = abs(fract(turn + 0.5) * 2.0 - 1.0);
+    return vec2(c.x + (a - 0.5) * ubuf.u_res.x, c.y + r * half_h);
 }
 ";
 
@@ -430,6 +469,9 @@ pub fn emit(scene: &CheckedScene) -> String {
     if scene.filaments.is_some() || scene.ripple.is_some() || scene.caustic.is_some() {
         out.push_str(NOISE);
     }
+    if !scene.modifiers.is_empty() {
+        out.push_str(FOLDS);
+    }
     if scene.caustic.is_some() {
         out.push_str(CAUSTIC);
     }
@@ -470,6 +512,21 @@ fn main_function(scene: &CheckedScene) -> String {
     let mut out = String::from("void main() {\n");
     out.push_str("    float unit = min(ubuf.u_res.x, ubuf.u_res.y);\n");
     out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
+    // The folds feed every layer the same frame, so the picture repeats as one
+    // piece instead of each layer drawing its own copy.
+    for modifier in &scene.modifiers {
+        let call = match modifier {
+            Modifier::Mirror { x, y } => format!(
+                "fold_mirror(px, vec2({}, {}))",
+                if *x { "1.0" } else { "0.0" },
+                if *y { "1.0" } else { "0.0" }
+            ),
+            Modifier::Tile(count) => format!("fold_tile(px, {count:.6})"),
+            Modifier::Kaleidoscope(count) => format!("fold_kaleidoscope(px, {count:.6})"),
+            Modifier::Polar => "fold_polar(px)".to_string(),
+        };
+        out.push_str(&format!("    px = {call};\n"));
+    }
 
     // Without a family the scene has no central motif: the luminous layers are
     // the whole picture.

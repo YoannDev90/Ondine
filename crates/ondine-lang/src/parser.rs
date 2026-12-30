@@ -1,4 +1,4 @@
-use crate::ast::{Action, CmpOp, Expr, Family, Layer, Op, Rgba, Rule, Scene};
+use crate::ast::{Action, CmpOp, Expr, Family, Layer, Modifier, Op, Rgba, Rule, Scene};
 use crate::error::Diagnostic;
 use crate::lexer::{tokenize, Spanned, Token};
 
@@ -25,6 +25,17 @@ impl Parser {
         match self.peek().map(|s| &s.token) {
             Some(Token::Ident(name)) => Some(name.as_str()),
             _ => None,
+        }
+    }
+
+    /// Take a bare word, the way `mirror: x` names its axes.
+    fn take_value_ident(&mut self) -> Result<String, Diagnostic> {
+        match self.peek_ident().map(|s| s.to_string()) {
+            Some(name) => {
+                self.pos += 1;
+                Ok(name)
+            }
+            None => Err(self.error("expected a word here")),
         }
     }
 
@@ -130,6 +141,7 @@ impl Parser {
         let mut stars = None;
         let mut ripple = None;
         let mut caustic = None;
+        let mut modifiers: Vec<Modifier> = Vec::new();
 
         loop {
             if self.eat_punct('}') {
@@ -196,6 +208,38 @@ impl Parser {
                         }
                         caustic = Some(self.parse_layer("caustic")?);
                     }
+                    "mirror" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        let axes = self.take_value_ident()?;
+                        let (x, y) = match axes.as_str() {
+                            "x" => (true, false),
+                            "y" => (false, true),
+                            "xy" | "both" => (true, true),
+                            other => {
+                                return Err(
+                                    self.error(format!("mirror takes x, y or xy, not '{other}'"))
+                                )
+                            }
+                        };
+                        modifiers.push(Modifier::Mirror { x, y });
+                    }
+                    "tile" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        let count = self.take_number()?;
+                        modifiers.push(Modifier::Tile(count));
+                    }
+                    "kaleidoscope" => {
+                        self.pos += 1;
+                        self.expect_punct(':')?;
+                        let count = self.take_number()?;
+                        modifiers.push(Modifier::Kaleidoscope(count));
+                    }
+                    "polar" => {
+                        self.pos += 1;
+                        modifiers.push(Modifier::Polar);
+                    }
                     "text" => return Err(self.error("text layers are not supported yet")),
                     other => {
                         return Err(self.error(format!("unexpected '{other}' in the scene body")))
@@ -236,6 +280,7 @@ impl Parser {
             stars,
             ripple,
             caustic,
+            modifiers,
             rules,
         })
     }

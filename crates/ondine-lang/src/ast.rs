@@ -124,6 +124,20 @@ pub struct Rule {
     pub col: u32,
 }
 
+/// A fold applied to the sampling coordinate before any layer reads it: the
+/// whole picture repeats, mirrors or wraps around the centre.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Modifier {
+    /// Reflect the frame into halves, on either axis.
+    Mirror { x: bool, y: bool },
+    /// Repeat the scene `n` times across the frame.
+    Tile(f64),
+    /// Fold the frame into `n` wedges around the centre.
+    Kaleidoscope(f64),
+    /// Read the frame as (angle, radius) instead of (x, y).
+    Polar,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scene {
     pub name: String,
@@ -135,5 +149,6 @@ pub struct Scene {
     pub stars: Option<Layer>,
     pub ripple: Option<Layer>,
     pub caustic: Option<Layer>,
+    pub modifiers: Vec<Modifier>,
     pub rules: Vec<Rule>,
 }

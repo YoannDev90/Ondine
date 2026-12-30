@@ -1,4 +1,4 @@
-use crate::ast::{self, CmpOp, Expr, Op, Rgba};
+use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, CausticTable, Channel, CheckedScene, CompiledAction, CompiledRule, Ease,
@@ -144,6 +144,8 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         }
     }
 
+    check_modifiers(&scene.modifiers, &mut errors);
+
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
         return Err(errors);
@@ -159,6 +161,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         stars,
         ripple,
         caustic,
+        modifiers: scene.modifiers.clone(),
         program,
     })
 }
@@ -336,6 +339,39 @@ fn check_filaments(
         return Err(errors);
     }
     Ok(table)
+}
+
+/// The folds are cheap to apply and expensive to get wrong: a tile of zero
+/// repeats nothing, and a kaleidoscope of one wedge splits the frame.
+fn check_modifiers(modifiers: &[Modifier], errors: &mut Vec<Diagnostic>) {
+    let mut seen: Vec<&str> = Vec::new();
+    for modifier in modifiers {
+        let name = match modifier {
+            Modifier::Mirror { .. } => "mirror",
+            Modifier::Tile(_) => "tile",
+            Modifier::Kaleidoscope(_) => "kaleidoscope",
+            Modifier::Polar => "polar",
+        };
+        match modifier {
+            Modifier::Tile(count) if !(1.0..=8.0).contains(count) => errors.push(Diagnostic::new(
+                1,
+                1,
+                "tile must be between 1 and 8 repeats",
+            )),
+            Modifier::Kaleidoscope(count) if !(2.0..=24.0).contains(count) => errors.push(
+                Diagnostic::new(1, 1, "kaleidoscope takes between 2 and 24 wedges"),
+            ),
+            _ => {}
+        }
+        if seen.contains(&name) {
+            errors.push(Diagnostic::new(
+                1,
+                1,
+                format!("the {name} fold is applied twice"),
+            ));
+        }
+        seen.push(name);
+    }
 }
 
 fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Diagnostic>> {
