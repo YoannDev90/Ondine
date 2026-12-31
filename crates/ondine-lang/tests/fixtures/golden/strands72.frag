@@ -14,6 +14,8 @@ layout(std140, binding = 0) uniform buf {
     float u_chan3;
     float u_chan4;
     float u_chan5;
+    float u_moon_phase;
+    float u_moon_height;
 } ubuf;
 
 const int COUNT = 72;

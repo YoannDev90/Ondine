@@ -1189,7 +1189,7 @@ pub const RECIPES: &[Recipe] = &[
     },
     Recipe {
         name: "gloaming",
-        summary: "two quiet curtains, dune hills, and a low moon under the last light",
+        summary: "two quiet curtains, dune hills, and the real moon under the last light",
         bars: None,
         lines: None,
         sky: Some("sparse"),
@@ -1199,7 +1199,7 @@ pub const RECIPES: &[Recipe] = &[
         crystal: None,
         ocean: None,
         aurora: Some("quiet"),
-        moon: Some("low"),
+        moon: Some("live"),
         precip: None,
         ridge: Some("dunes"),
         bolt: None,
@@ -2239,7 +2239,7 @@ pub const OCEANS: [Oceans; 4] = [
     },
 ];
 
-pub const MOONS: [Moons; 4] = [
+pub const MOONS: [Moons; 5] = [
     Moons {
         name: "crescent",
         summary: "a thin lit limb, high and to the left",
@@ -2290,6 +2290,19 @@ pub const MOONS: [Moons; 4] = [
   halo:    0.70
   opacity: 0.92
   color:   palette[0.20]
+}",
+    },
+    Moons {
+        name: "live",
+        summary: "the real moon: where it stands tonight, wearing tonight's phase",
+        body: "moon as n {
+  x:       0.62
+  y:       live
+  size:    0.068
+  phase:   live
+  halo:    0.65
+  opacity: 0.95
+  color:   palette[0.02]
 }",
     },
 ];

@@ -784,8 +784,14 @@ pub struct MoonTable {
     pub y: f64,
     /// Radius, in fractions of the frame height.
     pub size: f64,
-    /// 0 new, 0.5 half, 1 full: the width of the lit limb.
+    /// 0 new, 0.5 half, 1 full: the width of the lit limb. Baked, unless
+    /// `live_phase` says the disc follows the real moon.
     pub phase: f64,
+    /// True when the scene wrote `phase: live`: the shader reads the daemon's
+    /// moon phase instead of this number.
+    pub live_phase: bool,
+    /// True when the scene wrote `y: live`: the disc rises and sets.
+    pub live_y: bool,
     /// Reach of the halo around the disc, 0 leaves the sky alone.
     pub halo: f64,
     pub opacity: f64,
@@ -799,6 +805,8 @@ impl Default for MoonTable {
             y: 0.22,
             size: 0.055,
             phase: 0.5,
+            live_phase: false,
+            live_y: false,
             halo: 0.45,
             opacity: 0.95,
             color: Rgba::new(0.94, 0.96, 0.99, 1.0),

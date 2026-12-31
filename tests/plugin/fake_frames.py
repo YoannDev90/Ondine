@@ -8,12 +8,13 @@ import sys
 import time
 
 MAGIC = 0x49444E4F
-SCHEMA = 1
+SCHEMA = 2
 CHANNELS = 6
+EXTRAS = 4
 
 
-def encode(time_s: float, values) -> bytes:
-    return struct.pack("<IHHd6f", MAGIC, SCHEMA, CHANNELS, time_s, *values)
+def encode(time_s: float, values, extras=(0.25, 0.5, 0.0, 0.0)) -> bytes:
+    return struct.pack("<IHHd10f", MAGIC, SCHEMA, CHANNELS, time_s, *values, *extras)
 
 
 def main() -> int:

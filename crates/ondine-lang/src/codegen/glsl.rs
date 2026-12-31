@@ -40,6 +40,8 @@ layout(std140, binding = 0) uniform buf {
     float u_chan3;
     float u_chan4;
     float u_chan5;
+    float u_moon_phase;
+    float u_moon_height;
 } ubuf;
 
 ";
@@ -330,7 +332,10 @@ vec3 ocean(vec3 bg, vec2 px, float unit, vec4 react) {
 const MOON: &str = "
 vec3 moon(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
-    vec2 d = uv - vec2(MOO_X, MOO_Y);
+    // A live sky: the disc sits where the moon is and wears the phase it has.
+    float phase = MOO_LIVE_PHASE > 0.5 ? ubuf.u_moon_phase : MOO_PHASE;
+    float y = MOO_LIVE_Y > 0.5 ? 0.92 - 0.80 * ubuf.u_moon_height : MOO_Y;
+    vec2 d = uv - vec2(MOO_X, y);
     // A disc has to stay round on a wide screen, so x is measured in the same
     // pixels as y.
     d.x *= ubuf.u_res.x / ubuf.u_res.y;
@@ -341,7 +346,7 @@ vec3 moon(vec3 bg, vec2 px, float unit, vec4 react) {
     // Phase: the terminator is the half ellipse a sphere throws across its own
     // face. At 0 the lit limb has no width, at 0.5 it is straight, at 1 the
     // whole disc is lit.
-    float k = 1.0 - 2.0 * MOO_PHASE;
+    float k = 1.0 - 2.0 * phase;
     float nx = d.x / radius;
     float edge = k * sqrt(max(1.0 - ny * ny, 0.0));
     float lit = smoothstep(-0.06, 0.06, nx - edge);
@@ -860,6 +865,18 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float MOO_Y = {:.6};", moon.y).unwrap();
         writeln!(out, "const float MOO_SIZE = {:.6};", moon.size).unwrap();
         writeln!(out, "const float MOO_PHASE = {:.6};", moon.phase).unwrap();
+        writeln!(
+            out,
+            "const float MOO_LIVE_PHASE = {};",
+            if moon.live_phase { 1 } else { 0 }
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "const float MOO_LIVE_Y = {};",
+            if moon.live_y { 1 } else { 0 }
+        )
+        .unwrap();
         writeln!(out, "const float MOO_HALO = {:.6};", moon.halo).unwrap();
         writeln!(out, "const float MOO_OPACITY = {:.6};", moon.opacity).unwrap();
         writeln!(out, "const vec4 MOO_COLOR = {};", vec4(moon.color)).unwrap();

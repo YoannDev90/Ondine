@@ -14,12 +14,14 @@ pub struct State {
     pub scene: Option<String>,
     pub bpm: Option<f64>,
     pub channels: [f32; 6],
+    pub extras: [f32; 4],
 }
 
 impl State {
     pub fn absorb(&mut self, frame: &Frame) {
         self.time = frame.time;
         self.channels = frame.values;
+        self.extras = frame.extras;
     }
 
     fn to_json(&self) -> String {
@@ -32,7 +34,7 @@ impl State {
             None => "null".to_string(),
         };
         format!(
-            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}}}}",
+            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}},\"sky\":{{\"moon_phase\":{},\"moon_height\":{},\"sun_height\":{},\"cloud\":{}}}}}",
             self.time,
             self.rate_hz,
             scene,
@@ -42,7 +44,11 @@ impl State {
             self.channels[2],
             self.channels[3],
             self.channels[4],
-            self.channels[5]
+            self.channels[5],
+            self.extras[0],
+            self.extras[1],
+            self.extras[2],
+            self.extras[3]
         )
     }
 }

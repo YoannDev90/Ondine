@@ -1,4 +1,4 @@
-use ondine_lang::ir::Program;
+use ondine_lang::ir::{Program, SignalId};
 use ondine_proto::Frame;
 use ondine_vm::{SignalValues, Vm};
 
@@ -48,7 +48,19 @@ impl Ticker {
             *target = *source as f32;
         }
         values[ondine_lang::ir::Channel::Phase.index()] = self.vm.phase() as f32;
-        Frame { time: now, values }
+        // The sky the scene did not have to ask for: a moon layer can follow
+        // the real phase and height without a rule and without a channel.
+        let extras = [
+            signals.get(SignalId::MoonPhase) as f32,
+            signals.get(SignalId::MoonHeight) as f32,
+            signals.get(SignalId::SunHeight) as f32,
+            signals.get(SignalId::WeatherCloud) as f32,
+        ];
+        Frame {
+            time: now,
+            values,
+            extras,
+        }
     }
 
     pub fn vm(&self) -> &Vm {

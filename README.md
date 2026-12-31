@@ -190,9 +190,9 @@ instead (`QML=/path/to/qmlrun` overrides it). Without Kirigami the config page t
 
 ## Presets, and a wallpaper you can see before choosing it
 
-Hand-writing a scene is the point, but starting from one is nicer. Eighty-nine pieces ship as
+Hand-writing a scene is the point, but starting from one is nicer. Ninety pieces ship as
 building blocks — ten bundles of bars, nine line fields, eight skies, five ripples, four caustics,
-four smokes, four crystals, four oceans, four auroras, four moons, four precipitations, four ridges,
+four smokes, four crystals, four oceans, four auroras, five moons, four precipitations, four ridges,
 four bolts, eleven palettes and ten moods — and sixty-five scenes are already composed from them. Every piece
 mixes with every other, and the layers are all optional, so the central motif can be left out
 entirely, and a scene can be nothing but water, or nothing but frost.
@@ -475,13 +475,20 @@ air the disc lights up.
 | --- | --- | --- |
 | `x`, `y` | 0.24, 0.22 | centre of the disc, in fractions of the frame |
 | `size` | 0.055 | radius, in fractions of the frame height |
-| `phase` | 0.5 | 0 new, 0.5 half, 1 full |
+| `phase` | 0.5 | 0 new, 0.5 half, 1 full, or `live` for tonight's real phase |
+| `y` | 0.22 | or `live` to follow the moon's real height, rising and setting |
 | `halo` | 0.45 | reach of the glow around the disc; 0 leaves the sky alone |
 | `opacity` | 0.95 | strength of the disc |
 | `color` | near-white | a colour from the palette |
 
 The disc is drawn before the lightning, the hills, the weather and the stars, so rain and mountains
 fall in front of it and the stars keep their place in the sky.
+
+`phase: live` and `y: live` are the two values a scene does not have to guess: the daemon measures
+the moon (`moon.phase`, `moon.height`) and sends them beside the six channels, so the disc wears
+tonight's phase and stands where the moon actually is. Every other value in a layer is baked into
+the shader, which is why `live` is a word of its own rather than a signal you can write anywhere.
+`gloaming` uses it, so that scene looks different every night of the month.
 
 ### Folds
 
@@ -664,7 +671,9 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 
 - `crates/ondine-lang` — lexer, parser, checker, GLSL and QML codegen.
 - `crates/ondine-vm` — the rule engine that turns signals into channel values with decay.
-- `crates/ondine-proto` — the wire format for frames.
+- `crates/ondine-proto` — the wire format for frames: schema 2 is a magic and a schema number,
+  the six channel values the rules produced, and four sky values (moon phase, moon height, sun
+  height, cloud) a layer can read without spending a channel or writing a rule.
 - `crates/ondine-signals` — samples `/proc`, `/sys`, `statvfs`, `wpctl` and the clock.
 - `crates/ondined` — socket server that runs the rules and streams frames.
 - `crates/ondine-cli` — `ondine build`, `activate`, `preview`.

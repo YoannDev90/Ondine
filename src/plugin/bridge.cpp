@@ -7,10 +7,11 @@
 
 namespace {
 constexpr quint32 kMagic = 0x49444e4f; // "ONDI", little-endian
-constexpr quint16 kSchema = 1;
+constexpr quint16 kSchema = 2;
 constexpr quint16 kChannels = 6;
+constexpr quint16 kExtras = 4;
 constexpr int kHeaderLen = 16;
-constexpr int kFrameLen = kHeaderLen + kChannels * 4;
+constexpr int kFrameLen = kHeaderLen + (kChannels + kExtras) * 4;
 constexpr int kReconnectMs = 2000;
 } // namespace
 
@@ -113,6 +114,10 @@ void OndineBridge::readFrames()
         for (int index = 0; index < kChannels; ++index) {
             m_channels[index] =
                 static_cast<double>(qFromLittleEndian<float>(data + kHeaderLen + index * 4));
+        }
+        for (int index = 0; index < kExtras; ++index) {
+            m_extras[index] = static_cast<double>(
+                qFromLittleEndian<float>(data + kHeaderLen + (kChannels + index) * 4));
         }
         m_buffer.remove(0, kFrameLen);
         emit channelsChanged();

@@ -60,7 +60,7 @@ fn the_lit_limb_narrows_as_the_phase_falls() {
     let glsl = compile("");
     // 0 is new and 1 is full, so the terminator stands at +1 for a new moon and
     // sweeps back to -1 as the disc fills.
-    assert!(glsl.contains("float k = 1.0 - 2.0 * MOO_PHASE;"), "{glsl}");
+    assert!(glsl.contains("float k = 1.0 - 2.0 * phase;"), "{glsl}");
     assert!(glsl.contains("float edge = k * sqrt("), "{glsl}");
     assert!(glsl.contains("float lit = smoothstep("), "{glsl}");
 }
@@ -117,4 +117,46 @@ scene "lone" {
     let scene = check(&parse(source).unwrap()).unwrap();
     assert!(scene.moon.is_some());
     assert!(scene.stars.is_none());
+}
+
+fn compile_with(replace_from: &str, replace_to: &str) -> String {
+    let source = SCENE.replace("RULES", "").replace(replace_from, replace_to);
+    emit(&check(&parse(&source).unwrap()).unwrap())
+}
+
+#[test]
+fn a_live_phase_reads_the_daemon_instead_of_a_number() {
+    let glsl = compile_with("    phase: 0.35", "    phase: live");
+    assert!(glsl.contains("const float MOO_LIVE_PHASE = 1;"), "{glsl}");
+    assert!(
+        glsl.contains("float phase = MOO_LIVE_PHASE > 0.5 ? ubuf.u_moon_phase : MOO_PHASE;"),
+        "{glsl}"
+    );
+}
+
+#[test]
+fn a_baked_phase_keeps_its_number() {
+    let glsl = compile("");
+    assert!(glsl.contains("const float MOO_LIVE_PHASE = 0;"), "{glsl}");
+    assert!(glsl.contains("const float MOO_LIVE_Y = 0;"), "{glsl}");
+}
+
+#[test]
+fn a_live_y_rides_the_real_moon_height() {
+    let glsl = compile_with("    y: 0.18", "    y: live");
+    assert!(glsl.contains("const float MOO_LIVE_Y = 1;"), "{glsl}");
+    assert!(
+        glsl.contains("float y = MOO_LIVE_Y > 0.5 ? 0.92 - 0.80 * ubuf.u_moon_height : MOO_Y;"),
+        "{glsl}"
+    );
+}
+
+#[test]
+fn only_phase_and_y_can_be_live() {
+    let source = SCENE
+        .replace("RULES", "")
+        .replace("    halo: 0.6", "    halo: live");
+    let error = check(&parse(&source).unwrap()).unwrap_err();
+    let text = format!("{:?}", error[0]);
+    assert!(text.contains("moon 'halo' cannot be live"), "{text}");
 }

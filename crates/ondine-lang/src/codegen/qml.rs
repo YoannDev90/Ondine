@@ -9,7 +9,9 @@ pub fn emit(hash: &str) -> String {
          \x20   property real u_chan2: 0\n\
          \x20   property real u_chan3: 0\n\
          \x20   property real u_chan4: 0\n\
-         \x20   property real u_chan5: 0\n\n\
+         \x20   property real u_chan5: 0\n\
+         \x20   property real u_moon_phase: 0\n\
+         \x20   property real u_moon_height: 0\n\n\
          \x20   fragmentShader: \"field.{hash}.frag.qsb\"\n\
          }}\n"
     )

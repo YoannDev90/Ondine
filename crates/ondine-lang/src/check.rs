@@ -977,6 +977,20 @@ fn check_moon(layer: &ast::Layer, ctx: &EvalCtx) -> Result<MoonTable, Vec<Diagno
             table.color = tint(layer, expr, ctx, table.color, &mut errors);
             continue;
         }
+        // `live` is not a value but a source: the daemon measures the sky and
+        // the shader follows it, so the number never reaches the shader.
+        if matches!(expr, ast::Expr::Name(word) if word == "live") {
+            match name.as_str() {
+                "phase" => table.live_phase = true,
+                "y" => table.live_y = true,
+                _ => errors.push(Diagnostic::new(
+                    layer.line,
+                    layer.col,
+                    format!("moon '{name}' cannot be live; only phase and y can"),
+                )),
+            }
+            continue;
+        }
         let Some(value) = amount(layer, expr, ctx, "moon", name, &mut errors) else {
             continue;
         };

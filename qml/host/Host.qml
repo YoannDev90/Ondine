@@ -25,6 +25,13 @@ Item {
     property real glow: 0
     property real time: 0
 
+    // The sky the scene did not have to ask for: a moon layer can follow the
+    // real phase and height without spending a channel.
+    property real moonPhase: 0
+    property real moonHeight: 0
+    property real sunHeight: 0
+    property real cloud: 0
+
     QtObject {
         id: internal
         property int generation: -1
@@ -103,6 +110,8 @@ Item {
             root.applyChannels(internal.bridge.energy, internal.bridge.reach,
                                internal.bridge.phase, internal.bridge.spread,
                                internal.bridge.tint, internal.bridge.glow);
+            root.applySky(internal.bridge.moonPhase, internal.bridge.moonHeight,
+                          internal.bridge.sunHeight, internal.bridge.cloud);
             internal.status = "bridge";
             return;
         }
@@ -118,6 +127,13 @@ Item {
         root.spread = d;
         root.tint = e;
         root.glow = f;
+    }
+
+    function applySky(a, b, c, d) {
+        root.moonPhase = a;
+        root.moonHeight = b;
+        root.sunHeight = c;
+        root.cloud = d;
     }
 
     function stateUrl() {
@@ -150,6 +166,9 @@ Item {
             root.applyChannels(channels.energy || 0, channels.reach || 0,
                                channels.phase || 0, channels.spread || 0,
                                channels.tint || 0, channels.glow || 0);
+            const sky = state.sky || {};
+            root.applySky(sky.moon_phase || 0, sky.moon_height || 0,
+                          sky.sun_height || 0, sky.cloud || 0);
             internal.status = "http";
         };
         xhr.open("GET", root.stateUrl());
@@ -187,5 +206,7 @@ Item {
         item.u_chan4 = Qt.binding(function () { return root.tint; });
         item.u_chan5 = Qt.binding(function () { return root.glow; });
         item.u_time = Qt.binding(function () { return root.time; });
+        item.u_moon_phase = Qt.binding(function () { return root.moonPhase; });
+        item.u_moon_height = Qt.binding(function () { return root.moonHeight; });
     }
 }
