@@ -5,6 +5,7 @@ members = [
     "crates/ondine-cli",
     "crates/ondine-vm",
     "crates/ondine-proto",
+    "crates/ondine-physics",
     "crates/ondine-signals",
     "crates/ondined",
 ]

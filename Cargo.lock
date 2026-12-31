@@ -600,6 +600,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ondine-physics"
+version = "0.1.0"
+
+[[package]]
 name = "ondine-proto"
 version = "0.1.0"
 

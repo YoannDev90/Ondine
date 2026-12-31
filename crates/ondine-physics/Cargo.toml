@@ -1,0 +1,9 @@
+[package]
+name = "ondine-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Solvers for the layers that need a world: strands in the wind, water under rain"
+
+[dependencies]
