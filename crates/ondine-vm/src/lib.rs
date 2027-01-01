@@ -118,7 +118,8 @@ impl Envelope {
 pub struct Vm {
     program: Program,
     envelopes: [Envelope; 6],
-    previous: [f64; SignalId::COUNT],
+    /// The trigger value each rule saw last tick, for the rising edge.
+    previous: Vec<f64>,
     /// When each `every` rule runs next, aligned with `program.rules`.
     every_due: Vec<f64>,
     now: f64,
@@ -135,13 +136,14 @@ impl Vm {
             .iter()
             .map(|rule| match rule.trigger {
                 Trigger::Every { .. } => 0.0,
-                Trigger::Signal { .. } => f64::INFINITY,
+                Trigger::Value { .. } => f64::INFINITY,
             })
             .collect();
+        let previous = vec![0.0; program.rules.len()];
         Self {
             program,
             envelopes: std::array::from_fn(|_| Envelope::default()),
-            previous: [0.0; SignalId::COUNT],
+            previous,
             every_due,
             now: 0.0,
             phase: 0.0,
@@ -201,21 +203,23 @@ impl Vm {
             envelope.track(live.as_ref(), signals, &lets);
         }
 
+        let mut watched = vec![0.0_f64; self.program.rules.len()];
         for (index, rule) in self.program.rules.iter().enumerate() {
-            let triggered = match rule.trigger {
-                Trigger::Signal { source, condition } => {
-                    let value = signals.get(source);
-                    let previous = self.previous[source.index()];
+            let triggered = match &rule.trigger {
+                Trigger::Value { value, condition } => {
+                    let now_value = evaluate(value, signals, &lets);
+                    watched[index] = now_value;
+                    let previous = self.previous[index];
                     match condition {
                         Some((op, threshold)) => match op {
                             ondine_lang::ast::CmpOp::Gt => {
-                                value > threshold && previous <= threshold
+                                now_value > *threshold && previous <= *threshold
                             }
                             ondine_lang::ast::CmpOp::Lt => {
-                                value < threshold && previous >= threshold
+                                now_value < *threshold && previous >= *threshold
                             }
                         },
-                        None => value > 0.0 && previous <= 0.0,
+                        None => now_value > 0.0 && previous <= 0.0,
                     }
                 }
                 Trigger::Every { period_s } => {
@@ -266,8 +270,10 @@ impl Vm {
             }
         }
 
-        for signal in SignalId::ALL {
-            self.previous[signal.index()] = signals.get(signal);
+        for (index, rule) in self.program.rules.iter().enumerate() {
+            if let Trigger::Value { .. } = rule.trigger {
+                self.previous[index] = watched[index];
+            }
         }
     }
 }

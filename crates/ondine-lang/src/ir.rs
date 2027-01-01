@@ -451,11 +451,13 @@ pub fn call(name: &str, args: &[f64]) -> Option<f64> {
 }
 
 /// How often, or on what, a rule runs.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Trigger {
-    /// A signal crossing a threshold, on the rising edge.
-    Signal {
-        source: SignalId,
+    /// A value crossing a threshold, on the rising edge. The value is a
+    /// signal, a `let`, or arithmetic over the two, so a scene can react to
+    /// a combination (`heat`) instead of one reading at a time.
+    Value {
+        value: Formula,
         condition: Option<(CmpOp, f64)>,
     },
     /// A period, measured in seconds of running time.

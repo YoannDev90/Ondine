@@ -339,3 +339,58 @@ fn every_refuses_a_threshold() {
         .join("\n");
     assert!(text.contains("takes no threshold"), "{text}");
 }
+
+#[test]
+fn a_let_may_drive_a_rule_threshold() {
+    let scene = checked(
+        "\n  let heat = cpu.load * 0.5 + audio.bass * 0.5\n  on heat > 0.4 { s.pulse(0.3, over: 2s) }",
+    )
+    .expect("a let is a valid trigger");
+    assert_eq!(scene.program.lets.len(), 1);
+    assert_eq!(scene.program.rules.len(), 1);
+}
+
+#[test]
+fn a_let_trigger_compiles_to_the_binding() {
+    let scene = checked("\n  let heat = cpu.load * 0.5\n  on heat > 0.4 { s.pulse(0.3) }")
+        .expect("valid scene");
+    assert_eq!(
+        scene.program.rules[0].trigger,
+        ondine_lang::ir::Trigger::Value {
+            value: ondine_lang::ir::Formula::Let("heat".to_string()),
+            condition: Some((ondine_lang::ast::CmpOp::Gt, 0.4)),
+        }
+    );
+}
+
+#[test]
+fn unknown_name_in_a_threshold_names_the_lets() {
+    let errors = check(
+        &parse(&scaffold(
+            "\n  let heat = cpu.load * 0.5\n  on warmth > 0.4 { s.pulse(0.2) }",
+        ))
+        .unwrap(),
+    )
+    .expect_err("no such value");
+    let text: String = errors
+        .iter()
+        .map(|e| e.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("unknown signal or let 'warmth'"), "{text}");
+    assert!(text.contains("lets: heat"), "{text}");
+}
+
+#[test]
+fn every_accepts_minutes_and_hours() {
+    let scene = checked("\n  every 2m { s.pulse(0.2) }\n  every 1h { s.glow(0.1) }")
+        .expect("minutes and hours are durations");
+    assert_eq!(
+        scene.program.rules[0].trigger,
+        ondine_lang::ir::Trigger::Every { period_s: 120.0 }
+    );
+    assert_eq!(
+        scene.program.rules[1].trigger,
+        ondine_lang::ir::Trigger::Every { period_s: 3600.0 }
+    );
+}

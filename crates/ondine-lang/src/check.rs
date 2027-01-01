@@ -1309,16 +1309,30 @@ fn compile_rule(
 
     let trigger = match (&rule.source, rule.every) {
         (Some(source), None) => match SignalId::from_name(source) {
-            Some(id) => Some(Trigger::Signal {
-                source: id,
+            Some(id) => Some(Trigger::Value {
+                value: Formula::Signal(id),
+                condition: rule.condition,
+            }),
+            // A `let` is a value like any other, so a rule may watch one.
+            None if ctx.lets.iter().any(|name| name == source) => Some(Trigger::Value {
+                value: Formula::Let(source.clone()),
                 condition: rule.condition,
             }),
             None => {
-                let known: Vec<&str> = SignalId::ALL.iter().map(|s| s.name()).collect();
+                let signals: Vec<&str> = SignalId::ALL.iter().map(|s| s.name()).collect();
+                let lets: Vec<&str> = ctx.lets.iter().map(String::as_str).collect();
                 errors.push(Diagnostic::new(
                     rule.line,
                     rule.col,
-                    format!("unknown signal '{source}' (known: {})", known.join(", ")),
+                    format!(
+                        "unknown signal or let '{source}' (signals: {}; lets: {})",
+                        signals.join(", "),
+                        if lets.is_empty() {
+                            "none".to_string()
+                        } else {
+                            lets.join(", ")
+                        }
+                    ),
                 ));
                 None
             }

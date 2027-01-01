@@ -101,6 +101,8 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 let seconds = match unit.as_str() {
                     "s" => value,
                     "ms" => value / 1000.0,
+                    "m" => value * 60.0,
+                    "h" => value * 3600.0,
                     other => {
                         return Err(Diagnostic::new(
                             start_line,

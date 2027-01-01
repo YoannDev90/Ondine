@@ -73,8 +73,8 @@ fn hold_program(channel: Channel, value: f64) -> Program {
     Program {
         lets: Vec::new(),
         rules: vec![CompiledRule {
-            trigger: Trigger::Signal {
-                source: SignalId::CpuLoad,
+            trigger: Trigger::Value {
+                value: ondine_lang::ir::Formula::Signal(SignalId::CpuLoad),
                 condition: Some((CmpOp::Gt, 0.5)),
             },
             actions: vec![CompiledAction {

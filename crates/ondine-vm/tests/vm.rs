@@ -17,8 +17,8 @@ fn pulse(value: f64, decay_s: f64, ease: Ease) -> CompiledAction {
 
 fn rule(source: SignalId, threshold: Option<f64>, actions: Vec<CompiledAction>) -> CompiledRule {
     CompiledRule {
-        trigger: Trigger::Signal {
-            source,
+        trigger: Trigger::Value {
+            value: ondine_lang::ir::Formula::Signal(source),
             condition: threshold.map(|t| (ondine_lang::ast::CmpOp::Gt, t)),
         },
         actions,
@@ -174,8 +174,8 @@ fn snapshot_has_six_channels() {
 #[test]
 fn spread_channel_is_independent() {
     let mut vm = Vm::new(program(vec![CompiledRule {
-        trigger: Trigger::Signal {
-            source: SignalId::CpuLoad,
+        trigger: Trigger::Value {
+            value: ondine_lang::ir::Formula::Signal(SignalId::CpuLoad),
             condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
         },
         actions: vec![CompiledAction {
@@ -222,8 +222,8 @@ fn a_live_value_follows_the_signal_it_names() {
             ),
         )],
         rules: vec![CompiledRule {
-            trigger: Trigger::Signal {
-                source: SignalId::CpuLoad,
+            trigger: Trigger::Value {
+                value: ondine_lang::ir::Formula::Signal(SignalId::CpuLoad),
                 condition: Some((ondine_lang::ast::CmpOp::Gt, 0.5)),
             },
             actions: vec![CompiledAction {
@@ -272,4 +272,45 @@ fn every_fires_on_its_period_and_only_once_per_period() {
     // Four seconds of clock at a two second period: the first fire, then one
     // at 2 s. Every rule fires as soon as it can, so a scene is alive at once.
     assert_eq!(pulses, 2, "fired {pulses} times in 4 s");
+}
+
+const LET_SCENE: &str = r##"
+scene "t" {
+  background: #0a0d12
+  palette: [ #ffffff, #00c8a0 ]
+  center: (0.5, 0.5)
+  strands 4 as s {
+    radius: 0.06
+    sweep: 1.0
+    reach: 0.3
+    width: 0.004
+    color: palette[0.5]
+  }
+}
+let heat = cpu.load * 0.5 + audio.bass * 0.5
+on heat > 0.4 { s.pulse(0.5, over: 2s) }
+"##;
+
+#[test]
+fn a_let_threshold_fires_on_its_own_edge() {
+    let program = ondine_lang::check(&ondine_lang::parse(LET_SCENE).expect("parses"))
+        .expect("checks")
+        .program;
+    let mut vm = Vm::new(program);
+
+    vm.step(&signals(0.0, 0.0), 0.0);
+    assert_eq!(vm.snapshot()[Channel::Energy.index()], 0.0);
+
+    vm.step(&signals(1.0, 0.0), 0.1);
+    let fired = vm.snapshot()[Channel::Energy.index()];
+    assert!(fired > 0.0, "the let crossed its threshold, energy={fired}");
+
+    vm.step(&signals(1.0, 0.0), 1.0);
+    let held = vm.snapshot()[Channel::Energy.index()];
+    assert!(held < fired, "a rising edge fires once: {held} vs {fired}");
+
+    vm.step(&signals(0.0, 0.0), 1.1);
+    vm.step(&signals(1.0, 0.0), 1.2);
+    let again = vm.snapshot()[Channel::Energy.index()];
+    assert!(again > 0.0, "a second edge fires again, energy={again}");
 }
