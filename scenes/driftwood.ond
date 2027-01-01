@@ -1,0 +1,43 @@
+scene "driftwood" {
+  background: #0b0f12
+  palette: [ #f0f4f7, #c2cdd6, #8b9caa, #5c6f7e, #33424e, #0b0f12 ]
+  center: (0.5, 0.6)
+
+  // A grey shore after the tide: a low surface, stiff short stems, and the frame
+  // desaturated by the weather rather than by the palette.
+  surface as w {
+    level:      0.26
+    depth:      0.28
+    crest:      0.35
+    reflection: 0.65
+    opacity:    0.90
+    color:      palette[0.92]
+  }
+
+  frond as d {
+    count:    24
+    segments: 7
+    spread:   1.0
+    height:   0.24
+    width:    0.0034
+    taper:    0.28
+    anchor:   0.20
+    color:    palette[0.70]
+  }
+
+  crystal as x {
+    scale:   4.0
+    warp:    0.15
+    edge:    0.35
+    facet:   0.25
+    opacity: 0.18
+    body:    0.20
+    color:   palette[0.80]
+  }
+
+  finish { bloom: 0.16 vignette: 0.28 grain: 0.05 }
+}
+
+on weather.rain > 0.35 { w.pulse(0.50, over: 4s) }
+on weather.cloud > 0.70 { x.tint(0.25, over: 60s) }
+on weather.wind > 0.45 { d.lean(0.50, over: 4s) }

@@ -1,0 +1,44 @@
+scene "paddy" {
+  background: #08130c
+  palette: [ #f0f9e2, #bcd99a, #7fae6a, #4a7b48, #24432c, #08130c ]
+  center: (0.5, 0.55)
+
+  // Terraced rice: the frame is mirrored so the rows line up, the water sits
+  // high in each terrace, and the scene reads tonight's real moon.
+  mirror: x
+
+  surface as w {
+    level:      0.26
+    depth:      0.22
+    crest:      0.35
+    reflection: 0.55
+    opacity:    0.92
+    color:      palette[0.90]
+  }
+
+  frond as k {
+    count:    30
+    segments: 8
+    spread:   0.90
+    height:   0.24
+    width:    0.0024
+    taper:    0.18
+    anchor:   0.04
+    color:    palette[0.60]
+  }
+
+  moon as n {
+    x: 0.30
+    y: live
+    size: 0.045
+    phase: live
+    halo: 0.60
+    color: palette[0.02]
+  }
+
+  finish { bloom: 0.20 vignette: 0.24 grain: 0.03 }
+}
+
+on weather.rain > 0.25 { w.pulse(0.45, over: 6s) }
+on weather.wind > 0.30 { k.lean(0.35, over: 4s) }
+on moon.phase  > 0.60 { w.tint(0.20, over: 30s) }

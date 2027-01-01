@@ -1,0 +1,45 @@
+scene "mereside" {
+  background: #06121a
+  palette: [ #dff6ff, #9be0e8, #4fb3bf, #27788c, #123f52, #06121a ]
+  center: (0.5, 0.45)
+
+  // A still lagoon under a green sky: almost no wind, so the stems barely move
+  // and the aurora is the only thing that does.
+  surface as w {
+    level:      0.42
+    depth:      0.32
+    crest:      0.25
+    reflection: 0.75
+    opacity:    0.93
+    color:      palette[0.88]
+  }
+
+  aurora as v {
+    ribbons: 3
+    top:     0.06
+    gap:     0.18
+    fall:    0.30
+    scale:   2.2
+    sway:    0.10
+    opacity: 0.55
+    body:    0.30
+    color:   palette[0.30]
+  }
+
+  frond as r {
+    count:    14
+    segments: 9
+    spread:   0.80
+    height:   0.40
+    width:    0.0026
+    taper:    0.12
+    anchor:   0.36
+    color:    palette[0.62]
+  }
+
+  finish { bloom: 0.28 vignette: 0.26 grain: 0.03 }
+}
+
+on moon.height > 0.30 { w.tint(0.25, over: 40s) }
+on weather.wind > 0.20 { w.pulse(0.20, over: 10s) }
+on audio.level > 0.40 { v.glow(0.15, over: 4s) }

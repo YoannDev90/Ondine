@@ -1,0 +1,53 @@
+scene "swamp" {
+  background: #0a0f0b
+  palette: [ #e2efd6, #a3b894, #5f7d63, #3a5541, #1f3226, #0a0f0b ]
+  center: (0.5, 0.52)
+
+  // A swamp at dusk: thick air, slow water, and reeds that hardly move because
+  // there is no wind in the lane.
+  smoke as m {
+    scale:    2.6
+    speed:    0.14
+    billow:   0.65
+    softness: 0.9
+    density:  0.50
+    opacity:  0.35
+    body:     0.50
+    color:    palette[0.30]
+  }
+
+  surface as w {
+    level:      0.18
+    depth:      0.20
+    crest:      0.20
+    reflection: 0.55
+    opacity:    0.85
+    color:      palette[0.95]
+  }
+
+  frond as r {
+    count:    24
+    segments: 10
+    spread:   1.0
+    height:   0.52
+    width:    0.0030
+    taper:    0.12
+    anchor:   0.06
+    color:    palette[0.72]
+  }
+
+  moon as n {
+    x: 0.16
+    y: 0.30
+    size: 0.035
+    phase: 0.72
+    halo: 0.40
+    color: palette[0.03]
+  }
+
+  finish { bloom: 0.12 vignette: 0.34 grain: 0.05 }
+}
+
+on weather.humidity > 0.80 { m.pulse(0.25, over: 30s) }
+every 7s { r.lean(0.15, over: 5s) }
+on weather.wind > 0.60 { r.lean(0.60, over: 3s) }

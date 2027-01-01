@@ -1,0 +1,53 @@
+scene "kelp" {
+  background: #04100f
+  palette: [ #d8f5e2, #7fd6b0, #2f9a7d, #156055, #083a36, #04100f ]
+  center: (0.5, 0.5)
+
+  // A kelp forest under the surface: the stems reach the light, the current
+  // streams them, and the caustics are what got through the water.
+  frond as kelp {
+    count:    16
+    segments: 14
+    spread:   0.88
+    height:   0.92
+    width:    0.0048
+    taper:    0.22
+    anchor:   0.0
+    color:    palette[0.48]
+  }
+
+  caustic as c {
+    scale:     2.6
+    speed:     0.45
+    refract:   0.35
+    sharpness: 2.0
+    opacity:   0.50
+    body:      0.30
+    color:     palette[0.12]
+  }
+
+  surface as w {
+    level:      0.88
+    depth:      0.12
+    crest:      0.30
+    reflection: 0.25
+    opacity:    0.55
+    color:      palette[0.15]
+  }
+
+  smoke as m {
+    scale:   1.8
+    speed:   0.30
+    billow:  0.45
+    density: 0.30
+    opacity: 0.22
+    body:    0.35
+    color:   palette[0.30]
+  }
+
+  finish { bloom: 0.30 vignette: 0.34 grain: 0.04 }
+}
+
+on audio.bass > 0.45 { kelp.lean(0.35, over: 2s) }
+on audio.level > 0.55 { c.glow(0.20, over: 1s) }
+on weather.wind > 0.40 { w.pulse(0.25, over: 5s) }

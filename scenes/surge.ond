@@ -1,0 +1,54 @@
+scene "surge" {
+  background: #08101a
+  palette: [ #f2f8ff, #a9c6e6, #6289b6, #35597f, #17293f, #08101a ]
+  center: (0.5, 0.5)
+
+  // A storm surge: the surface is worked hard from the upwind edge, the crests
+  // are lit, and the weed in the wash is dragged back and forth by it.
+  surface as w {
+    level:      0.38
+    depth:      0.46
+    crest:      0.95
+    reflection: 0.30
+    opacity:    0.97
+    color:      palette[0.92]
+  }
+
+  frond as d {
+    count:    20
+    segments: 9
+    spread:   1.0
+    height:   0.34
+    width:    0.0038
+    taper:    0.22
+    anchor:   0.30
+    color:    palette[0.70]
+  }
+
+  precip as p {
+    count:   150
+    speed:   1.0
+    slant:   0.70
+    width:   0.0010
+    length:  0.024
+    opacity: 0.40
+    body:    0.20
+    color:   palette[0.10]
+  }
+
+  bolt as b {
+    rate:   0.45
+    sway:   0.30
+    zigzag: 0.7
+    width:  0.0018
+    decay:  0.95
+    opacity: 0.80
+    color:  palette[0.02]
+  }
+
+  finish { bloom: 0.32 vignette: 0.24 grain: 0.05 }
+}
+
+on weather.wind > 0.50 { w.pulse(0.80, over: 2s) }
+on weather.wind > 0.50 { d.lean(0.80, over: 2s) }
+on weather.pressure < 0.30 { w.pulse(0.40, over: 8s) }

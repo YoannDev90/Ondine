@@ -1,0 +1,45 @@
+scene "riverbend" {
+  background: #06110f
+  palette: [ #e9fbf5, #a5e0cd, #59b39b, #2c7768, #12403a, #06110f ]
+  center: (0.5, 0.5)
+
+  // A bend in a river: the water fills the lower half, reeds line the far bank,
+  // and the aurora doubles in the water because the surface gives it back.
+  surface as w {
+    level:      0.44
+    depth:      0.44
+    crest:      0.60
+    reflection: 0.80
+    opacity:    0.94
+    color:      palette[0.90]
+  }
+
+  aurora as v {
+    ribbons: 4
+    top:     0.04
+    gap:     0.14
+    fall:    0.26
+    scale:   2.6
+    sway:    0.12
+    opacity: 0.48
+    body:    0.28
+    color:   palette[0.34]
+  }
+
+  frond as r {
+    count:    26
+    segments: 9
+    spread:   1.0
+    height:   0.36
+    width:    0.0026
+    taper:    0.14
+    anchor:   0.40
+    color:    palette[0.60]
+  }
+
+  finish { bloom: 0.30 vignette: 0.28 grain: 0.03 }
+}
+
+on weather.wind > 0.40 { r.lean(0.45, over: 4s) }
+on audio.level > 0.45 { v.glow(0.20, over: 3s) }
+on moon.height > 0.40 { w.tint(0.18, over: 40s) }

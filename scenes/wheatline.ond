@@ -1,0 +1,43 @@
+scene "wheatline" {
+  background: #171008
+  palette: [ #fbf0cd, #ecd08a, #c79a4e, #8d6127, #4a3012, #171008 ]
+  center: (0.5, 0.6)
+
+  // A wheat field at golden hour: many short stems, and the gusts read as bands
+  // of light crossing the field because they bend in turn.
+  frond as k {
+    count:    32
+    segments: 7
+    spread:   1.0
+    height:   0.34
+    width:    0.0030
+    taper:    0.35
+    anchor:   0.01
+    color:    palette[0.30]
+  }
+
+  ridge as g {
+    layers: 4
+    height: 0.16
+    spread: 0.04
+    scale:  1.1
+    sway:   0.10
+    haze:   0.30
+    color:  palette[0.80]
+  }
+
+  moon as n {
+    x: 0.78
+    y: live
+    size: 0.05
+    phase: live
+    halo: 0.55
+    color: palette[0.02]
+  }
+
+  finish { bloom: 0.26 vignette: 0.18 grain: 0.03 }
+}
+
+on weather.gust > 0.35 { k.lean(0.60, over: 2s) }
+on sun.height > 0.55 { k.tint(0.20, over: 30s) }
+on sun.height < 0.20 { k.glow(0.10, over: 20s) }

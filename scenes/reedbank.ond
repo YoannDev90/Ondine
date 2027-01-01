@@ -1,0 +1,43 @@
+scene "reedbank" {
+  background: #071312
+  palette: [ #e6f2e6, #a8c8bd, #5e8f85, #2f5c58, #16332f, #071312 ]
+  center: (0.5, 0.55)
+
+  // Tall reeds standing in the shallows: the water line sits well up the stems,
+  // so a swell lifts them as it passes under.
+  surface as w {
+    level:      0.30
+    depth:      0.30
+    crest:      0.45
+    reflection: 0.50
+    opacity:    0.94
+    color:      palette[0.92]
+  }
+
+  frond as r {
+    count:    22
+    segments: 11
+    spread:   0.96
+    height:   0.62
+    width:    0.0028
+    taper:    0.10
+    anchor:   0.04
+    color:    palette[0.55]
+  }
+
+  ripple as p {
+    sources: 2
+    reach:   0.40
+    waves:   3.0
+    decay:   0.55
+    width:   0.003
+    opacity: 0.45
+    color:   palette[0.10]
+  }
+
+  finish { bloom: 0.22 vignette: 0.26 grain: 0.03 }
+}
+
+on weather.rain > 0.30 { w.pulse(0.30, over: 6s) }
+on weather.gust > 0.50 { r.lean(0.55, over: 3s) }
+on time.day    > 0.75 { w.tint(0.30, over: 30s) }

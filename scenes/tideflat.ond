@@ -1,0 +1,43 @@
+scene "tideflat" {
+  background: #05100e
+  palette: [ #ecfbf2, #aee0c4, #66b092, #337962, #17453a, #05100e ]
+  center: (0.5, 0.58)
+
+  // A tidepool: shallow water, light folded on the bottom, and a handful of
+  // stems that the current moves more than the wind does.
+  surface as w {
+    level:      0.30
+    depth:      0.26
+    crest:      0.50
+    reflection: 0.40
+    opacity:    0.90
+    color:      palette[0.88]
+  }
+
+  caustic as c {
+    scale:     3.0
+    speed:     0.55
+    refract:   0.40
+    sharpness: 1.6
+    opacity:   0.55
+    body:      0.35
+    color:     palette[0.14]
+  }
+
+  frond as k {
+    count:    18
+    segments: 7
+    spread:   0.90
+    height:   0.26
+    width:    0.0034
+    taper:    0.25
+    anchor:   0.06
+    color:    palette[0.66]
+  }
+
+  finish { bloom: 0.24 vignette: 0.26 grain: 0.03 }
+}
+
+on weather.wind > 0.35 { w.pulse(0.35, over: 6s) }
+on time.day > 0.70 { c.glow(0.15, over: 30s) }
+on audio.mids > 0.50 { k.lean(0.20, over: 3s) }

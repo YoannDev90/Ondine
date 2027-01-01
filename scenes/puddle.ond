@@ -1,0 +1,42 @@
+scene "puddle" {
+  background: #0c0d12
+  palette: [ #e8eef7, #b6c4d6, #7f93ad, #54667f, #2c3648, #0c0d12 ]
+  center: (0.5, 0.62)
+
+  // A puddle in gravel after rain: the surface is small, the drops land where
+  // the weather says, and the pointer stirs it when you move.
+  surface as w {
+    level:      0.20
+    depth:      0.20
+    crest:      0.55
+    reflection: 0.70
+    opacity:    0.88
+    color:      palette[0.94]
+  }
+
+  frond as k {
+    count:    16
+    segments: 6
+    spread:   1.0
+    height:   0.16
+    width:    0.0030
+    taper:    0.30
+    anchor:   0.0
+    color:    palette[0.80]
+  }
+
+  crystal as x {
+    scale:   3.2
+    warp:    0.20
+    edge:    0.45
+    facet:   0.35
+    opacity: 0.30
+    body:    0.25
+    color:   palette[0.60]
+  }
+
+  finish { bloom: 0.18 vignette: 0.30 grain: 0.06 }
+}
+
+on weather.rain > 0.20 { w.pulse(0.70, over: 2s) }
+on pointer.speed > 0.40 { w.pulse(0.45, over: 1s) }

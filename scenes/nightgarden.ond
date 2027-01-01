@@ -1,0 +1,50 @@
+scene "nightgarden" {
+  background: #0a0812
+  palette: [ #f6eaff, #cdb6f0, #9b83c9, #6a5595, #3a2f5c, #0a0812 ]
+  center: (0.5, 0.55)
+
+  // A night garden: the stems are the instruments, the moon is the lamp, and
+  // music bends them more than the weather does.
+  frond as k {
+    count:    22
+    segments: 10
+    spread:   1.0
+    height:   0.42
+    width:    0.0028
+    taper:    0.16
+    anchor:   0.02
+    color:    palette[0.52]
+  }
+
+  moon as n {
+    x: 0.50
+    y: live
+    size: 0.060
+    phase: live
+    halo: 0.70
+    opacity: 0.96
+    color: palette[0.02]
+  }
+
+  stars as st {
+    count:      320
+    brightness: 0.50
+    twinkle:    0.45
+    color:      palette[0.03]
+  }
+
+  surface as w {
+    level:      0.08
+    depth:      0.10
+    crest:      0.40
+    reflection: 0.85
+    opacity:    0.70
+    color:      palette[0.96]
+  }
+
+  finish { bloom: 0.32 vignette: 0.30 grain: 0.03 }
+}
+
+on audio.bass > 0.35 { k.lean(0.55, over: 1s) }
+on audio.beat > 0.50 { k.pulse(0.30, over: 1s) }
+on media.playing > 0.5 { st.pulse(0.30, over: 10s) }

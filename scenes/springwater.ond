@@ -1,0 +1,44 @@
+scene "springwater" {
+  background: #04121a
+  palette: [ #eefcff, #b6eef5, #6fc9d8, #3a8fa6, #17505f, #04121a ]
+  center: (0.5, 0.5)
+
+  // A spring: the surface is the picture, with a bright thread where it meets
+  // the air and a few stems leaning in from the near edge.
+  surface as w {
+    level:      0.48
+    depth:      0.48
+    crest:      0.90
+    reflection: 0.60
+    opacity:    0.95
+    color:      palette[0.86]
+  }
+
+  frond as k {
+    count:    12
+    segments: 8
+    spread:   1.0
+    height:   0.22
+    width:    0.0022
+    taper:    0.15
+    anchor:   0.42
+    color:    palette[0.58]
+  }
+
+  ripple as p {
+    sources: 3
+    reach:   0.55
+    waves:   4.0
+    decay:   0.40
+    width:   0.0025
+    refract: 0.40
+    opacity: 0.55
+    color:   palette[0.08]
+  }
+
+  finish { bloom: 0.26 vignette: 0.22 grain: 0.03 }
+}
+
+on pointer.active > 0.5 { w.pulse(0.55, over: 1s) }
+on audio.beat > 0.5 { w.pulse(0.35, over: 1s) }
+on weather.rain > 0.30 { w.pulse(0.60, over: 4s) }

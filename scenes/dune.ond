@@ -1,0 +1,35 @@
+scene "dune" {
+  background: #1a1109
+  palette: [ #fff4d6, #f0cf95, #cfa063, #96703f, #573c20, #1a1109 ]
+  center: (0.5, 0.58)
+
+  // Marram grass on a dune: no water at all, just stems on a slope, and the sky
+  // going through its phases above them.
+  frond as k {
+    count:    24
+    segments: 10
+    spread:   1.0
+    height:   0.44
+    width:    0.0028
+    taper:    0.10
+    anchor:   0.30
+    color:    palette[0.55]
+  }
+
+  ridge as g {
+    layers: 2
+    height: 0.26
+    spread: 0.10
+    scale:  1.6
+    drift:  0.10
+    sway:   0.08
+    haze:   0.35
+    color:  palette[0.86]
+  }
+
+  finish { bloom: 0.22 vignette: 0.24 grain: 0.04 }
+}
+
+on sun.height > 0.45 { k.tint(0.18, over: 30s) }
+on weather.gust > 0.45 { k.lean(0.55, over: 3s) }
+on media.playing > 0.5 { g.pulse(0.30, over: 12s) }

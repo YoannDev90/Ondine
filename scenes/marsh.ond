@@ -1,0 +1,44 @@
+scene "marsh" {
+  background: #0b1210
+  palette: [ #dfe9d8, #aabd9c, #6f8664, #465b46, #26382c, #0b1210 ]
+  center: (0.5, 0.58)
+
+  // Fog over a marsh: short reeds in still water, and the only motion is the
+  // drift of the mist and the slow breathing of the surface.
+  surface as w {
+    level:      0.22
+    depth:      0.24
+    crest:      0.30
+    reflection: 0.60
+    opacity:    0.90
+    color:      palette[0.94]
+  }
+
+  frond as r {
+    count:    26
+    segments: 8
+    spread:   1.0
+    height:   0.30
+    width:    0.0026
+    taper:    0.20
+    anchor:   0.02
+    color:    palette[0.70]
+  }
+
+  smoke as m {
+    scale:    2.2
+    speed:    0.18
+    billow:   0.55
+    softness: 0.8
+    density:  0.45
+    opacity:  0.40
+    body:     0.45
+    color:    palette[0.20]
+  }
+
+  finish { bloom: 0.14 vignette: 0.30 grain: 0.04 }
+}
+
+on weather.humidity > 0.70 { m.tint(0.20, over: 40s) }
+on weather.rain > 0.40 { w.pulse(0.40, over: 8s) }
+every 9s { r.lean(0.20, over: 6s) }

@@ -1,0 +1,42 @@
+scene "meadow" {
+  background: #0a1410
+  palette: [ #eef7dd, #c2dca2, #7fa967, #42724c, #1d3a2b, #0a1418 ]
+  center: (0.5, 0.62)
+
+  // A stand of grass on a summer afternoon: the stems are the picture, and
+  // every gust that crosses the frame bends them one after another.
+  frond as k {
+    count:    28
+    segments: 9
+    spread:   1.0
+    height:   0.50
+    width:    0.0032
+    taper:    0.16
+    anchor:   0.02
+    color:    palette[0.38]
+  }
+
+  ridge as g {
+    layers: 3
+    height: 0.20
+    spread: 0.06
+    scale:  1.4
+    sway:   0.14
+    haze:   0.20
+    color:  palette[0.88]
+  }
+
+  stars as st {
+    count:      180
+    brightness: 0.35
+    twinkle:    0.25
+    color:      palette[0.04]
+  }
+
+  finish { bloom: 0.18 vignette: 0.20 grain: 0.03 }
+}
+
+on weather.wind > 0.55 { k.lean(0.45, over: 5s) }
+on weather.wind > 0.25 { k.tighten(0.12, over: 4s) }
+on sun.height  > 0.60 { g.tint(0.15, over: 40s) }
+on cpu.temp    > 0.80 { k.glow(0.18, over: 10s) }

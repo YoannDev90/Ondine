@@ -1,0 +1,55 @@
+scene "shorebreak" {
+  background: #0a1016
+  palette: [ #eaf4ff, #a9c9e8, #5f8cb4, #2f5675, #16293c, #0a1016 ]
+  center: (0.5, 0.5)
+
+  // A squall on the shore: the sea is worked hard from the left, the rain comes
+  // in at a slant, and the lightning lights the crests from above.
+  surface as w {
+    level:      0.34
+    depth:      0.40
+    crest:      0.85
+    reflection: 0.35
+    opacity:    0.96
+    color:      palette[0.90]
+  }
+
+  frond as d {
+    count:    18
+    segments: 8
+    spread:   1.0
+    height:   0.26
+    width:    0.0032
+    taper:    0.25
+    anchor:   0.24
+    color:    palette[0.72]
+  }
+
+  precip as p {
+    count:   150
+    speed:   0.85
+    slant:   0.55
+    width:   0.0012
+    length:  0.020
+    opacity: 0.45
+    body:    0.25
+    color:   palette[0.10]
+  }
+
+  bolt as b {
+    rate:   0.35
+    sway:   0.25
+    zigzag: 0.6
+    width:  0.0022
+    decay:  0.9
+    opacity: 0.85
+    color:  palette[0.02]
+  }
+
+  finish { bloom: 0.34 vignette: 0.22 grain: 0.05 }
+}
+
+on weather.wind > 0.60 { w.pulse(0.55, over: 3s) }
+on weather.wind > 0.60 { d.lean(0.70, over: 2s) }
+on weather.rain > 0.50 { b.pulse(0.40, over: 2s) }
+on weather.pressure < 0.35 { b.glow(0.30, over: 10s) }
