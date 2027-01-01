@@ -195,6 +195,10 @@ pub struct Scene {
     pub precip: Option<Layer>,
     pub ridge: Option<Layer>,
     pub bolt: Option<Layer>,
+    /// Stems the daemon simulates: grass, reeds, kelp.
+    pub frond: Option<Layer>,
+    /// A water surface the daemon simulates.
+    pub surface: Option<Layer>,
     pub lets: Vec<Let>,
     pub modifiers: Vec<Modifier>,
     pub finish: Option<Finish>,

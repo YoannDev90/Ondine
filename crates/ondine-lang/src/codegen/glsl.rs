@@ -46,6 +46,122 @@ layout(std140, binding = 0) uniform buf {
 
 ";
 
+const SIMULATED: &str = "
+uniform sampler2D u_fronds;
+uniform sampler2D u_water;
+uniform float u_fronds_live;
+uniform float u_water_live;
+
+";
+
+const FROND_HELPERS: &str = "
+float nodeDistance(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+
+// Where a node sits when nothing is moving it: the stem straight up from its
+// root. Drawn when the daemon has no world to hand over, so a still picture of a
+// scene with fronds is still a picture.
+vec2 frondRest(int node, float root) {
+    float seg = FRN_HEIGHT / max(float(FRN_SEGMENTS - 1), 1.0);
+    return vec2(root, 1.0 - (FRN_ANCHOR + float(node) * seg));
+}
+";
+
+const FROND: &str = "
+vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
+    vec2 uv = px / ubuf.u_res;
+    float left = 0.5 - 0.5 * FRN_SPREAD;
+    float spacing = FRN_SPREAD / max(float(FRN_COUNT - 1), 1.0);
+    float live = clamp(u_fronds_live, 0.0, 1.0) * FRN_MOTION;
+
+    // The bed is even, so only the three stems around this column can reach the
+    // pixel. Walking all of them would cost sixteen times as much per fragment.
+    int nearest = int(floor((uv.x - left) / max(spacing, 1e-6) + 0.5));
+    float ink = 0.0;
+    float tip = 0.0;
+    float bend = 0.0;
+    for (int side = -1; side <= 1; ++side) {
+        int index = nearest + side;
+        if (index < 0 || index >= FRN_COUNT) {
+            continue;
+        }
+        float root = left + float(index) * spacing;
+        vec2 was = frondRest(0, root);
+        for (int node = 1; node < FRN_SEGMENTS; ++node) {
+            vec4 state = texelFetch(u_fronds, ivec2(node, index), 0);
+            vec2 now = mix(frondRest(node, root), vec2(state.x, 1.0 - state.y), live);
+            float along = float(node) / float(FRN_SEGMENTS - 1);
+            float half_width = FRN_WIDTH * mix(1.0, FRN_TAPER, along);
+            float d = nodeDistance(uv, was, now);
+            float cover = 1.0 - smoothstep(half_width, half_width + 1.6 / unit, d);
+            // A round stem catches the light on one side and turns away on the
+            // other, which is most of what makes a stem look round.
+            float across = (uv.x - mix(was.x, now.x, 0.5)) / max(half_width, 1e-5);
+            float shade = 0.62 + 0.42 * clamp(0.5 - 0.5 * across, 0.0, 1.0);
+            // Drag moves the tip fastest, so the tip is what flickers brightest.
+            float speed = clamp(state.z * 6.0, 0.0, 1.0) * live;
+            cover *= shade * (0.92 + 0.35 * along) * (1.0 + 0.45 * speed);
+            if (cover > ink) {
+                ink = cover;
+                tip = along;
+                bend = now.x - was.x;
+            }
+            was = now;
+        }
+    }
+
+    ink = clamp(ink * FRN_OPACITY * (0.9 + 0.3 * clamp(react.y, 0.0, 2.0)), 0.0, 1.0);
+    vec3 light = FRN_COLOR.rgb * (0.92 + 0.22 * clamp(react.y, 0.0, 2.0));
+    light *= 1.0 + 0.30 * clamp(bend * 45.0, -1.0, 1.0);
+    light = mix(light, light * 1.35 + 0.05, tip * 0.6);
+    return mix(bg, light, ink);
+}
+";
+
+const SURFACE_HELPERS: &str = "
+vec2 waterUv(vec2 uv) {
+    float top = 1.0 - SUR_LEVEL;
+    return vec2(uv.x, clamp((uv.y - top) / max(SUR_DEPTH, 1e-4), 0.0, 1.0));
+}
+";
+
+const SURFACE: &str = "
+vec3 surface(vec3 bg, vec2 px, float unit, vec4 react) {
+    vec2 uv = px / ubuf.u_res;
+    float top = 1.0 - SUR_LEVEL;
+    float live = clamp(u_water_live, 0.0, 1.0) * SUR_MOTION;
+    vec2 wp = waterUv(uv);
+    float height = texture(u_water, wp).r * live;
+    // The line the water draws across the frame rides the wave under it.
+    float line = top + height;
+    float under = uv.y - line;
+    float body = smoothstep(0.0, 0.0016, under);
+    float deep = clamp(under / max(SUR_DEPTH, 1e-4), 0.0, 1.0);
+
+    // How steep the water is just here, in pixels, so a crest reads the same
+    // whatever grid the daemon solves on.
+    vec2 grid = vec2(textureSize(u_water, 0));
+    vec2 texel = 1.0 / grid;
+    float next_x = texture(u_water, wp + vec2(texel.x, 0.0)).r * live;
+    float next_y = texture(u_water, wp - vec2(0.0, texel.y)).r * live;
+    vec2 slope = vec2(next_x - height, next_y - height) * grid;
+
+    vec3 water = SUR_COLOR.rgb * (1.20 - 0.60 * deep);
+    // What the water gives back is the sky it lies under, thinned with depth.
+    water = mix(water, bg, SUR_REFLECTION * (0.20 + 0.50 * (1.0 - deep)));
+    // Steep faces turn away from the sky and go dark; flat water mirrors it.
+    water *= 1.0 - 0.35 * clamp(length(slope) * 0.8, 0.0, 1.0);
+    float thread = 1.0 - smoothstep(0.0, 0.0025, abs(under));
+    water += vec3(0.55, 0.66, 0.74) * thread * SUR_CREST
+             * (0.55 + 0.65 * clamp(react.y, 0.0, 2.0));
+    return mix(bg, water, body * SUR_OPACITY);
+}
+";
+
 const STRANDS_HELPERS: &str = "
 float sdSegment(vec2 p, vec2 a, vec2 b) {
     vec2 pa = p - a;
@@ -754,6 +870,38 @@ pub fn emit(scene: &CheckedScene) -> String {
         .unwrap();
     }
     writeln!(out, "const vec4 BACKGROUND = {};", vec4(scene.background)).unwrap();
+    if scene.frond.is_some() || scene.surface.is_some() {
+        // The state the daemon solves, one texel per node and per cell. Declared
+        // only for a scene that has something to simulate, so the other scenes
+        // keep the uniforms they always had.
+        out.push_str(SIMULATED);
+    }
+    if let Some(frond) = &scene.frond {
+        writeln!(out, "const int FRN_COUNT = {};", frond.count).unwrap();
+        writeln!(out, "const int FRN_SEGMENTS = {};", frond.segments).unwrap();
+        writeln!(out, "const float FRN_SPREAD = {:.6};", frond.spread).unwrap();
+        writeln!(out, "const float FRN_HEIGHT = {:.6};", frond.height).unwrap();
+        writeln!(out, "const float FRN_WIDTH = {:.6};", frond.width).unwrap();
+        writeln!(out, "const float FRN_TAPER = {:.6};", frond.taper).unwrap();
+        writeln!(out, "const float FRN_ANCHOR = {:.6};", frond.anchor).unwrap();
+        writeln!(out, "const float FRN_MOTION = {:.6};", frond.motion).unwrap();
+        writeln!(out, "const float FRN_OPACITY = {:.6};", frond.opacity).unwrap();
+        writeln!(out, "const vec4 FRN_COLOR = {};", vec4(frond.color)).unwrap();
+    }
+    if let Some(surface) = &scene.surface {
+        writeln!(out, "const float SUR_LEVEL = {:.6};", surface.level).unwrap();
+        writeln!(out, "const float SUR_DEPTH = {:.6};", surface.depth).unwrap();
+        writeln!(out, "const float SUR_MOTION = {:.6};", surface.motion).unwrap();
+        writeln!(out, "const float SUR_CREST = {:.6};", surface.crest).unwrap();
+        writeln!(
+            out,
+            "const float SUR_REFLECTION = {:.6};",
+            surface.reflection
+        )
+        .unwrap();
+        writeln!(out, "const float SUR_OPACITY = {:.6};", surface.opacity).unwrap();
+        writeln!(out, "const vec4 SUR_COLOR = {};", vec4(surface.color)).unwrap();
+    }
     if let Some(family) = &scene.family {
         out.push_str(&lookup_function("sweepAt", &family.sweep));
         out.push_str(&lookup_function("reachAt", &family.reach));
@@ -946,6 +1094,14 @@ pub fn emit(scene: &CheckedScene) -> String {
     if scene.moon.is_some() {
         out.push_str(MOON);
     }
+    if scene.frond.is_some() {
+        out.push_str(FROND_HELPERS);
+        out.push_str(FROND);
+    }
+    if scene.surface.is_some() {
+        out.push_str(SURFACE_HELPERS);
+        out.push_str(SURFACE);
+    }
     if scene.stars.is_some() {
         out.push_str(STARS);
     }
@@ -1037,6 +1193,14 @@ fn main_function(scene: &CheckedScene) -> String {
     if scene.moon.is_some() {
         out.push_str(&format!("    vec4 n_react = {};\n", react(Target::Moon)));
         canvas = format!("moon({canvas}, px, unit, n_react)");
+    }
+    if scene.surface.is_some() {
+        out.push_str(&format!("    vec4 w_react = {};\n", react(Target::Surface)));
+        canvas = format!("surface({canvas}, px, unit, w_react)");
+    }
+    if scene.frond.is_some() {
+        out.push_str(&format!("    vec4 d_react = {};\n", react(Target::Frond)));
+        canvas = format!("frond({canvas}, px, unit, d_react)");
     }
     if scene.bolt.is_some() {
         out.push_str(&format!("    vec4 b_react = {};\n", react(Target::Bolt)));

@@ -184,6 +184,8 @@ impl Parser {
         let mut precip = None;
         let mut ridge = None;
         let mut bolt = None;
+        let mut frond = None;
+        let mut surface = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
         let mut lets: Vec<Let> = Vec::new();
         let mut finish = None;
@@ -301,6 +303,18 @@ impl Parser {
                         }
                         moon = Some(self.parse_layer("moon")?);
                     }
+                    "frond" => {
+                        if frond.is_some() {
+                            return Err(self.error("only one frond layer per scene"));
+                        }
+                        frond = Some(self.parse_layer("frond")?);
+                    }
+                    "surface" => {
+                        if surface.is_some() {
+                            return Err(self.error("only one surface layer per scene"));
+                        }
+                        surface = Some(self.parse_layer("surface")?);
+                    }
                     "aurora" => {
                         if aurora.is_some() {
                             return Err(self.error("only one aurora layer per scene"));
@@ -392,6 +406,8 @@ impl Parser {
             precip,
             ridge,
             bolt,
+            frond,
+            surface,
             lets,
             modifiers,
             finish,

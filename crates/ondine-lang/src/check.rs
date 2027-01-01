@@ -2,8 +2,9 @@ use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
-    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, MoonTable, OceanTable, PrecipTable,
-    Program, RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, Target, Trigger, Value,
+    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, FrondTable, MoonTable, OceanTable,
+    PrecipTable, Program, RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, SurfaceTable,
+    Target, Trigger, Value,
 };
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
@@ -49,6 +50,8 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         && scene.ocean.is_none()
         && scene.aurora.is_none()
         && scene.moon.is_none()
+        && scene.frond.is_none()
+        && scene.surface.is_none()
         && scene.precip.is_none()
         && scene.ridge.is_none()
         && scene.bolt.is_none()
@@ -56,7 +59,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         errors.push(Diagnostic::new(
             1,
             1,
-            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, aurora or moon",
+            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, aurora, moon, frond or surface",
         ));
         return Err(errors);
     }
@@ -91,6 +94,26 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         None => None,
     };
 
+    let frond = match &scene.frond {
+        Some(layer) => match check_frond(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(diagnostics) => {
+                errors.extend(diagnostics);
+                None
+            }
+        },
+        None => None,
+    };
+    let surface = match &scene.surface {
+        Some(layer) => match check_surface(layer, &ctx) {
+            Ok(table) => Some(table),
+            Err(diagnostics) => {
+                errors.extend(diagnostics);
+                None
+            }
+        },
+        None => None,
+    };
     let moon = match &scene.moon {
         Some(layer) => match check_moon(layer, &ctx) {
             Ok(table) => Some(table),
@@ -265,6 +288,14 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
             scene.moon.as_ref().map_or("", |l| l.alias.as_str()),
             Target::Moon,
         ),
+        (
+            scene.frond.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Frond,
+        ),
+        (
+            scene.surface.as_ref().map_or("", |l| l.alias.as_str()),
+            Target::Surface,
+        ),
     ];
     let mut program = Program::default();
     let mut visible: Vec<String> = Vec::new();
@@ -353,6 +384,8 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         precip,
         ridge,
         bolt,
+        frond,
+        surface,
         modifiers: scene.modifiers.clone(),
         finish,
         program,
@@ -576,6 +609,21 @@ const AURORA_PARAMS: [&str; 9] = [
 ];
 
 const MOON_PARAMS: [&str; 7] = ["x", "y", "size", "phase", "halo", "opacity", "color"];
+
+const FROND_PARAMS: [&str; 10] = [
+    "count", "segments", "spread", "height", "width", "taper", "anchor", "motion", "opacity",
+    "color",
+];
+
+const SURFACE_PARAMS: [&str; 7] = [
+    "level",
+    "depth",
+    "motion",
+    "crest",
+    "reflection",
+    "opacity",
+    "color",
+];
 
 const PRECIP_PARAMS: [&str; 8] = [
     "count", "speed", "slant", "width", "length", "opacity", "color", "body",
@@ -1016,6 +1064,90 @@ fn check_moon(layer: &ast::Layer, ctx: &EvalCtx) -> Result<MoonTable, Vec<Diagno
             layer.line,
             layer.col,
             "moon phase runs from 0 (new) to 1 (full)",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_frond(layer: &ast::Layer, ctx: &EvalCtx) -> Result<FrondTable, Vec<Diagnostic>> {
+    allowed(layer, "frond", &FROND_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = FrondTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "frond", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "count" => table.count = value.round().clamp(1.0, 32.0) as u32,
+            "segments" => table.segments = value.round().clamp(2.0, 16.0) as u32,
+            "spread" => table.spread = value.clamp(0.1, 2.0),
+            "height" => table.height = value,
+            "width" => table.width = value,
+            "taper" => table.taper = value.clamp(0.0, 1.5),
+            "anchor" => table.anchor = value,
+            "motion" => table.motion = value.clamp(0.0, 1.0),
+            "opacity" => table.opacity = value.clamp(0.0, 1.0),
+            _ => unreachable!("validated above"),
+        }
+    }
+    // The solver is handed the same grid, so a bed too fine to draw is refused
+    // here rather than silently thinned later.
+    if table.height <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "frond height must be positive",
+        ));
+    }
+    if table.width <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "frond width must be positive",
+        ));
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|e| (e.line, e.col));
+        return Err(errors);
+    }
+    Ok(table)
+}
+
+fn check_surface(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SurfaceTable, Vec<Diagnostic>> {
+    allowed(layer, "surface", &SURFACE_PARAMS)?;
+    let mut errors = Vec::new();
+    let mut table = SurfaceTable::default();
+    for (name, expr) in &layer.params {
+        if name == "color" {
+            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            continue;
+        }
+        let Some(value) = amount(layer, expr, ctx, "surface", name, &mut errors) else {
+            continue;
+        };
+        match name.as_str() {
+            "level" => table.level = value,
+            "depth" => table.depth = value,
+            "motion" => table.motion = value.clamp(0.0, 1.0),
+            "crest" => table.crest = value.clamp(0.0, 1.0),
+            "reflection" => table.reflection = value.clamp(0.0, 1.0),
+            "opacity" => table.opacity = value.clamp(0.0, 1.0),
+            _ => unreachable!("validated above"),
+        }
+    }
+    if table.depth <= 0.0 {
+        errors.push(Diagnostic::new(
+            layer.line,
+            layer.col,
+            "surface depth must be positive",
         ));
     }
     if !errors.is_empty() {

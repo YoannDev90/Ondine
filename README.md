@@ -422,6 +422,8 @@ perspective.
 | `precip` | thin streaks of rain or soft round flakes, each falling from its own cell |
 | `ridge` | folded noise silhouettes, hazed by distance |
 | `bolt` | a kinked path down the sky, with a glow that outlives it |
+| `frond` | stems the daemon solves: grass, reeds, kelp, drawn node by node |
+| `surface` | a water line the daemon solves, with a crest that travels |
 
 Smoke is advected along a flow built from two noise fields, which is what makes it fold over itself
 instead of sliding across the frame. The rim catches the light and the flat middle does not.
@@ -708,10 +710,54 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
    and call it from `Sampler::poll`. Add a unit test with a synthetic sample.
 3. Use it in a scene: `on battery.level < 0.2 { s.pulse(0.4, over: 3s) }`.
 
+### Two layers that are solved rather than drawn
+
+`frond` and `surface` are the first layers whose shape is not a formula of the pixel but the state
+of a simulation one frame earlier. The daemon runs `crates/ondine-physics` — a bed of stems with
+drag from the air next to them, and a water height field with waves, rain and a current — and hands
+the result over as two small float textures: one texel per node, one texel per water cell. The
+shader reads them, so the stems bend where they were bent and the water line sits where the water
+is.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `count` | 24 | stems across the frame, 1 to 32 |
+| `segments` | 9 | nodes per stem, 2 to 16 |
+| `spread` | 0.92 | how much of the width the bed fills |
+| `height` | 0.46 | height of a stem, in frame heights |
+| `width` | 0.004 | half width at the root |
+| `taper` | 0.18 | width at the tip, as a share of the root's |
+| `anchor` | 0.04 | where the roots stand, from the bottom |
+| `motion` | 1 | how much of the solved motion reaches the picture |
+| `opacity` | 1 | ink strength |
+| `color` | olive | a colour from the palette |
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `level` | 0.34 | water line, from the bottom |
+| `depth` | 0.34 | how deep the water shows below the line |
+| `motion` | 1 | how much of the solved motion reaches the picture |
+| `crest` | 0.55 | brightness of the thread where water meets air |
+| `reflection` | 0.45 | how much of what is behind is given back |
+| `opacity` | 0.92 | ink strength |
+| `color` | deep teal | a colour from the palette |
+
+`count` and `segments` are a contract with the solver: the daemon is told the same grid, so the
+texture always matches what the shader loops over. Twenty scenes ship to show both of them —
+`meadow`, `reedbank`, `kelp`, `wheatline`, `marsh`, `shorebreak`, `mereside`, `paddy`,
+`springwater`, `dune`, `frostgrass`, `puddle`, `grove`, `tideflat`, `swamp`, `surge`, `savanna`,
+`riverbend`, `nightgarden` and `driftwood` — and they are written by hand rather than composed from
+a recipe, because a scene that simulates something has to agree with the solver on a grid and the
+recipes only speak in palettes and moods.
+
 ## Limitations
 
 - Linux only: the host uses a Unix socket and Plasma 6 APIs.
 - One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal,
-  ocean, aurora, precipitation, ridge and bolt layers; no text layers yet, so a logo has to be baked into a scene that does not draw it.
+  ocean, aurora, precipitation, ridge, bolt, frond and surface layers; no text layers yet, so a
+  logo has to be baked into a scene that does not draw it.
+- `frond` and `surface` are checked, compiled and drawn, but the daemon does not yet send the state
+  they read: until the transport lands, they draw the rest pose — stems straight up, water flat.
+  The solver is finished and tested; the wire between it and the shader is not.
 - The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
   in long exposure, and less so at noon.

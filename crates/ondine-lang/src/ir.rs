@@ -390,6 +390,8 @@ pub enum Target {
     Precip,
     Ridge,
     Bolt,
+    Frond,
+    Surface,
 }
 
 /// A value a rule hands to a channel. A literal is settled at build time; a
@@ -814,6 +816,82 @@ impl Default for MoonTable {
     }
 }
 
+/// Stems the daemon simulates: a bed of grass, reeds or kelp.
+///
+/// The shader draws what the solver hands it, one texel per node; these are the
+/// numbers it needs to place the bed and to know how to shade it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrondTable {
+    /// Stems across the frame, 1..32.
+    pub count: u32,
+    /// Nodes per stem, 2..16. The solver is given the same number.
+    pub segments: u32,
+    /// Width the bed occupies, in fractions of the frame.
+    pub spread: f64,
+    /// Height of a stem, in fractions of the frame height.
+    pub height: f64,
+    /// Half width at the root, in fractions of the frame height.
+    pub width: f64,
+    /// Width at the tip, as a share of the root's.
+    pub taper: f64,
+    /// Where the roots stand, in fractions of the frame from the bottom.
+    pub anchor: f64,
+    /// How much of the solved motion reaches the picture, 0 to keep the bed
+    /// still.
+    pub motion: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+}
+
+impl Default for FrondTable {
+    fn default() -> Self {
+        Self {
+            count: 24,
+            segments: 9,
+            spread: 0.92,
+            height: 0.46,
+            width: 0.004,
+            taper: 0.18,
+            anchor: 0.04,
+            motion: 1.0,
+            opacity: 1.0,
+            color: Rgba::new(0.36, 0.48, 0.30, 1.0),
+        }
+    }
+}
+
+/// A water surface the daemon simulates: a height field the shader reads back as
+/// a moving line, a shaded body and the glint on its crests.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfaceTable {
+    /// Water line, in fractions of the frame from the bottom.
+    pub level: f64,
+    /// How deep the water shows below the line, in fractions of the frame.
+    pub depth: f64,
+    /// How much of the solved motion reaches the picture.
+    pub motion: f64,
+    /// Brightness of the line where the water meets the air.
+    pub crest: f64,
+    /// How much of the sky above is reflected in the water.
+    pub reflection: f64,
+    pub opacity: f64,
+    pub color: Rgba,
+}
+
+impl Default for SurfaceTable {
+    fn default() -> Self {
+        Self {
+            level: 0.34,
+            depth: 0.34,
+            motion: 1.0,
+            crest: 0.55,
+            reflection: 0.45,
+            opacity: 0.92,
+            color: Rgba::new(0.05, 0.12, 0.20, 1.0),
+        }
+    }
+}
+
 /// Fall in the air: rain or snow, from one parameter set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PrecipTable {
@@ -938,6 +1016,8 @@ pub struct CheckedScene {
     pub ocean: Option<OceanTable>,
     pub aurora: Option<AuroraTable>,
     pub moon: Option<MoonTable>,
+    pub frond: Option<FrondTable>,
+    pub surface: Option<SurfaceTable>,
     pub precip: Option<PrecipTable>,
     pub ridge: Option<RidgeTable>,
     pub bolt: Option<BoltTable>,

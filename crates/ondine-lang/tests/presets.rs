@@ -144,6 +144,34 @@ fn the_shipped_scenes_are_what_the_recipes_produce() {
     }
 }
 
+/// Scenes written by hand because the recipe system cannot express them yet:
+/// a scene that simulates stems or water has to agree with the daemon's solver
+/// on a grid, and the presets only speak in palettes and moods. They are kept
+/// here, listed by name, so that `scripts/refresh-scenes.sh` never overwrites
+/// them and the next person knows why they are not recipes.
+const HAND_WRITTEN: [&str; 20] = [
+    "driftwood",
+    "dune",
+    "frostgrass",
+    "grove",
+    "kelp",
+    "marsh",
+    "meadow",
+    "mereside",
+    "nightgarden",
+    "paddy",
+    "puddle",
+    "reedbank",
+    "riverbend",
+    "savanna",
+    "shorebreak",
+    "springwater",
+    "surge",
+    "swamp",
+    "tideflat",
+    "wheatline",
+];
+
 #[test]
 fn the_scenes_directory_holds_nothing_unknown() {
     for entry in std::fs::read_dir(scenes_dir()).expect("scenes directory") {
@@ -156,7 +184,7 @@ fn the_scenes_directory_holds_nothing_unknown() {
             .and_then(|stem| stem.to_str())
             .expect("file name");
         assert!(
-            presets::recipe(stem).is_some(),
+            presets::recipe(stem).is_some() || HAND_WRITTEN.contains(&stem),
             "{} is not a recipe: run scripts/refresh-scenes.sh",
             path.display()
         );
