@@ -75,6 +75,10 @@ table of contents and `ond` highlighting. They live in `docs/` and stay readable
 | [docs/running.md](docs/running.md) | commands, configuration files, transports, the HTTP API, the Plasma package, troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | how a scene becomes pixels: compiler, daemon, solver, wire format, host |
 
+The [wiki](https://github.com/YoannDev90/Ondine/wiki) covers what those documents do not: a map of
+the repository and what a change in each crate drags along, and what to put in a bug report. It
+points at the documents rather than copying them.
+
 ## Status
 
 Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and QSB, the daemon
