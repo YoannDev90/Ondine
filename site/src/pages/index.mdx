@@ -1,0 +1,150 @@
+---
+layout: ../layouts/Landing.astro
+title: Ondine
+description: A scriptable, reactive wallpaper engine for KDE Plasma 6. Scenes are compiled to a shader and driven live by the machine, the sound, the sky and the weather.
+---
+
+import { href, pages } from '../nav';
+
+<section class="section">
+  <div class="wrap">
+    <h2>Three parts, one picture</h2>
+    <p>
+      Nothing is pre-rendered. A scene is compiled once, the daemon samples the machine thirty
+      times a second, and the host draws the two together. That is the whole engine.
+    </p>
+    <ul class="cards">
+      <li class="card">
+        <span class="count">ondine-lang</span>
+        <h3>The compiler</h3>
+        <p>
+          A scene is a few hundred lines of <code>ond</code>: layers, parameters, colours from a
+          palette. It becomes a GLSL fragment shader with no branches on signals, only uniforms.
+        </p>
+      </li>
+      <li class="card">
+        <span class="count">ondined</span>
+        <h3>The daemon</h3>
+        <p>
+          Rules turn signals into six channels per layer. Physics solves the stems and the water
+          surface in Rust, once per tick, and hands them over as two small textures.
+        </p>
+      </li>
+      <li class="card">
+        <span class="count">plasma</span>
+        <h3>The host</h3>
+        <p>
+          A Plasma 6 wallpaper package reads the frames over a Unix socket — or HTTP when the
+          socket is not there — and draws one <code>ShaderEffect</code>.
+        </p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Forty-two signals, all <code>0..1</code></h2>
+    <p>
+      One threshold vocabulary works everywhere, so a scene written on one machine behaves the
+      same on another. Everything is local: no account, no telemetry, no network call you did not
+      configure.
+    </p>
+    <ul class="cards">
+      <li class="card">
+        <span class="count">machine</span>
+        <h3>CPU, memory, disk, network</h3>
+        <p>Load, temperature, RAM in use, disk in use, receive and send rate, GPU load, battery level and charging state.</p>
+      </li>
+      <li class="card">
+        <span class="count">sound</span>
+        <h3>What is playing</h3>
+        <p>Level, bass, mids and highs from <code>cava</code>, plus a beat flag — and the player's own state.</p>
+      </li>
+      <li class="card">
+        <span class="count">session</span>
+        <h3>You, at the desk</h3>
+        <p>Idle time, screen lock, power saving, the focused window, and the pointer's position and speed.</p>
+      </li>
+      <li class="card">
+        <span class="count">sky</span>
+        <h3>Sun, moon, season</h3>
+        <p>Elevation and azimuth of both, the illuminated fraction of the moon, and where the year stands.</p>
+      </li>
+      <li class="card">
+        <span class="count">weather</span>
+        <h3>The view outside</h3>
+        <p>Cloud cover, rain, snow, wind, gusts, temperature, pressure, humidity, and whether rain is coming.</p>
+      </li>
+      <li class="card">
+        <span class="count">time</span>
+        <h3>The clock</h3>
+        <p>Position in the day and in the year, so a scene can be dark at night and pale at dawn without a rule.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>The language computes</h2>
+    <p>
+      A scene can bind values it recomputes every tick, and a rule can watch one of those bindings
+      instead of a single reading. Two rules may watch the same binding at different thresholds,
+      which is how a scene reacts to a condition rather than to a number.
+    </p>
+
+```ond
+// an excerpt: the rules that steer three layers
+let load  = cpu.load * 0.5 + ram.used * 0.5
+let heat  = load * 0.7 + cpu.temp * 0.3
+let storm = weather.rain * 0.6 + weather.soon * 0.4
+
+on heat  > 0.45 { s.pulse(0.30, over: 2s) }   // a nudge
+on heat  > 0.75 { s.pulse(0.70, over: 1.2s) } // a shove
+on storm > 0.30 { w.pulse(0.50, over: 4s, ease: out_cubic) }
+every 45s       { st.glow(0.10, over: 6s) }
+```
+
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Read the documentation</h2>
+    <p>Four documents, kept in the repository next to the code they describe. Every complete scene in them is checked by <code>ondine check</code> before it is published.</p>
+    <ul class="cards doc-cards">
+      {pages.map((page) => (
+        <li class="card">
+          <a href={href(`${page.slug}/`)}>
+            <h3>{page.title}</h3>
+            <p>{page.summary.replaceAll('`', '')}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Get it running</h2>
+    <p>
+      Arch and CachyOS have a PKGBUILD. Any other distribution needs Rust, Qt 6 with
+      <code>QtQuick</code>, and <code>qsb</code> from <code>qt6-shader-tools</code>.
+    </p>
+
+```sh
+git clone https://github.com/YoannDev90/Ondine.git
+cd Ondine/packaging && makepkg -si
+
+systemctl --user enable --now ondined     # the signal daemon
+ondine scenes install                     # the shipped scenes, with thumbnails
+ondine install-kwin                       # then enable "Ondine focus" in KWin Scripts
+```
+
+Right click the desktop, choose **Configure Desktop and Wallpaper**, and pick **Ondine**.
+<a href={href('running/')}>The runtime guide</a> covers the rest: configuration, transports,
+the HTTP API and what to do when the wallpaper stays still.
+  </div>
+</section>

@@ -1,0 +1,18 @@
+---
+import { href, repo } from '../nav';
+---
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>
+      Ondine — a reactive wallpaper engine for KDE Plasma 6. MIT licensed.
+      <br />
+      Built from the repository's <code>docs/</code> with Astro and MDX.
+    </p>
+    <nav aria-label="Elsewhere">
+      <a href={href('start/')}>Documentation</a>
+      <a href={repo}>Source</a>
+      <a href={`${repo}/issues`}>Issues</a>
+    </nav>
+  </div>
+</footer>

@@ -1,0 +1,18 @@
+---
+import { href, pages } from '../nav';
+
+const { current } = Astro.props;
+---
+
+<nav class="sidebar" aria-label="Documentation">
+  <h2>Documentation</h2>
+  <ol>
+    {pages.map((page) => (
+      <li>
+        <a href={href(`${page.slug}/`)} aria-current={page.slug === current ? 'page' : undefined}>
+          {page.title}
+        </a>
+      </li>
+    ))}
+  </ol>
+</nav>

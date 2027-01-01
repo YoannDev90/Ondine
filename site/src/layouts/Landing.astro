@@ -1,0 +1,11 @@
+---
+import Base from './Base.astro';
+import Hero from '../components/Hero.astro';
+
+const { title, description } = Astro.props;
+---
+
+<Base title={title} description={description}>
+  <Hero />
+  <slot />
+</Base>

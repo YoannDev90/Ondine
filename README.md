@@ -63,6 +63,11 @@ on net.rx   > 0.30 { c.pulse(0.4, over: 1.5s) } // and the light shifts
 
 ## Documentation
 
+The same documents are published as a site at
+[docs site](https://YoannDev90.github.io/Ondine/): same files, with navigation, a
+table of contents and `ond` highlighting. They live in `docs/` and stay readable on GitHub;
+`site/` only renders them.
+
 | Document | What it covers |
 | --- | --- |
 | [docs/language.md](docs/language.md) | the whole language: every layer, parameter, default and range; folds, finish, `let`, rules, actions, easings; the preset catalogue |

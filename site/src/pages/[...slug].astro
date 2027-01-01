@@ -1,0 +1,26 @@
+---
+import { getCollection, render } from 'astro:content';
+import Doc from '../layouts/Doc.astro';
+import { pageFor } from '../nav';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('docs');
+  return entries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const page = pageFor(entry.id);
+const { Content, headings } = await render(entry);
+---
+
+<Doc
+  title={page?.title ?? entry.id}
+  summary={page?.summary ?? ''}
+  slug={entry.id}
+  headings={headings}
+>
+  <Content />
+</Doc>

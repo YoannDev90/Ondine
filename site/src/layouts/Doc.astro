@@ -1,0 +1,56 @@
+---
+import Base from './Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import { href, pages } from '../nav';
+
+interface Props {
+  title: string;
+  summary: string;
+  slug: string;
+  headings: { depth: number; slug: string; text: string }[];
+}
+
+const { title, summary, slug, headings } = Astro.props;
+
+const index = pages.findIndex((page) => page.slug === slug);
+const prev = index > 0 ? pages[index - 1] : undefined;
+const next = index >= 0 ? pages[index + 1] : undefined;
+const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+---
+
+<Base title={title} description={summary}>
+  <div class="doc">
+    <Sidebar current={slug} />
+    <article class="prose">
+      <h1>{title}</h1>
+      <p class="lede">{summary}</p>
+      <slot />
+      <nav class="pager" aria-label="Next pages">
+        {prev && (
+          <a href={href(`${prev.slug}/`)}>
+            <span>Previous</span>
+            {prev.title}
+          </a>
+        )}
+        {next && (
+          <a class="next" href={href(`${next.slug}/`)}>
+            <span>Next</span>
+            {next.title}
+          </a>
+        )}
+      </nav>
+    </article>
+    {toc.length > 0 && (
+      <aside class="toc">
+        <h2>On this page</h2>
+        <ol>
+          {toc.map((heading) => (
+            <li class={`depth-${heading.depth}`}>
+              <a href={`#${heading.slug}`}>{heading.text}</a>
+            </li>
+          ))}
+        </ol>
+      </aside>
+    )}
+  </div>
+</Base>

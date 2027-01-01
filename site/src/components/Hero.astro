@@ -1,0 +1,51 @@
+---
+import { Code } from 'astro:components';
+import { href, repo } from '../nav';
+import ond from '../shiki/ond.tmLanguage.json';
+
+const scene = `scene "cachy" {
+  background: #05070d
+  palette: [ #eafff8, #46e9b4, #16b9af, #101b30 ]
+  center: (0.60, 0.50)
+
+  filaments as f {
+    count: 30 warp: 0.45 color: palette[0.3]
+  }
+
+  strands 64 as s {
+    radius: -0.36 + i * 0.0115
+    sweep:  1.62 + noise(i) * 0.26
+    reach:  0.16 + random(i) * 0.56
+    width:  0.0030
+    color:  palette[clamp(0.06 + i / 70, 0, 1)]
+  }
+}
+
+let heat = cpu.load * 0.6 + cpu.temp * 0.4
+
+on heat > 0.55 { s.pulse(0.45, over: 3s) }
+every 45s      { s.glow(0.12, over: 6s) }`;
+---
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">KDE Plasma 6 · Rust · Qt Quick</p>
+      <h1>A wallpaper that <em>computes</em>.</h1>
+      <p class="lede">
+        You describe a scene in a small language. A daemon watches the machine — CPU, sound,
+        the pointer, the weather, the sky — and the wallpaper is drawn live from it. No video,
+        no loop, nothing to decode: one shader, fed by signals.
+      </p>
+      <div class="actions">
+        <a class="button primary" href={href('start/')}>Read the documentation</a>
+        <a class="button" href={href('running/')}>Install it</a>
+        <a class="button" href={repo}>Source</a>
+      </div>
+    </div>
+    <div class="hero-code">
+      <header><i></i><i></i><i></i><span>cachy.ond</span></header>
+      <Code code={scene} lang={ond} theme="vitesse-dark" />
+    </div>
+  </div>
+</section>
