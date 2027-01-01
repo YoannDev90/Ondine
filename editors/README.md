@@ -46,6 +46,12 @@ require('nvim-treesitter.parsers').ond = {
 `editors/tree-sitter-ond`; `tree-sitter.json` carries the scope (`source.ond`),
 the file type (`ond`) and the query paths.
 
+Neither extension is published yet, and neither can be as things stand: the VS
+Code Marketplace needs a publisher token, and the Zed registry wants each
+extension in its own repository, so `editors/zed` would have to become a
+sibling of this one first. Both install from this checkout today, which is what
+matters while the language still moves.
+
 ## What colours
 
 The same split in all three editors:
