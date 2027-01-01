@@ -36,13 +36,18 @@ fn compile(rules: &str) -> String {
 fn a_scene_that_simulates_declares_where_the_state_comes_from() {
     let glsl = compile("");
     for uniform in [
-        "uniform sampler2D u_fronds;",
-        "uniform sampler2D u_water;",
-        "uniform float u_fronds_live;",
-        "uniform float u_water_live;",
+        "layout(binding = 1) uniform sampler2D u_fronds;",
+        "layout(binding = 2) uniform sampler2D u_water;",
     ] {
         assert!(glsl.contains(uniform), "{uniform} missing: {glsl}");
     }
+    // glslang refuses both of these: a sampler without a binding, and a loose
+    // scalar outside the uniform block.
+    assert!(!glsl.contains("\nuniform sampler2D"), "{glsl}");
+    assert!(
+        !glsl.contains("uniform float u_"),
+        "a loose uniform: {glsl}"
+    );
     assert!(glsl.contains("vec3 frond("), "{glsl}");
     assert!(glsl.contains("vec3 surface("), "{glsl}");
 }

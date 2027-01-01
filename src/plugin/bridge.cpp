@@ -220,7 +220,15 @@ QImage OndineFieldStore::requestImage(const QString &id, QSize *size, const QSiz
         *size = image.size();
     }
     if (image.isNull()) {
-        return image;
+        // One transparent texel rather than nothing: a ShaderEffect handed an
+        // unbound sampler reads undefined values, and a scene that samples one
+        // can disappear altogether. Zero means "no node has moved".
+        QImage blank(1, 1, QImage::Format_RGBA8888);
+        blank.fill(Qt::transparent);
+        if (size != nullptr) {
+            *size = blank.size();
+        }
+        return blank;
     }
     if (requested.isValid() && requested != image.size()) {
         image = image.scaled(requested, Qt::IgnoreAspectRatio, Qt::FastTransformation);

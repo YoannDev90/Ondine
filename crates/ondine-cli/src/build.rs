@@ -94,12 +94,17 @@ pub fn build_scene_with_qsb(
     std::fs::write(&frag, &generated.glsl)?;
 
     let qsb_out = out_dir.join(format!("field.{hash}.frag.qsb"));
-    let output = Command::new(qsb)
-        .arg("--qt6")
-        .arg("-o")
-        .arg(&qsb_out)
-        .arg(&frag)
-        .output()?;
+    let mut command = Command::new(qsb);
+    if generated.glsl.contains("texelFetch") || generated.glsl.contains("texture") {
+        // qsb bakes one source into every target by substitution, and the layer
+        // roots read a texture grid: texelFetch, textureSize and texture() have
+        // no GLSL ES 1.00 spelling. `--qt6` always asks for that target, so a
+        // simulating scene names the set itself: what --qt6 gives, minus 100 es.
+        command.args(["--glsl", "120,150,440", "--hlsl", "50", "--msl", "12"]);
+    } else {
+        command.arg("--qt6");
+    }
+    let output = command.arg("-o").arg(&qsb_out).arg(&frag).output()?;
     let _ = std::fs::remove_file(&frag);
     let _ = std::fs::remove_dir(&tmp_dir);
 

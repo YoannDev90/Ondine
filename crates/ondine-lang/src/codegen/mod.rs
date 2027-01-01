@@ -14,9 +14,10 @@ pub struct Generated {
 }
 
 pub fn codegen(scene: &CheckedScene, hash: &str) -> Generated {
+    let glsl = glsl::emit(scene);
     Generated {
-        glsl: glsl::emit(scene),
-        layer_qml: qml::emit(hash),
+        layer_qml: qml::emit(hash, glsl.contains("u_fronds") || glsl.contains("u_water")),
+        glsl,
         manifest: manifest::build(scene, hash),
     }
 }

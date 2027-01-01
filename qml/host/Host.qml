@@ -82,9 +82,10 @@ Item {
     // stream of 96x54 texels reaches a sampler without a custom texture type.
     // Eight bits is not a compromise here: the wire is eight bits, and Qt
     // renders an item into an RGBA8 layer before a ShaderEffect samples it.
+    // Visible on purpose: a ShaderEffectSource renders nothing from a hidden
+    // item, and the size of the image is the grid the daemon solved on.
     Image {
         id: frondField
-        visible: false
         cache: false
         asynchronous: false
         fillMode: Image.Pad
@@ -95,7 +96,6 @@ Item {
 
     Image {
         id: waterField
-        visible: false
         cache: false
         asynchronous: false
         fillMode: Image.Pad
@@ -104,9 +104,25 @@ Item {
                 : ""
     }
 
+    // Where the samplers point until there is a field: one transparent texel.
+    // An unbound sampler reads undefined values, and a scene that samples one
+    // can vanish altogether, which is worse than a still picture.
+    Item {
+        id: emptyField
+        width: 1
+        height: 1
+    }
+
     ShaderEffectSource {
         id: frondTexture
-        sourceItem: frondField
+        sourceItem: internal.bridge !== null && internal.bridge.hasFields ? frondField : emptyField
+        width: sourceItem ? sourceItem.width : 1
+        height: sourceItem ? sourceItem.height : 1
+        // A ShaderEffectSource draws its texture where it sits, so both are
+        // parked outside the frame: the wallpaper only wants what they hand to
+        // the samplers.
+        x: -10000
+        y: -10000
         live: true
         hideSource: true
         smooth: true
@@ -114,50 +130,11 @@ Item {
 
     ShaderEffectSource {
         id: waterTexture
-        sourceItem: waterField
-        live: true
-        hideSource: true
-        smooth: true
-    }
-
-    // The two solved fields, read through the bridge's image provider. A
-    // revision in the query makes QML ask for the image again, which is how a
-    // stream of 96x54 texels reaches a sampler without a custom texture type.
-    // Eight bits is not a compromise here: the wire is eight bits, and Qt
-    // renders an item into an RGBA8 layer before a ShaderEffect samples it.
-    Image {
-        id: frondField
-        visible: false
-        cache: false
-        asynchronous: false
-        fillMode: Image.Pad
-        source: internal.bridge !== null && internal.bridge.hasFields
-                ? "image://ondine/fronds?" + internal.bridge.fieldRevision
-                : ""
-    }
-
-    Image {
-        id: waterField
-        visible: false
-        cache: false
-        asynchronous: false
-        fillMode: Image.Pad
-        source: internal.bridge !== null && internal.bridge.hasFields
-                ? "image://ondine/water?" + internal.bridge.fieldRevision
-                : ""
-    }
-
-    ShaderEffectSource {
-        id: frondTexture
-        sourceItem: frondField
-        live: true
-        hideSource: true
-        smooth: true
-    }
-
-    ShaderEffectSource {
-        id: waterTexture
-        sourceItem: waterField
+        sourceItem: internal.bridge !== null && internal.bridge.hasFields ? waterField : emptyField
+        width: sourceItem ? sourceItem.width : 1
+        height: sourceItem ? sourceItem.height : 1
+        x: -10000
+        y: -10000
         live: true
         hideSource: true
         smooth: true
@@ -296,15 +273,9 @@ Item {
         item.u_time = Qt.binding(function () { return root.time; });
         item.u_moon_phase = Qt.binding(function () { return root.moonPhase; });
         item.u_moon_height = Qt.binding(function () { return root.moonHeight; });
-        // A scene that simulates nothing declares none of these and simply gets
-        // extra properties it never reads. The bindings name the bridge so that
-        // they follow it: a scene activated later starts feeding them.
-        function live() {
-            return internal.bridge !== null && internal.bridge.hasFields ? 1.0 : 0.0;
-        }
+        // A scene that simulates nothing declares neither sampler and simply
+        // gets two properties it never reads.
         item.u_fronds = Qt.binding(function () { return frondTexture; });
         item.u_water = Qt.binding(function () { return waterTexture; });
-        item.u_fronds_live = Qt.binding(function () { return live(); });
-        item.u_water_live = Qt.binding(function () { return live(); });
     }
 }

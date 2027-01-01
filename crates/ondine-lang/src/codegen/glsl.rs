@@ -47,10 +47,16 @@ layout(std140, binding = 0) uniform buf {
 ";
 
 const SIMULATED: &str = "
-uniform sampler2D u_fronds;
-uniform sampler2D u_water;
-uniform float u_fronds_live;
-uniform float u_water_live;
+// glslang refuses a sampler without a binding, and Qt binds them by name in
+// the order they are declared: 1 and 2, never 0, which the uniform block owns.
+//
+// Nothing else is declared here on purpose. Vulkan GLSL forbids a loose scalar
+// outside a block, and the block is shared by every scene, so the shader needs
+// no flag to say whether a field is live: the alpha channel says it. The daemon
+// writes 255, and a field nobody filled is a texture of zeros, which a wallpaper
+// gets before the first frame and after the daemon dies.
+layout(binding = 1) uniform sampler2D u_fronds;
+layout(binding = 2) uniform sampler2D u_water;
 
 ";
 
@@ -76,7 +82,9 @@ vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float left = 0.5 - 0.5 * FRN_SPREAD;
     float spacing = FRN_SPREAD / max(float(FRN_COUNT - 1), 1.0);
-    float live = clamp(u_fronds_live, 0.0, 1.0) * FRN_MOTION;
+    // How far the scene lets the bed move. Whether it moves at all is in the
+    // texels: alpha is zero until the daemon has something to say.
+    float live = FRN_MOTION;
 
     // The bed is even, so only the three stems around this column can reach the
     // pixel. Walking all of them would cost sixteen times as much per fragment.
@@ -95,8 +103,8 @@ vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
             // The wire carries the offset from the rest pose, not the pose: a
             // byte is FRN_RANGE of travel, so the bed may be redrawn anywhere.
             vec4 state = texelFetch(u_fronds, ivec2(node, index), 0);
-            vec2 offset = (state.rg - 0.5) * (2.0 * FRN_RANGE);
-            vec2 now = frondRest(node, root) + vec2(offset.x, -offset.y) * live;
+            vec2 offset = (state.rg - 0.5) * (2.0 * FRN_RANGE) * state.a;
+            vec2 now = frondRest(node, root) + vec2(offset.x, -offset.y);
             float along = float(node) / float(FRN_SEGMENTS - 1);
             float half_width = FRN_WIDTH * mix(1.0, FRN_TAPER, along);
             float d = nodeDistance(uv, was, now);
@@ -106,7 +114,7 @@ vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
             float across = (uv.x - mix(was.x, now.x, 0.5)) / max(half_width, 1e-5);
             float shade = 0.62 + 0.42 * clamp(0.5 - 0.5 * across, 0.0, 1.0);
             // Drag moves the tip fastest, so the tip is what flickers brightest.
-            float speed = clamp(state.b * 2.0, 0.0, 1.0) * live;
+            float speed = clamp(state.b * 2.0, 0.0, 1.0) * state.a;
             cover *= shade * (0.92 + 0.35 * along) * (1.0 + 0.45 * speed);
             if (cover > ink) {
                 ink = cover;
@@ -136,10 +144,12 @@ const SURFACE: &str = "
 vec3 surface(vec3 bg, vec2 px, float unit, vec4 react) {
     vec2 uv = px / ubuf.u_res;
     float top = 1.0 - SUR_LEVEL;
-    float live = clamp(u_water_live, 0.0, 1.0) * SUR_MOTION;
+    float live = SUR_MOTION;
     vec2 wp = waterUv(uv);
-    // One byte per cell, standing for SUR_RANGE of height either way.
-    float height = (texture(u_water, wp).r - 0.5) * (2.0 * SUR_RANGE) * live;
+    // One byte per cell, standing for SUR_RANGE of height either way; alpha is
+    // the flag that says anyone is home.
+    vec4 cell = texture(u_water, wp);
+    float height = (cell.r - 0.5) * (2.0 * SUR_RANGE) * cell.a;
     // The line the water draws across the frame rides the wave under it.
     float line = top + height;
     float under = uv.y - line;
@@ -150,8 +160,10 @@ vec3 surface(vec3 bg, vec2 px, float unit, vec4 react) {
     // whatever grid the daemon solves on.
     vec2 grid = vec2(textureSize(u_water, 0));
     vec2 texel = 1.0 / grid;
-    float next_x = (texture(u_water, wp + vec2(texel.x, 0.0)).r - 0.5) * (2.0 * SUR_RANGE) * live;
-    float next_y = (texture(u_water, wp - vec2(0.0, texel.y)).r - 0.5) * (2.0 * SUR_RANGE) * live;
+    vec4 across = texture(u_water, wp + vec2(texel.x, 0.0));
+    vec4 down = texture(u_water, wp - vec2(0.0, texel.y));
+    float next_x = (across.r - 0.5) * (2.0 * SUR_RANGE) * across.a;
+    float next_y = (down.r - 0.5) * (2.0 * SUR_RANGE) * down.a;
     vec2 slope = vec2(next_x - height, next_y - height) * grid;
 
     vec3 water = SUR_COLOR.rgb * (1.20 - 0.60 * deep);

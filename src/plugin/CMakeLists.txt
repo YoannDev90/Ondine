@@ -11,6 +11,8 @@ add_library(ondine_bridge SHARED
 
 target_link_libraries(ondine_bridge PUBLIC
     Qt6::Core
+    Qt6::Gui
+    Qt6::Quick
     Qt6::Qml
     Qt6::Network
 )
