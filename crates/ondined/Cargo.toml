@@ -17,6 +17,7 @@ path = "src/main.rs"
 ondine-lang = { path = "../ondine-lang" }
 ondine-vm = { path = "../ondine-vm" }
 ondine-proto = { path = "../ondine-proto" }
+ondine-physics = { path = "../ondine-physics" }
 ondine-signals = { path = "../ondine-signals" }
 zbus = { version = "5", features = ["blocking-api"] }
 serde = { version = "1", features = ["derive"] }

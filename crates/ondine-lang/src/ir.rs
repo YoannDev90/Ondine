@@ -998,7 +998,7 @@ impl Default for BoltTable {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CheckedScene {
     pub name: String,
     pub background: Rgba,

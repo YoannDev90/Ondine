@@ -8,13 +8,33 @@ import sys
 import time
 
 MAGIC = 0x49444E4F
-SCHEMA = 2
+SCHEMA = 3
 CHANNELS = 6
 EXTRAS = 4
 
+# A small bed and a small surface, so the bridge is exercised on the field path
+# and not only on the channel path. Shapes are (nodes, stems) and (columns, rows).
+FRONDS = (9, 24)
+WATER = (96, 54)
+
+
+def field(width: int, height: int, phase: float, spikes: bool) -> bytes:
+    texels = bytearray()
+    for row in range(height):
+        for column in range(width):
+            across = column / max(width - 1, 1)
+            down = row / max(height - 1, 1)
+            offset = int(127 + 60 * across * (phase - 0.5) * 2)
+            speed = int(255 * down) if spikes else 0
+            texels += bytes((offset, 128, speed, 255))
+    return bytes(texels)
+
 
 def encode(time_s: float, values, extras=(0.25, 0.5, 0.0, 0.0)) -> bytes:
-    return struct.pack("<IHHd10f", MAGIC, SCHEMA, CHANNELS, time_s, *values, *extras)
+    shape = struct.pack("<HHHH", FRONDS[0], FRONDS[1], WATER[0], WATER[1])
+    body = field(FRONDS[0], FRONDS[1], min(time_s, 1.0), True)
+    body += field(WATER[0], WATER[1], min(time_s, 1.0), False)
+    return struct.pack("<IHHd10f", MAGIC, SCHEMA, CHANNELS, time_s, *values, *extras) + shape + body
 
 
 def main() -> int:

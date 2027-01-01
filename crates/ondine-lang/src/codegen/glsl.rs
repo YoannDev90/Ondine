@@ -92,8 +92,11 @@ vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
         float root = left + float(index) * spacing;
         vec2 was = frondRest(0, root);
         for (int node = 1; node < FRN_SEGMENTS; ++node) {
+            // The wire carries the offset from the rest pose, not the pose: a
+            // byte is FRN_RANGE of travel, so the bed may be redrawn anywhere.
             vec4 state = texelFetch(u_fronds, ivec2(node, index), 0);
-            vec2 now = mix(frondRest(node, root), vec2(state.x, 1.0 - state.y), live);
+            vec2 offset = (state.rg - 0.5) * (2.0 * FRN_RANGE);
+            vec2 now = frondRest(node, root) + vec2(offset.x, -offset.y) * live;
             float along = float(node) / float(FRN_SEGMENTS - 1);
             float half_width = FRN_WIDTH * mix(1.0, FRN_TAPER, along);
             float d = nodeDistance(uv, was, now);
@@ -103,7 +106,7 @@ vec3 frond(vec3 bg, vec2 px, float unit, vec4 react) {
             float across = (uv.x - mix(was.x, now.x, 0.5)) / max(half_width, 1e-5);
             float shade = 0.62 + 0.42 * clamp(0.5 - 0.5 * across, 0.0, 1.0);
             // Drag moves the tip fastest, so the tip is what flickers brightest.
-            float speed = clamp(state.z * 6.0, 0.0, 1.0) * live;
+            float speed = clamp(state.b * 2.0, 0.0, 1.0) * live;
             cover *= shade * (0.92 + 0.35 * along) * (1.0 + 0.45 * speed);
             if (cover > ink) {
                 ink = cover;
@@ -135,7 +138,8 @@ vec3 surface(vec3 bg, vec2 px, float unit, vec4 react) {
     float top = 1.0 - SUR_LEVEL;
     float live = clamp(u_water_live, 0.0, 1.0) * SUR_MOTION;
     vec2 wp = waterUv(uv);
-    float height = texture(u_water, wp).r * live;
+    // One byte per cell, standing for SUR_RANGE of height either way.
+    float height = (texture(u_water, wp).r - 0.5) * (2.0 * SUR_RANGE) * live;
     // The line the water draws across the frame rides the wave under it.
     float line = top + height;
     float under = uv.y - line;
@@ -146,8 +150,8 @@ vec3 surface(vec3 bg, vec2 px, float unit, vec4 react) {
     // whatever grid the daemon solves on.
     vec2 grid = vec2(textureSize(u_water, 0));
     vec2 texel = 1.0 / grid;
-    float next_x = texture(u_water, wp + vec2(texel.x, 0.0)).r * live;
-    float next_y = texture(u_water, wp - vec2(0.0, texel.y)).r * live;
+    float next_x = (texture(u_water, wp + vec2(texel.x, 0.0)).r - 0.5) * (2.0 * SUR_RANGE) * live;
+    float next_y = (texture(u_water, wp - vec2(0.0, texel.y)).r - 0.5) * (2.0 * SUR_RANGE) * live;
     vec2 slope = vec2(next_x - height, next_y - height) * grid;
 
     vec3 water = SUR_COLOR.rgb * (1.20 - 0.60 * deep);
@@ -887,6 +891,12 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float FRN_MOTION = {:.6};", frond.motion).unwrap();
         writeln!(out, "const float FRN_OPACITY = {:.6};", frond.opacity).unwrap();
         writeln!(out, "const vec4 FRN_COLOR = {};", vec4(frond.color)).unwrap();
+        writeln!(
+            out,
+            "const float FRN_RANGE = {:.6};",
+            ondine_proto::FROND_RANGE
+        )
+        .unwrap();
     }
     if let Some(surface) = &scene.surface {
         writeln!(out, "const float SUR_LEVEL = {:.6};", surface.level).unwrap();
@@ -901,6 +911,12 @@ pub fn emit(scene: &CheckedScene) -> String {
         .unwrap();
         writeln!(out, "const float SUR_OPACITY = {:.6};", surface.opacity).unwrap();
         writeln!(out, "const vec4 SUR_COLOR = {};", vec4(surface.color)).unwrap();
+        writeln!(
+            out,
+            "const float SUR_RANGE = {:.6};",
+            ondine_proto::WATER_RANGE
+        )
+        .unwrap();
     }
     if let Some(family) = &scene.family {
         out.push_str(&lookup_function("sweepAt", &family.sweep));

@@ -77,6 +77,92 @@ Item {
         onManifestChanged: root.adoptManifest()
     }
 
+    // The two solved fields, read through the bridge's image provider. A
+    // revision in the query makes QML ask for the image again, which is how a
+    // stream of 96x54 texels reaches a sampler without a custom texture type.
+    // Eight bits is not a compromise here: the wire is eight bits, and Qt
+    // renders an item into an RGBA8 layer before a ShaderEffect samples it.
+    Image {
+        id: frondField
+        visible: false
+        cache: false
+        asynchronous: false
+        fillMode: Image.Pad
+        source: internal.bridge !== null && internal.bridge.hasFields
+                ? "image://ondine/fronds?" + internal.bridge.fieldRevision
+                : ""
+    }
+
+    Image {
+        id: waterField
+        visible: false
+        cache: false
+        asynchronous: false
+        fillMode: Image.Pad
+        source: internal.bridge !== null && internal.bridge.hasFields
+                ? "image://ondine/water?" + internal.bridge.fieldRevision
+                : ""
+    }
+
+    ShaderEffectSource {
+        id: frondTexture
+        sourceItem: frondField
+        live: true
+        hideSource: true
+        smooth: true
+    }
+
+    ShaderEffectSource {
+        id: waterTexture
+        sourceItem: waterField
+        live: true
+        hideSource: true
+        smooth: true
+    }
+
+    // The two solved fields, read through the bridge's image provider. A
+    // revision in the query makes QML ask for the image again, which is how a
+    // stream of 96x54 texels reaches a sampler without a custom texture type.
+    // Eight bits is not a compromise here: the wire is eight bits, and Qt
+    // renders an item into an RGBA8 layer before a ShaderEffect samples it.
+    Image {
+        id: frondField
+        visible: false
+        cache: false
+        asynchronous: false
+        fillMode: Image.Pad
+        source: internal.bridge !== null && internal.bridge.hasFields
+                ? "image://ondine/fronds?" + internal.bridge.fieldRevision
+                : ""
+    }
+
+    Image {
+        id: waterField
+        visible: false
+        cache: false
+        asynchronous: false
+        fillMode: Image.Pad
+        source: internal.bridge !== null && internal.bridge.hasFields
+                ? "image://ondine/water?" + internal.bridge.fieldRevision
+                : ""
+    }
+
+    ShaderEffectSource {
+        id: frondTexture
+        sourceItem: frondField
+        live: true
+        hideSource: true
+        smooth: true
+    }
+
+    ShaderEffectSource {
+        id: waterTexture
+        sourceItem: waterField
+        live: true
+        hideSource: true
+        smooth: true
+    }
+
     Component.onCompleted: root.init()
 
     function init() {
@@ -97,6 +183,8 @@ Item {
             if (path.length > 0) {
                 internal.bridge.socketPath = path;
             }
+            // Before any image below asks for `image://ondine/...`.
+            internal.bridge.installFields();
             internal.status = "bridge";
         } catch (error) {
             internal.bridge = null;
@@ -208,5 +296,15 @@ Item {
         item.u_time = Qt.binding(function () { return root.time; });
         item.u_moon_phase = Qt.binding(function () { return root.moonPhase; });
         item.u_moon_height = Qt.binding(function () { return root.moonHeight; });
+        // A scene that simulates nothing declares none of these and simply gets
+        // extra properties it never reads. The bindings name the bridge so that
+        // they follow it: a scene activated later starts feeding them.
+        function live() {
+            return internal.bridge !== null && internal.bridge.hasFields ? 1.0 : 0.0;
+        }
+        item.u_fronds = Qt.binding(function () { return frondTexture; });
+        item.u_water = Qt.binding(function () { return waterTexture; });
+        item.u_fronds_live = Qt.binding(function () { return live(); });
+        item.u_water_live = Qt.binding(function () { return live(); });
     }
 }

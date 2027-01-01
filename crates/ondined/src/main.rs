@@ -1,5 +1,5 @@
 use clap::Parser;
-use ondine_lang::ir::Program;
+use ondine_lang::ir::{CheckedScene, Program};
 use ondine_lang::{check, parse};
 use ondine_signals::{PointerSample, Sampler};
 use ondined::config::{activated_scene, default_config_path, Config};
@@ -32,6 +32,7 @@ struct Args {
 struct Loaded {
     program: Program,
     scene_name: Option<String>,
+    scene: Option<CheckedScene>,
 }
 
 fn load_program(path: Option<&PathBuf>) -> Result<Loaded, String> {
@@ -39,6 +40,7 @@ fn load_program(path: Option<&PathBuf>) -> Result<Loaded, String> {
         return Ok(Loaded {
             program: Program::default(),
             scene_name: None,
+            scene: None,
         });
     };
     let source =
@@ -53,8 +55,9 @@ fn load_program(path: Option<&PathBuf>) -> Result<Loaded, String> {
             .join("\n")
     })?;
     Ok(Loaded {
-        program: checked.program,
         scene_name: Some(name),
+        scene: Some(checked.clone()),
+        program: checked.program,
     })
 }
 
@@ -73,6 +76,9 @@ async fn run(args: Args) -> Result<(), String> {
     let mut source = config.scene_path.clone().or_else(activated_scene);
     let loaded = load_program(source.as_ref())?;
     let mut ticker = Ticker::new(loaded.program);
+    if let Some(scene) = &loaded.scene {
+        ticker.set_scene(scene);
+    }
     ticker.set_rate_hz(config.rate_hz);
     ticker.set_spin_hz(config.spin_hz);
     let mut sampler = Sampler::new();
@@ -132,6 +138,9 @@ async fn run(args: Args) -> Result<(), String> {
                             state.lock().expect("state lock").scene = Some(name);
                         }
                         ticker.set_program(reloaded.program);
+                        if let Some(scene) = &reloaded.scene {
+                            ticker.set_scene(scene);
+                        }
                         stamp = fresh;
                     }
                     Err(error) => eprintln!("ondined: keeping the previous scene: {error}"),
@@ -154,7 +163,7 @@ async fn run(args: Args) -> Result<(), String> {
         state.lock().expect("state lock").rate_hz = rate;
 
         let frame = ticker.tick(&signals, now);
-        let _ = frames_tx.send(frame);
+        let _ = frames_tx.send(frame.clone());
         state.lock().expect("state lock").absorb(&frame);
 
         if args.print {

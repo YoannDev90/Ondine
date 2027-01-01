@@ -595,6 +595,7 @@ name = "ondine-lang"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "ondine-proto",
  "serde",
  "serde_json",
 ]
@@ -630,6 +631,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "ondine-lang",
+ "ondine-physics",
  "ondine-proto",
  "ondine-signals",
  "ondine-vm",

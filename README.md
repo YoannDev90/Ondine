@@ -743,7 +743,11 @@ is.
 | `color` | deep teal | a colour from the palette |
 
 `count` and `segments` are a contract with the solver: the daemon is told the same grid, so the
-texture always matches what the shader loops over. Twenty scenes ship to show both of them —
+texture always matches what the shader loops over. The daemon builds a `World` from the activated
+scene, steps it at the frame rate with the weather the desktop reports, and sends both fields as
+eight bits per channel — the rest pose plus an offset for each node, the height for each water cell.
+A byte stands for a known range (`ondine_proto::FROND_RANGE`, `WATER_RANGE`) that the shader
+decodes, which is why the picture survives Qt's RGBA8 layers without rounding twice. Twenty scenes ship to show both of them —
 `meadow`, `reedbank`, `kelp`, `wheatline`, `marsh`, `shorebreak`, `mereside`, `paddy`,
 `springwater`, `dune`, `frostgrass`, `puddle`, `grove`, `tideflat`, `swamp`, `surge`, `savanna`,
 `riverbend`, `nightgarden` and `driftwood` — and they are written by hand rather than composed from
@@ -756,8 +760,8 @@ recipes only speak in palettes and moods.
 - One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal,
   ocean, aurora, precipitation, ridge, bolt, frond and surface layers; no text layers yet, so a
   logo has to be baked into a scene that does not draw it.
-- `frond` and `surface` are checked, compiled and drawn, but the daemon does not yet send the state
-  they read: until the transport lands, they draw the rest pose — stems straight up, water flat.
-  The solver is finished and tested; the wire between it and the shader is not.
+- `frond` and `surface` work end to end, but only where the socket transport is used: the HTTP
+  transport carries the six channels and the sky, not the solved fields, so a scene that simulates
+  something draws its rest pose when the host falls back to HTTP.
 - The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
   in long exposure, and less so at noon.
