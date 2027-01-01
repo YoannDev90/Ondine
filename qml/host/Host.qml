@@ -27,6 +27,37 @@ Item {
 
     // The sky the scene did not have to ask for: a moon layer can follow the
     // real phase and height without spending a channel.
+    // Where the two solved fields come from: the bridge's image provider over
+    // the socket, or the daemon's PNG route over HTTP. The revision in the
+    // query is what makes QML ask for the image again, so a stream of texels
+    // reaches a sampler without a custom texture type.
+    readonly property string frondSource: {
+        if (internal.bridge !== null && internal.bridge.hasFields) {
+            return "image://ondine/fronds?" + internal.bridge.fieldRevision;
+        }
+        if (internal.httpFronds > 0) {
+            return root.fieldUrl("fronds");
+        }
+        return "";
+    }
+
+    readonly property string waterSource: {
+        if (internal.bridge !== null && internal.bridge.hasFields) {
+            return "image://ondine/water?" + internal.bridge.fieldRevision;
+        }
+        if (internal.httpWater > 0) {
+            return root.fieldUrl("water");
+        }
+        return "";
+    }
+
+    // True once a field has actually decoded, so a scene can tell a live
+    // sampler from a placeholder, and so a test can wait for the texels.
+    readonly property bool frondsLive: root.frondSource.length > 0
+                                       && frondField.status === Image.Ready
+    readonly property bool waterLive: root.waterSource.length > 0
+                                      && waterField.status === Image.Ready
+
     property real moonPhase: 0
     property real moonHeight: 0
     property real sunHeight: 0
@@ -40,6 +71,11 @@ Item {
         property var bridge: null
         property bool httpMode: false
         property bool httpPending: false
+        // The field shapes the daemon reported over HTTP: zero means this
+        // scene solves nothing and the samplers keep the empty texel.
+        property int httpFronds: 0
+        property int httpWater: 0
+        property int httpRevision: 0
         property bool manifestPending: false
         property string status: "init"
     }
@@ -89,9 +125,7 @@ Item {
         cache: false
         asynchronous: false
         fillMode: Image.Pad
-        source: internal.bridge !== null && internal.bridge.hasFields
-                ? "image://ondine/fronds?" + internal.bridge.fieldRevision
-                : ""
+        source: root.frondSource
     }
 
     Image {
@@ -99,9 +133,7 @@ Item {
         cache: false
         asynchronous: false
         fillMode: Image.Pad
-        source: internal.bridge !== null && internal.bridge.hasFields
-                ? "image://ondine/water?" + internal.bridge.fieldRevision
-                : ""
+        source: root.waterSource
     }
 
     // Where the samplers point until there is a field: one transparent texel.
@@ -115,7 +147,7 @@ Item {
 
     ShaderEffectSource {
         id: frondTexture
-        sourceItem: internal.bridge !== null && internal.bridge.hasFields ? frondField : emptyField
+        sourceItem: root.frondSource.length > 0 ? frondField : emptyField
         width: sourceItem ? sourceItem.width : 1
         height: sourceItem ? sourceItem.height : 1
         // A ShaderEffectSource draws its texture where it sits, so both are
@@ -130,7 +162,7 @@ Item {
 
     ShaderEffectSource {
         id: waterTexture
-        sourceItem: internal.bridge !== null && internal.bridge.hasFields ? waterField : emptyField
+        sourceItem: root.waterSource.length > 0 ? waterField : emptyField
         width: sourceItem ? sourceItem.width : 1
         height: sourceItem ? sourceItem.height : 1
         x: -10000
@@ -205,6 +237,11 @@ Item {
         return root.endpoint.toString().replace(/\/+$/, "") + "/state";
     }
 
+    function fieldUrl(name) {
+        return root.endpoint.toString().replace(/\/+$/, "")
+                + "/fields/" + name + ".png?r=" + internal.httpRevision;
+    }
+
     function pollState() {
         if (internal.httpPending) {
             return;
@@ -234,6 +271,10 @@ Item {
             const sky = state.sky || {};
             root.applySky(sky.moon_phase || 0, sky.moon_height || 0,
                           sky.sun_height || 0, sky.cloud || 0);
+            const fields = state.fields || null;
+            internal.httpRevision = fields !== null ? (fields.revision || 0) : 0;
+            internal.httpFronds = fields !== null && fields.fronds ? fields.fronds.width : 0;
+            internal.httpWater = fields !== null && fields.water ? fields.water.width : 0;
             internal.status = "http";
         };
         xhr.open("GET", root.stateUrl());
@@ -273,9 +314,13 @@ Item {
         item.u_time = Qt.binding(function () { return root.time; });
         item.u_moon_phase = Qt.binding(function () { return root.moonPhase; });
         item.u_moon_height = Qt.binding(function () { return root.moonHeight; });
-        // A scene that simulates nothing declares neither sampler and simply
-        // gets two properties it never reads.
-        item.u_fronds = Qt.binding(function () { return frondTexture; });
-        item.u_water = Qt.binding(function () { return waterTexture; });
+        // A scene that simulates nothing declares neither sampler, and asking
+        // for a property it does not have would log an error on every load.
+        if ("u_fronds" in item) {
+            item.u_fronds = Qt.binding(function () { return frondTexture; });
+        }
+        if ("u_water" in item) {
+            item.u_water = Qt.binding(function () { return waterTexture; });
+        }
     }
 }
