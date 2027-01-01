@@ -1,6 +1,6 @@
 [Unit]
 Description=Ondine wallpaper signal daemon
-Documentation=https://github.com/undefined/ondine
+Documentation=https://github.com/YoannDev90/Ondine
 PartOf=graphical-session.target
 After=graphical-session.target
 

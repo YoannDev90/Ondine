@@ -61,14 +61,26 @@ on cpu.load > 0.65 { r.pulse(0.7, over: 2s) }   // a stone hits the water
 on net.rx   > 0.30 { c.pulse(0.4, over: 1.5s) } // and the light shifts
 ```
 
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [docs/language.md](docs/language.md) | the whole language: every layer, parameter, default and range; folds, finish, `let`, rules, actions, easings; the preset catalogue |
+| [docs/signals.md](docs/signals.md) | all 42 signals: scale, source, what each one needs to work, and thresholds that read well |
+| [docs/running.md](docs/running.md) | commands, configuration files, transports, the HTTP API, the Plasma package, troubleshooting |
+| [docs/architecture.md](docs/architecture.md) | how a scene becomes pixels: compiler, daemon, solver, wire format, host |
+
 ## Status
 
 Phase 1: the pipeline works end to end on Linux — a scene compiles to GLSL and QSB, the daemon
 streams channels over a Unix socket, and a Plasma 6 wallpaper package renders it offscreen and
 on the desktop.
 
-Seventeen signals are wired today, all normalised to `0..1` so one threshold vocabulary works
-everywhere. `ondine signals` prints them live, `ondine signals --watch` refreshes them.
+Forty-two signals are wired today, all normalised to `0..1` so one threshold vocabulary works
+everywhere: the machine, the session, sound, the pointer, the sky and the weather.
+`ondine signals` prints them, `ondine signals --watch` refreshes them, and
+[docs/signals.md](docs/signals.md) documents every one with its scale, its source and what it
+needs to work.
 
 ## Install on Arch and CachyOS
 
@@ -521,10 +533,25 @@ finish {
 `aberration` reads the frame three times with a slight offset, one channel each, so it costs twice
 as much as the rest of the finish put together. Leave it out unless the picture is still.
 
-Rules react to signals:
+Rules react to signals, and to values the scene computes itself:
 
 ```ond
-on <signal> [> value | < value] { <layer>.<action>(...) }
+on <signal|let> [> value | < value] { <layer>.<action>(...) }
+every <duration> { <layer>.<action>(...) }
+```
+
+A `let` is a value the daemon recomputes every tick, so a threshold can be a combination no single
+signal expresses. A rule fires on the rising edge only, and two rules may watch the same `let` with
+different thresholds:
+
+```ond
+let load  = cpu.load * 0.5 + ram.used * 0.5
+let heat  = load * 0.7 + cpu.temp * 0.3
+let storm = weather.rain * 0.6 + weather.soon * 0.4
+
+on heat  > 0.55 { s.pulse(0.35, over: 2s) }
+on storm > 0.30 { w.pulse(0.5, over: 4s) }
+every 45s       { st.glow(0.1, over: 6s) }
 ```
 
 A layer only listens to the rules that name it, and that is what keeps a scene still where it
@@ -580,6 +607,21 @@ Every value is `0..1`, and a rule fires when the value crosses its threshold.
 | `weather.soon` | rain still to come in the next three hours, 10 mm maps to `1` |
 | `moon.phase` | illuminated fraction of the moon: `0` new, `0.5` half, `1` full |
 | `moon.height` | sine of the moon's elevation, `0` below the horizon, `1` overhead |
+| `moon.azimuth` | where the moon stands on its arc, `0.5` at the top |
+| `time.season` | position in the year, `0` at the December solstice |
+| `weather.humidity` | relative humidity |
+| `weather.pressure` | sea-level pressure, 970 hPa maps to `0` and 1040 hPa to `1` |
+| `weather.gust` | gust speed, 100 km/h maps to `1` |
+| `weather.snow` | snowfall, 5 cm/h maps to `1` |
+| `weather.code` | WMO code divided by 100, so rain reads `0.6..0.7` and snow `0.7..0.8` |
+| `idle.seconds` | time without input, 30 min maps to `1`, from the screensaver |
+| `screen.locked` | `1` while the session is locked |
+| `power.saving` | `1` while running on battery |
+| `audio.level` | mean spectrum level from `cava` |
+| `audio.bass` | lowest third of the spectrum, where the kick lives |
+| `audio.mids` | middle third of the spectrum |
+| `audio.highs` | top third of the spectrum |
+| `audio.beat` | `1` on the frame a beat lands |
 
 A source that cannot be read stays at `0`; `battery.charging` on a desktop never fires.
 
@@ -679,9 +721,10 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
   bending stiffness sends the fine ripples ahead of the swell. No clock, no randomness, no I/O: the
   caller passes the step and the weather, so a minute of storm can be replayed in a test. The model
   is a game engine's, not a simulator's.
-- `crates/ondine-proto` — the wire format for frames: schema 2 is a magic and a schema number,
-  the six channel values the rules produced, and four sky values (moon phase, moon height, sun
-  height, cloud) a layer can read without spending a channel or writing a rule.
+- `crates/ondine-proto` — the wire format for frames: schema 3 is a magic and a schema number,
+  the six channel values the rules produced, four sky values (moon phase, moon height, sun
+  height, cloud) a layer can read without spending a channel or writing a rule, and the shape
+  and texels of the two solved fields.
 - `crates/ondine-signals` — samples `/proc`, `/sys`, `statvfs`, `wpctl` and the clock.
 - `crates/ondined` — socket server that runs the rules and streams frames.
 - `crates/ondine-cli` — `ondine build`, `activate`, `preview`.
@@ -760,8 +803,8 @@ recipes only speak in palettes and moods.
 - One strand family per scene, plus optional filaments, stars, ripple, caustic, smoke, crystal,
   ocean, aurora, precipitation, ridge, bolt, frond and surface layers; no text layers yet, so a
   logo has to be baked into a scene that does not draw it.
-- `frond` and `surface` work end to end, but only where the socket transport is used: the HTTP
-  transport carries the six channels and the sky, not the solved fields, so a scene that simulates
-  something draws its rest pose when the host falls back to HTTP.
+- `frond` and `surface` travel on both transports: the socket carries the fields as texels, and
+  HTTP serves them as PNG on `/fields/fronds.png` and `/fields/water.png`, so a scene that
+  simulates something looks the same whichever way the host reaches the daemon.
 - The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
   in long exposure, and less so at noon.
