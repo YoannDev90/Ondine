@@ -74,6 +74,7 @@ table of contents and `ond` highlighting. They live in `docs/` and stay readable
 | [docs/signals.md](docs/signals.md) | all 42 signals: scale, source, what each one needs to work, and thresholds that read well |
 | [docs/running.md](docs/running.md) | commands, configuration files, transports, the HTTP API, the Plasma package, troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | how a scene becomes pixels: compiler, daemon, solver, wire format, host |
+| [editors/README.md](editors/README.md) | syntax highlighting for `ond`: the tree-sitter grammar, the VS Code and Zed extensions, and what each word colours as |
 
 The [wiki](https://github.com/YoannDev90/Ondine/wiki) covers what those documents do not: a map of
 the repository and what a change in each crate drags along, and what to put in a bug report. It

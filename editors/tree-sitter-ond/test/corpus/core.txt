@@ -1,0 +1,515 @@
+==================
+Minimal scene
+==================
+
+scene "bare" {
+  background: #05070d
+  palette: [ #eafff8, #46e9b4 ]
+  center: (0.5, 0.5)
+
+  strands 8 as s {
+    reach: 0.4
+    width: 0.01
+    color: palette[0.5]
+  }
+}
+
+---
+
+(source_file
+  (scene_declaration
+    name: (string)
+    body: (block
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color)
+        (color))
+      (center_setting
+        x: (number)
+        y: (number))
+      (family
+        count: (number)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (index_expression
+              value: (name
+                first: (identifier))
+              index: (number))))))))
+
+==================
+Every layer kind, a modifier and the finish
+==================
+
+scene "all" {
+  background: #000000
+  palette: [ #ffffff ]
+  center: (0.5, 0.5)
+  mirror: xy
+  tile: 3
+  kaleidoscope: 6
+  polar
+
+  filaments as f { count: 30, warp: 0.45, color: palette[0.3] }
+  stars as st { count: 200 }
+  ripple as r { count: 4 }
+  caustic as c { scale: 2 }
+  smoke as sm { count: 6 }
+  crystal as cr { count: 8 }
+  ocean as o { horizon: 0.6 }
+  aurora as au { count: 3 }
+  moon as n { x: 0.8, y: 0.2, phase: 0.25 }
+  precip as p { rate: 0.4 }
+  ridge as rg { layers: 5 }
+  bolt as b { rate: 0.1 }
+  frond as fr { count: 12 }
+  surface as su { height: 0.3 }
+
+  finish {
+    bloom: 0.4
+    vignette: 0.5
+    grain: 0.02
+    aberration: 0.1
+    dither: 1
+  }
+}
+
+---
+
+(source_file
+  (scene_declaration
+    name: (string)
+    body: (block
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color))
+      (center_setting
+        x: (number)
+        y: (number))
+      (modifier
+        axes: (identifier))
+      (modifier
+        count: (number))
+      (modifier
+        count: (number))
+      (modifier)
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (index_expression
+              value: (name
+                first: (identifier))
+              index: (number)))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))
+      (finish_block
+        (finish_term
+          name: (identifier)
+          value: (number))
+        (finish_term
+          name: (identifier)
+          value: (number))
+        (finish_term
+          name: (identifier)
+          value: (number))
+        (finish_term
+          name: (identifier)
+          value: (number))
+        (finish_term
+          name: (identifier)
+          value: (number))))))
+
+==================
+Bindings and rules, inside and above the block
+==================
+
+scene "rules" {
+  background: #000000
+  palette: [ #ffffff, #000000 ]
+  center: (0.5, 0.5)
+
+  let load = cpu.load * 0.5 + ram.used * 0.5
+
+  strands 4 as s {
+    reach: 0.4
+    width: 0.01
+    color: palette[clamp(load, 0, 1)]
+  }
+}
+
+let heat = cpu.load * 0.6 + audio.bass * 0.4
+
+on cpu.load > 0.55 { s.pulse(0.45, over: 3s) }
+on heat > 0.7 { s.tighten(0.3, over: 2s, ease: out_cubic) }
+on audio.beat { s.glow(0.6) }
+every 45s { s.pulse(0.1, over: 6s) }
+every 10s > 0.5 { s.hold(0.2), s.release() }
+
+---
+
+(source_file
+  (scene_declaration
+    name: (string)
+    body: (block
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color)
+        (color))
+      (center_setting
+        x: (number)
+        y: (number))
+      (let_binding
+        name: (name
+          first: (identifier))
+        value: (binary_expression
+          left: (binary_expression
+            left: (name
+              first: (identifier)
+              rest: (identifier))
+            right: (number))
+          right: (binary_expression
+            left: (name
+              first: (identifier)
+              rest: (identifier))
+            right: (number))))
+      (family
+        count: (number)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (index_expression
+              value: (name
+                first: (identifier))
+              index: (call_expression
+                function: (identifier)
+                (name
+                  first: (identifier))
+                (number)
+                (number))))))))
+  (let_binding
+    name: (name
+      first: (identifier))
+    value: (binary_expression
+      left: (binary_expression
+        left: (name
+          first: (identifier)
+          rest: (identifier))
+        right: (number))
+      right: (binary_expression
+        left: (name
+          first: (identifier)
+          rest: (identifier))
+        right: (number))))
+  (rule
+    (on_rule
+      signal: (name
+        first: (identifier)
+        rest: (identifier))
+      condition: (condition
+        operator: (comparison_operator)
+        value: (number))
+      body: (action_block
+        (action
+          target: (identifier)
+          name: (identifier)
+          (number)
+          (named_argument
+            name: (identifier)
+            value: (duration))))))
+  (rule
+    (on_rule
+      signal: (name
+        first: (identifier))
+      condition: (condition
+        operator: (comparison_operator)
+        value: (number))
+      body: (action_block
+        (action
+          target: (identifier)
+          name: (identifier)
+          (number)
+          (named_argument
+            name: (identifier)
+            value: (duration))
+          (named_argument
+            name: (identifier)
+            value: (name
+              first: (identifier)))))))
+  (rule
+    (on_rule
+      signal: (name
+        first: (identifier)
+        rest: (identifier))
+      body: (action_block
+        (action
+          target: (identifier)
+          name: (identifier)
+          (number)))))
+  (rule
+    (every_rule
+      period: (duration)
+      body: (action_block
+        (action
+          target: (identifier)
+          name: (identifier)
+          (number)
+          (named_argument
+            name: (identifier)
+            value: (duration))))))
+  (rule
+    (every_rule
+      period: (duration)
+      condition: (condition
+        operator: (comparison_operator)
+        value: (number))
+      body: (action_block
+        (action
+          target: (identifier)
+          name: (identifier)
+          (number))
+        (action
+          target: (identifier)
+          name: (identifier))))))
+
+==================
+Expressions: unary, index, call, vector, string, colour
+==================
+
+scene "expr" {
+  background: #0a0d12
+  palette: [ #fff, #ffff, #ffffffff ]
+  center: (0.1, 0.75)
+
+  stars as st {
+    count: 100
+    scale: 1 + 2 * 3 / 4 - 5
+    warp: (0.1, 0.2)
+    drift: -noise(i) * random(i)
+    color: palette[clamp(0.06 + i / 70, 0, 1)]
+    note: "a \"quoted\" string"
+  }
+}
+
+---
+
+(source_file
+  (scene_declaration
+    name: (string)
+    body: (block
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color)
+        (color)
+        (color))
+      (center_setting
+        x: (number)
+        y: (number))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))
+          (param
+            name: (identifier)
+            value: (binary_expression
+              left: (binary_expression
+                left: (number)
+                right: (binary_expression
+                  left: (binary_expression
+                    left: (number)
+                    right: (number))
+                  right: (number)))
+              right: (number)))
+          (param
+            name: (identifier)
+            value: (vector
+              x: (number)
+              y: (number)))
+          (param
+            name: (identifier)
+            value: (binary_expression
+              left: (unary_expression
+                operand: (call_expression
+                  function: (identifier)
+                  (name
+                    first: (identifier))))
+              right: (call_expression
+                function: (identifier)
+                (name
+                  first: (identifier)))))
+          (param
+            name: (identifier)
+            value: (index_expression
+              value: (name
+                first: (identifier))
+              index: (call_expression
+                function: (identifier)
+                (binary_expression
+                  left: (number)
+                  right: (binary_expression
+                    left: (name
+                      first: (identifier))
+                    right: (number)))
+                (number)
+                (number))))
+          (param
+            name: (identifier)
+            value: (string
+              (escape_sequence)
+              (escape_sequence))))))))
+
+==================
+Comments everywhere
+==================
+
+// a scene with nothing but comments in it
+scene "quiet" {
+  // the sky
+  background: #000000
+  palette: [ #000000 ]   // one colour is enough
+  center: (0.5, 0.5)
+}
+
+// and no rule at all
+
+---
+
+(source_file
+  (comment)
+  (scene_declaration
+    name: (string)
+    body: (block
+      (comment)
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color))
+      (comment)
+      (center_setting
+        x: (number)
+        y: (number))))
+  (comment))

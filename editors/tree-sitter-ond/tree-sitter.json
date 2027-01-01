@@ -1,0 +1,31 @@
+{
+  "grammars": [
+    {
+      "name": "ond",
+      "camelcase": "Ond",
+      "title": "ond",
+      "scope": "source.ond",
+      "file-types": [
+        "ond"
+      ],
+      "highlights": "queries/highlights.scm",
+      "folds": "queries/folds.scm",
+      "indents": "queries/indents.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "ond, the scene language of Ondine",
+    "authors": [
+      {
+        "name": "YoannDev90",
+        "url": "https://github.com/YoannDev90"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/YoannDev90/Ondine",
+      "homepage": "https://YoannDev90.github.io/Ondine/"
+    }
+  }
+}

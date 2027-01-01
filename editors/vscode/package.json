@@ -1,0 +1,49 @@
+{
+  "name": "ond",
+  "displayName": "ond — Ondine scene language",
+  "description": "Syntax highlighting and bracket behaviour for ond, the reactive wallpaper scene language of Ondine.",
+  "version": "0.1.0",
+  "publisher": "YoannDev90",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "ondine",
+    "ond",
+    "wallpaper",
+    "kde",
+    "plasma",
+    "shader"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoannDev90/Ondine.git",
+    "directory": "editors/vscode"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "ond",
+        "aliases": [
+          "ond",
+          "Ondine"
+        ],
+        "extensions": [
+          ".ond"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ond",
+        "scopeName": "source.ond",
+        "path": "./syntaxes/ond.tmLanguage.json"
+      }
+    ]
+  }
+}

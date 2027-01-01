@@ -20,3 +20,10 @@ __pycache__/
 /packaging/ondine/
 /packaging/*.pkg.tar.*
 /packaging/*.tar.gz
+
+# editor tooling build products
+editors/zed/target/
+editors/vscode/*.vsix
+editors/tree-sitter-ond/node_modules/
+editors/tree-sitter-ond/build/
+editors/tree-sitter-ond/*.so

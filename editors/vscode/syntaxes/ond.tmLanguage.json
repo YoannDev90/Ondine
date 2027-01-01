@@ -1,0 +1,225 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "ond",
+  "scopeName": "source.ond",
+  "fileTypes": [
+    "ond"
+  ],
+  "comment": "ond, the scene language of Ondine. The vocabulary here mirrors crates/ondine-lang/src/{lexer,check,ir}.rs; see docs/language.md for what each word means.",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#colour"
+    },
+    {
+      "include": "#duration"
+    },
+    {
+      "include": "#signal"
+    },
+    {
+      "include": "#palette"
+    },
+    {
+      "include": "#setting"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#layer"
+    },
+    {
+      "include": "#action"
+    },
+    {
+      "include": "#builtin"
+    },
+    {
+      "include": "#easing"
+    },
+    {
+      "include": "#constant"
+    },
+    {
+      "include": "#index"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#param"
+    },
+    {
+      "include": "#operator"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "match": "//.*$",
+          "name": "comment.line.double-slash.ond"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "comment": "the scene name, the only string the language reads",
+          "match": "(?<=\\bscene\\s)\"([^\"\\\\]|\\\\.)*\"",
+          "name": "entity.name.type.scene.ond"
+        },
+        {
+          "match": "\"([^\"\\\\]|\\\\.)*\"",
+          "name": "string.quoted.double.ond"
+        }
+      ]
+    },
+    "colour": {
+      "patterns": [
+        {
+          "comment": "3, 4, 6 or 8 hex digits, the lengths Rgba::from_hex accepts",
+          "match": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\\b",
+          "name": "constant.other.color.ond"
+        }
+      ]
+    },
+    "duration": {
+      "patterns": [
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?(?:ms|s|m|h)\\b",
+          "name": "constant.numeric.duration.ond"
+        }
+      ]
+    },
+    "signal": {
+      "comment": "the 42 signals, read as source.field",
+      "patterns": [
+        {
+          "match": "\\b(?:cpu|ram|disk|net|battery|audio|time|gpu|media|focus|pointer|sun|weather|moon|idle|screen|power)\\.[a-z][a-z0-9_]*\\b",
+          "name": "variable.other.signal.ond"
+        }
+      ]
+    },
+    "setting": {
+      "comment": "the scene block keys and the four transforms",
+      "patterns": [
+        {
+          "match": "\\b(?:background|palette(?!\\s*\\[)|center|finish|mirror|tile|kaleidoscope|polar)\\b",
+          "name": "keyword.other.setting.ond"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "match": "\\b(?:scene|as|let|on|every)\\b",
+          "name": "keyword.control.ond"
+        }
+      ]
+    },
+    "layer": {
+      "patterns": [
+        {
+          "match": "\\b(?:strands|filaments|stars|ripple|caustic|smoke|crystal|ocean|aurora|moon|precip|ridge|bolt|frond|surface)\\b",
+          "name": "entity.name.type.layer.ond"
+        }
+      ]
+    },
+    "action": {
+      "patterns": [
+        {
+          "match": "\\b(?:pulse|tighten|glow|tint|lean|hold|release)(?=\\s*\\()",
+          "name": "support.function.action.ond"
+        }
+      ]
+    },
+    "builtin": {
+      "patterns": [
+        {
+          "match": "\\b(?:noise|random|clamp|lerp|smoothstep|vec2)(?=\\s*\\()",
+          "name": "support.function.builtin.ond"
+        }
+      ]
+    },
+    "easing": {
+      "patterns": [
+        {
+          "match": "\\b(?:(?:in|out|in_out)_(?:quad|cubic|sine)|in_back|out_back|linear)\\b",
+          "name": "support.constant.easing.ond"
+        }
+      ]
+    },
+    "constant": {
+      "patterns": [
+        {
+          "match": "\\b(?:pi|round)\\b",
+          "name": "constant.language.ond"
+        }
+      ]
+    },
+    "index": {
+      "patterns": [
+        {
+          "match": "\\bi\\b",
+          "name": "variable.language.index.ond"
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "match": "\\b\\d+(?:\\.\\d+)?\\b",
+          "name": "constant.numeric.ond"
+        }
+      ]
+    },
+    "param": {
+      "comment": "a key inside a layer, the finish block or an argument list",
+      "patterns": [
+        {
+          "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*(?=\\s*:)",
+          "name": "support.type.property-name.ond"
+        }
+      ]
+    },
+    "operator": {
+      "patterns": [
+        {
+          "match": "[+*/<>=\\-]",
+          "name": "keyword.operator.ond"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "match": "[{}()\\[\\]]",
+          "name": "punctuation.section.ond"
+        },
+        {
+          "match": "[,:.]",
+          "name": "punctuation.separator.ond"
+        }
+      ]
+    },
+    "palette": {
+      "patterns": [
+        {
+          "comment": "the palette table, indexed in an expression",
+          "match": "\\bpalette(?=\\s*\\[)",
+          "name": "support.function.builtin.ond"
+        }
+      ]
+    }
+  }
+}

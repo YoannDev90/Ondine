@@ -20,3 +20,4 @@ fi
 "$ROOT/tests/render/run.sh"
 python3 "$ROOT/tests/render/test_scene.py"
 python3 "$ROOT/tests/packaging/test_install.py"
+"$ROOT/scripts/test-editors.sh"

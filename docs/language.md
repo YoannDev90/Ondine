@@ -843,3 +843,15 @@ on focus.changed > 0.5 { s.tighten(0.2, over: 1s) }
 
 Those three compile as written; `ondine check` is the fastest way to confirm a
 scene of your own.
+
+## 12. Editing a scene
+
+The language has syntax highlighting for the editors that read tree-sitter
+grammars or TextMate ones: VS Code, Zed, Neovim, Helix. Each layer, action,
+easing, signal and colour is coloured as its own thing, so a scene reads at a
+glance and a mistyped word does not look like a real one.
+
+The grammar lives in `editors/`, is tested against the compiler, and is
+regenerated whenever a layer or an action is added. `editors/README.md` says how
+to install it, what each word colours as, and which four files to touch when the
+language grows.
