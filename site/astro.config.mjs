@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import rewriteDocLinks from './src/lib/rewrite-doc-links.mjs';
 
 const ond = JSON.parse(
-  readFileSync(new URL('./src/shiki/ond.tmLanguage.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../editors/vscode/syntaxes/ond.tmLanguage.json', import.meta.url), 'utf8'),
 );
 
 // Project page: https://<owner>.github.io/Ondine/

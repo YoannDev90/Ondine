@@ -9,5 +9,5 @@ license = "MIT"
 
 [grammars.ond]
 repository = "https://github.com/YoannDev90/Ondine"
-rev = "REV_PLACEHOLDER"
+rev = "8b907d3301d02f1c545f697364b315053a692f5f"
 path = "editors/tree-sitter-ond"
