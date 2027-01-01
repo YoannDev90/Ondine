@@ -61,6 +61,7 @@ async fn http_state_returns_json() {
         bpm: Some(120.0),
         channels: [0.0, 0.0, 1.5, 0.0, 0.0, 0.0],
         extras: [0.25, 0.5, 0.75, 0.125],
+        ..State::default()
     }));
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
@@ -136,4 +137,110 @@ async fn http_health_is_plain_ok() {
 
     shutdown_tx.send(true).unwrap();
     server.await.unwrap().unwrap();
+}
+
+fn field_frame(time: f64) -> Frame {
+    Frame {
+        time,
+        values: [0.1; 6],
+        extras: [0.0; 4],
+        fronds: Some(ondine_proto::Field::new(
+            3,
+            2,
+            vec![
+                1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255, 13, 14, 15, 255, 16, 17,
+                18, 255,
+            ],
+        )),
+        water: Some(ondine_proto::Field::new(
+            2,
+            1,
+            vec![20, 21, 22, 255, 23, 24, 25, 255],
+        )),
+    }
+}
+
+async fn get(state: Arc<Mutex<State>>, path: &str) -> Vec<u8> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let server = tokio::spawn(serve_http_on(listener, state, shutdown_rx));
+
+    let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
+    client
+        .write_all(format!("GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes())
+        .await
+        .unwrap();
+    let mut response = Vec::new();
+    client.read_to_end(&mut response).await.unwrap();
+
+    shutdown_tx.send(true).unwrap();
+    server.await.unwrap().unwrap();
+    response
+}
+
+#[tokio::test]
+async fn http_state_carries_the_fields_and_their_revision() {
+    let mut state = State::default();
+    state.absorb(&field_frame(1.0));
+    state.absorb(&field_frame(2.0));
+    let response =
+        String::from_utf8_lossy(&get(Arc::new(Mutex::new(state)), "/state").await).to_string();
+    assert!(
+        response.contains("\"fields\":{\"revision\":2,\"fronds\":{\"width\":3,\"height\":2},\"water\":{\"width\":2,\"height\":1}}"),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn http_state_says_null_when_nothing_is_solved() {
+    let response =
+        String::from_utf8_lossy(&get(Arc::new(Mutex::new(State::default())), "/state").await)
+            .to_string();
+    assert!(response.contains("\"fields\":null"), "{response}");
+}
+
+#[tokio::test]
+async fn http_serves_the_frond_field_as_a_png() {
+    let mut state = State::default();
+    state.absorb(&field_frame(1.0));
+    let response = get(Arc::new(Mutex::new(state)), "/fields/fronds.png").await;
+    let split = response
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("headers end");
+    let head = String::from_utf8_lossy(&response[..split]).to_string();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.contains("image/png"), "{head}");
+    assert_eq!(&response[split + 4..split + 12], b"\x89PNG\r\n\x1a\n");
+}
+
+#[tokio::test]
+async fn http_serves_the_water_field_as_a_png() {
+    let mut state = State::default();
+    state.absorb(&field_frame(1.0));
+    let response = get(Arc::new(Mutex::new(state)), "/fields/water.png").await;
+    let split = response
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("headers end");
+    let head = String::from_utf8_lossy(&response[..split]).to_string();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.contains("image/png"), "{head}");
+}
+
+#[tokio::test]
+async fn http_refuses_a_field_the_scene_does_not_solve() {
+    let response = get(Arc::new(Mutex::new(State::default())), "/fields/fronds.png").await;
+    let head = String::from_utf8_lossy(&response[..response.len().min(40)]).to_string();
+    assert!(head.starts_with("HTTP/1.1 404"), "{head}");
+}
+
+#[tokio::test]
+async fn http_ignores_the_cache_busting_query() {
+    let mut state = State::default();
+    state.absorb(&field_frame(1.0));
+    let response = get(Arc::new(Mutex::new(state)), "/fields/fronds.png?r=7").await;
+    let head = String::from_utf8_lossy(&response[..response.len().min(40)]).to_string();
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
 }

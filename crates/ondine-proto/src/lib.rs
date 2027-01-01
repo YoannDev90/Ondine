@@ -11,6 +11,8 @@
 //! and they are empty for the great majority of scenes, which pay eight bytes
 //! of shape and nothing else.
 
+pub mod png;
+
 pub const MAGIC: u32 = 0x4944_4e4f; // "ONDI" once written little-endian
 pub const SCHEMA: u16 = 3;
 pub const CHANNELS: usize = 6;

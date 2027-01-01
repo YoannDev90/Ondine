@@ -1,4 +1,5 @@
-use ondine_proto::{encode_frame, Frame, FRAME_LEN};
+use ondine_proto::png::encode_rgba;
+use ondine_proto::{encode_frame, Field, Frame, FRAME_LEN};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -15,6 +16,13 @@ pub struct State {
     pub bpm: Option<f64>,
     pub channels: [f32; 6],
     pub extras: [f32; 4],
+    /// The last solved fields, kept so the HTTP transport can hand them over
+    /// as images: the socket carries them inside every frame.
+    pub fronds: Option<Field>,
+    pub water: Option<Field>,
+    /// Counts the ticks that solved a field, so a client can ask for the
+    /// images again instead of trusting its cache.
+    pub revision: u64,
 }
 
 impl State {
@@ -22,6 +30,18 @@ impl State {
         self.time = frame.time;
         self.channels = frame.values;
         self.extras = frame.extras;
+        if frame.fronds.is_some() || frame.water.is_some() {
+            self.revision = self.revision.wrapping_add(1);
+        }
+        self.fronds = frame.fronds.clone();
+        self.water = frame.water.clone();
+    }
+
+    fn field_shape(field: &Option<Field>) -> String {
+        match field {
+            Some(field) => format!("{{\"width\":{},\"height\":{}}}", field.width, field.height),
+            None => "null".to_string(),
+        }
     }
 
     fn to_json(&self) -> String {
@@ -34,7 +54,7 @@ impl State {
             None => "null".to_string(),
         };
         format!(
-            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}},\"sky\":{{\"moon_phase\":{},\"moon_height\":{},\"sun_height\":{},\"cloud\":{}}}}}",
+            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}},\"sky\":{{\"moon_phase\":{},\"moon_height\":{},\"sun_height\":{},\"cloud\":{}}},\"fields\":{}}}",
             self.time,
             self.rate_hz,
             scene,
@@ -48,7 +68,17 @@ impl State {
             self.extras[0],
             self.extras[1],
             self.extras[2],
-            self.extras[3]
+            self.extras[3],
+            if self.fronds.is_none() && self.water.is_none() {
+                "null".to_string()
+            } else {
+                format!(
+                    "{{\"revision\":{},\"fronds\":{},\"water\":{}}}",
+                    self.revision,
+                    Self::field_shape(&self.fronds),
+                    Self::field_shape(&self.water)
+                )
+            }
         )
     }
 }
@@ -156,26 +186,52 @@ async fn handle_http(mut stream: TcpStream, state: Arc<Mutex<State>>) {
         }
     }
 
+    // The query carries a cache-busting revision, so it is not part of the route.
     let path = request
         .split(|byte| *byte == b' ')
         .nth(1)
         .map(|bytes| String::from_utf8_lossy(bytes).to_string())
         .unwrap_or_default();
+    let path = path.split('?').next().unwrap_or("").to_string();
 
-    let (status, content_type, body) = match path.as_str() {
-        "/health" => ("200 OK", "text/plain", "ok".to_string()),
+    let (status, content_type, body): (&str, &str, Vec<u8>) = match path.as_str() {
+        "/health" => ("200 OK", "text/plain", b"ok".to_vec()),
         "/state" => (
             "200 OK",
             "application/json",
-            state.lock().expect("state lock").to_json(),
+            state.lock().expect("state lock").to_json().into_bytes(),
         ),
-        _ => ("404 Not Found", "text/plain", "not found".to_string()),
+        "/fields/fronds.png" => field_png(&state, |state| state.fronds.as_ref()),
+        "/fields/water.png" => field_png(&state, |state| state.water.as_ref()),
+        _ => ("404 Not Found", "text/plain", b"not found".to_vec()),
     };
 
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    let _ = stream.write_all(response.as_bytes()).await;
+    let _ = stream.write_all(head.as_bytes()).await;
+    let _ = stream.write_all(&body).await;
     let _ = stream.shutdown().await;
+}
+
+/// The field as a PNG, or a 404 when this scene solves nothing: an image with
+/// no texels would be a lie the sampler cannot tell from a flat surface.
+fn field_png(
+    state: &Mutex<State>,
+    pick: impl Fn(&State) -> Option<&Field>,
+) -> (&'static str, &'static str, Vec<u8>) {
+    let state = state.lock().expect("state lock");
+    match pick(&state) {
+        Some(field) => (
+            "200 OK",
+            "image/png",
+            encode_rgba(field.width, field.height, &field.rgba),
+        ),
+        None => (
+            "404 Not Found",
+            "text/plain",
+            b"no field this tick".to_vec(),
+        ),
+    }
 }
