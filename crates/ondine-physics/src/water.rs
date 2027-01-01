@@ -14,17 +14,32 @@ const DROP_RADIUS: f64 = 2.2;
 const RIM: usize = 2;
 const RIM_LOSS: f64 = 0.965;
 
+/// How far the wave may travel across a cell in one substep. A little under the
+/// quarter of a cell that a two-dimensional explicit scheme can take, because a
+/// short wave also crosses its own width.
+const TRAVEL: f64 = 0.35;
+
 /// A water surface: a height field solved as a damped wave equation.
+///
+/// Waves travel at `speed` frame widths a second, and everything that lives on
+/// the water — strands, whatever the shader draws on it — is carried by the
+/// horizontal flow the height field implies, `u = (c/H)·h` the way a shallow
+/// water wave carries a particle in phase with its crest.
 #[derive(Debug, Clone)]
 pub struct Water {
     nx: usize,
     ny: usize,
     level: f64,
+    depth: f64,
     height: Vec<f64>,
     velocity: Vec<f64>,
     /// Wave speed in cells per second.
     cells: f64,
     damping: f64,
+    /// Bending stiffness of the surface, which is what makes the shortest
+    /// ripples outrun the long swell, as capillary waves do.
+    capillary: f64,
+    drift: f64,
     swell_phase: f64,
     rain_credit: f64,
     dropped: u64,
@@ -40,14 +55,30 @@ impl Water {
             nx,
             ny,
             level,
+            depth: 0.3,
             height: vec![0.0; nx * ny],
             velocity: vec![0.0; nx * ny],
             cells: speed.max(0.0) * nx as f64,
             damping: damping.clamp(0.0, 4.0),
+            capillary: 0.08,
+            drift: 0.0,
             swell_phase: 0.0,
             rain_credit: 0.0,
             dropped: 0,
         }
+    }
+
+    /// How deep the water is under the surface, in frame heights. The flow a
+    /// crest carries goes as the inverse of this: shallow water moves fast.
+    pub fn shallow(mut self, depth: f64) -> Self {
+        self.depth = depth.clamp(0.02, 1.0);
+        self
+    }
+
+    /// How much the shortest ripples outrun the swell, 0 to switch it off.
+    pub fn capillary(mut self, capillary: f64) -> Self {
+        self.capillary = capillary.clamp(0.0, 0.2);
+        self
     }
 
     pub fn size(&self) -> (usize, usize) {
@@ -80,21 +111,27 @@ impl Water {
         // than a fraction of a cell in one step, so the step is split instead of
         // the speed being capped: the sea keeps the speed it was given.
         let travel = self.cells * dt;
-        let sub_steps = (travel / 0.45).ceil().max(1.0) as usize;
+        let sub_steps = (travel / TRAVEL).ceil().max(1.0) as usize;
         let dt = dt / sub_steps as f64;
 
         for _ in 0..sub_steps {
             self.advance(dt, env.swell);
         }
         self.swell_phase += dt * 1.1;
+        self.drift = env.swell * 0.06;
         self.rain(dt * sub_steps as f64, env.rain);
     }
 
     fn advance(&mut self, dt: f64, swell: f64) {
         let (nx, ny) = (self.nx, self.ny);
         let wave = self.cells * self.cells;
+        let bend = self.capillary * wave;
         let loss = (1.0 - self.damping * dt).clamp(0.0, 1.0);
 
+        // The curvature first, then the curvature of the curvature: a surface
+        // with bending stiffness resists being folded, and a folded surface is
+        // a short wave. That is what sends the fine rings ahead of the swell.
+        let mut curve = vec![0.0; nx * ny];
         for y in 0..ny {
             for x in 0..nx {
                 let index = y * nx + x;
@@ -102,8 +139,20 @@ impl Water {
                 let right = self.height[y * nx + (x + 1).min(nx - 1)];
                 let down = self.height[y.saturating_sub(1) * nx + x];
                 let up = self.height[(y + 1).min(ny - 1) * nx + x];
-                let lap = left + right + down + up - 4.0 * self.height[index];
-                self.velocity[index] = (self.velocity[index] + (wave * lap) * dt) * loss;
+                curve[index] = left + right + down + up - 4.0 * self.height[index];
+            }
+        }
+
+        for y in 0..ny {
+            for x in 0..nx {
+                let index = y * nx + x;
+                let left = curve[y * nx + x.saturating_sub(1)];
+                let right = curve[y * nx + (x + 1).min(nx - 1)];
+                let down = curve[y.saturating_sub(1) * nx + x];
+                let up = curve[(y + 1).min(ny - 1) * nx + x];
+                let folded = left + right + down + up - 4.0 * curve[index];
+                let push = wave * curve[index] - bend * folded;
+                self.velocity[index] = (self.velocity[index] + push * dt) * loss;
             }
         }
 
@@ -150,6 +199,13 @@ impl Water {
         }
     }
 
+    /// Writes a displacement straight into a cell, for tests and for a scene
+    /// that wants to start with something already moving.
+    pub fn set(&mut self, x: usize, y: usize, height: f64) {
+        let index = y.min(self.ny - 1) * self.nx + x.min(self.nx - 1);
+        self.height[index] = height;
+    }
+
     /// One drop at `(x, y)`, both 0..1 across the surface.
     pub fn drop(&mut self, x: f64, y: f64, lift: f64, radius: f64) {
         let cx = x.clamp(0.0, 1.0) * (self.nx - 1) as f64;
@@ -193,6 +249,18 @@ impl Water {
 
 impl Surface for Water {
     fn height_at(&self, x: f64, y: f64) -> f64 {
+        self.level + self.sample(x, y)
+    }
+
+    fn flow_at(&self, x: f64, y: f64) -> f64 {
+        let carried = self.cells / self.nx as f64 * self.sample(x, y) / self.depth;
+        carried + self.drift
+    }
+}
+
+impl Water {
+    /// The displacement at a point, smoothed between cells.
+    fn sample(&self, x: f64, y: f64) -> f64 {
         let fx = (x.clamp(0.0, 1.0) * (self.nx - 1) as f64).clamp(0.0, (self.nx - 1) as f64);
         let fy = (y.clamp(0.0, 1.0) * (self.ny - 1) as f64).clamp(0.0, (self.ny - 1) as f64);
         let x0 = fx.floor() as usize;
@@ -203,6 +271,6 @@ impl Surface for Water {
         let ty = fy - y0 as f64;
         let top = self.at(x0, y0) * (1.0 - tx) + self.at(x1, y0) * tx;
         let bottom = self.at(x0, y1) * (1.0 - tx) + self.at(x1, y1) * tx;
-        self.level + top * (1.0 - ty) + bottom * ty
+        top * (1.0 - ty) + bottom * ty
     }
 }

@@ -671,9 +671,12 @@ scene.ond ──ondine build──▶ GLSL + qsb + manifest.json
 
 - `crates/ondine-lang` — lexer, parser, checker, GLSL and QML codegen.
 - `crates/ondine-vm` — the rule engine that turns signals into channel values with decay.
-- `crates/ondine-physics` — the layers that need a world: a bed of stems in the wind, and a
-  water surface that carries waves and rain. No clock, no randomness, no I/O: the caller passes
-  the step and the weather, so a minute of storm can be replayed in a test.
+- `crates/ondine-physics` — the layers that need a world: a bed of stems that feel the air next to
+  them and tremble in its gusts, and a water surface that carries waves, rain and a current. The
+  wind is a speed, so a stem lags a gust instead of following it; the water is a height field whose
+  bending stiffness sends the fine ripples ahead of the swell. No clock, no randomness, no I/O: the
+  caller passes the step and the weather, so a minute of storm can be replayed in a test. The model
+  is a game engine's, not a simulator's.
 - `crates/ondine-proto` — the wire format for frames: schema 2 is a magic and a schema number,
   the six channel values the rules produced, and four sky values (moon phase, moon height, sun
   height, cloud) a layer can read without spending a channel or writing a rule.

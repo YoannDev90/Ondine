@@ -164,3 +164,77 @@ fn the_same_weather_gives_the_same_bytes() {
     assert_eq!(first.len(), nx * ny * 4);
     assert!(first.iter().all(|value| value.is_finite()));
 }
+
+#[test]
+fn a_crest_carries_the_water_and_what_stands_in_it_along() {
+    // Shallow water moves a particle in phase with the crest: u = (c/H)·h. That
+    // is what makes kelp stream instead of hanging in the swell.
+    let mut water = still();
+    assert!(
+        water.flow_at(0.5, 0.5).abs() < 1e-9,
+        "still water does not flow"
+    );
+    water.drop(0.5, 0.5, 0.06, 2.0);
+    run(&mut water, Environment::calm(), 0.25);
+    let flows: Vec<f64> = (0..12)
+        .map(|step| water.flow_at(0.30 + step as f64 * 0.04, 0.5))
+        .collect();
+    let strongest = flows.iter().fold(0.0f64, |most, flow| most.max(flow.abs()));
+    assert!(
+        strongest > 1e-4,
+        "a moving surface should carry something: {flows:?}"
+    );
+    // and it changes sign from one side of a crest to the other
+    let below = flows.iter().filter(|flow| **flow < 0.0).count();
+    let above = flows.iter().filter(|flow| **flow > 0.0).count();
+    assert!(
+        below > 0 && above > 0,
+        "the flow should follow the swell: {flows:?}"
+    );
+}
+
+#[test]
+fn a_swell_carries_the_surface_downwind() {
+    let mut water = still();
+    run(&mut water, Environment::calm().swell(1.0), 1.0);
+    assert!(
+        water.flow_at(0.5, 0.5) > 1e-3,
+        "{:.5}",
+        water.flow_at(0.5, 0.5)
+    );
+}
+
+#[test]
+fn the_shortest_ripples_run_ahead_of_the_long_ones() {
+    // Bending stiffness on the surface: capillary waves travel faster than
+    // gravity waves of the same length, which is why a ring has a fine leading
+    // edge. Without it every wavelength goes at the same speed.
+    let wobble = |capillary: f64| {
+        let mut water = Water::new(32, 32, 0.5, 0.5, 0.0).capillary(capillary);
+        // A fold two cells wide: the shortest wave the grid can hold.
+        for y in 0..32 {
+            for x in 0..32 {
+                let up = if x % 2 == 0 { 0.01 } else { -0.01 };
+                water.set(x, y, up);
+            }
+        }
+        let mut passes = Vec::new();
+        let mut before = water.at(8, 16);
+        for step in 0..1200 {
+            water.step(DT, &Environment::calm());
+            let now = water.at(8, 16);
+            if before > 0.0 && now <= 0.0 {
+                passes.push(step as f64 * DT);
+            }
+            before = now;
+        }
+        assert!(passes.len() >= 4, "the fold died out early");
+        (passes[passes.len() - 1] - passes[0]) / (passes.len() - 1) as f64 * 2.0
+    };
+    let gravity_only = wobble(0.0);
+    let with_bend = wobble(0.1);
+    assert!(
+        with_bend < gravity_only * 0.9,
+        "the folded surface took {with_bend:.4}s, the flat one {gravity_only:.4}s"
+    );
+}

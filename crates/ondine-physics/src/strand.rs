@@ -11,16 +11,31 @@ const BUOYANCY: f64 = 6.0;
 /// under water does not climb out of it.
 const SUBMERGED_ENOUGH: f64 = 0.03;
 
-/// How hard the wind pushes the tip at full strength.
-const WIND_GAIN: f64 = 14.0;
+/// Wind speed at `wind: 1.0`, in frame widths per second.
+const WIND_SPEED: f64 = 2.6;
 
-/// How hard a joint resists bending, in radians of turn per radian it is off
-/// by, per second squared, per unit of `stiffness`.
+/// Drag per unit of `|v|·v`, in the same units as gravity. Large, because drag
+/// is an acceleration and the wind speed it is computed from is small.
+const DRAG: f64 = 7.0;
+
+/// Drag of the water on a submerged node, per unit of `|v|·v`.
 ///
-/// The turn is applied as `share · dt²` so it scales with one step's worth of
-/// force: a stem then leans the same distance in the same wind at 30 Hz and at
-/// 60 Hz, instead of twice as far at the slower rate.
+/// Water is some eight hundred times denser than air, and a wetted blade is
+/// blunt on both sides, so the same law with a far larger coefficient is what
+/// makes a current bend a stem while the same speed of air would not.
+const SWIM: f64 = 84.0;
+
+/// How hard a joint resists bending, per unit of `stiffness`, in radians of
+/// turn per radian it is off by per second squared.
 const BEND_STIFFNESS: f64 = 11.0;
+
+/// The length a stem of `stiffness: 1` is tuned for. A cantilever's sway goes
+/// with the square of its length, so a stem twice as long sways four times as
+/// slowly.
+const REFERENCE_LENGTH: f64 = 0.55;
+
+/// Velocity kept per second at `damping: 1.0`: `exp(-this · damping · dt)`.
+const DAMPING_RATE: f64 = 6.0;
 
 const ITERATIONS: usize = 8;
 
@@ -31,6 +46,7 @@ pub struct Strand {
     previous: Vec<Vec2>,
     rest: Vec2,
     segment: f64,
+    length: f64,
     stiffness: f64,
     damping: f64,
     speed: Vec<f64>,
@@ -40,11 +56,12 @@ impl Strand {
     /// A stem standing straight up from `root`, `length` frame heights tall,
     /// cut into `segments` equal parts.
     ///
-    /// `stiffness` is 0 for a rope and 1 for a rod; `damping` is the share of
-    /// the velocity thrown away each step, 0 to 1.
+    /// `stiffness` is 0 for a rope and 1 for a rod; `damping` is how quickly it
+    /// sheds its motion, 0 (never) to 1 (at once).
     pub fn new(root: Vec2, segments: usize, length: f64, stiffness: f64, damping: f64) -> Self {
         let segments = segments.max(2);
-        let segment = length.max(1e-4) / (segments - 1) as f64;
+        let length = length.max(1e-4);
+        let segment = length / (segments - 1) as f64;
         let nodes: Vec<Vec2> = (0..segments)
             .map(|index| Vec2::new(root.x, root.y + index as f64 * segment))
             .collect();
@@ -53,8 +70,9 @@ impl Strand {
             nodes,
             rest: root,
             segment,
+            length,
             stiffness: stiffness.clamp(0.0, 1.0),
-            damping: damping.clamp(0.0, 0.9),
+            damping: damping.clamp(0.0, 1.0),
             speed: vec![0.0; segments],
         }
     }
@@ -71,6 +89,10 @@ impl Strand {
         self.nodes.len()
     }
 
+    pub fn length(&self) -> f64 {
+        self.length
+    }
+
     /// How far the tip has moved from where it would stand in still air,
     /// measured across the frame: the number that says how hard the wind is
     /// blowing on this stem.
@@ -83,14 +105,35 @@ impl Strand {
             return;
         }
         let count = self.nodes.len();
-        let pull_back = (BEND_STIFFNESS * self.stiffness * dt * dt).clamp(0.0, 0.5);
-        let mut accel = vec![Vec2::default(); count];
         let last = (count - 1) as f64;
+        let thin = (REFERENCE_LENGTH / self.length).powi(4).clamp(0.02, 25.0);
+        let pull_back = (BEND_STIFFNESS * self.stiffness * thin * dt * dt).clamp(0.0, 0.5);
+        let keep = (-DAMPING_RATE * self.damping * dt).exp();
 
+        let mut accel = vec![Vec2::default(); count];
         for index in 1..count {
             let node = self.nodes[index];
             let lean = index as f64 / last;
-            accel[index].x += env.wind * WIND_GAIN * lean.sqrt();
+            let velocity = (node - self.previous[index]) / dt;
+
+            // Wind is a speed, not a force. The stem feels the air next to it,
+            // so it lags a gust instead of following it, and stops being pushed
+            // once it moves along with the air.
+            let wander = 1.0 + env.turbulence * (crate::gust(node.x, node.y, env.time) - 1.0);
+            let air = env.wind * WIND_SPEED * (0.35 + 0.65 * lean.sqrt()) * wander;
+            let rel = Vec2::new(air - velocity.x, -velocity.y);
+
+            // Drag acts across the stem, never along it: a blade of grass is
+            // streamlined lengthwise and blunt sideways. This is what makes a
+            // stem come back through its rest position instead of sliding back.
+            let below = self.nodes[index] - self.nodes[index - 1];
+            let span = below.distance(Vec2::default()).max(1e-9);
+            let normal = Vec2::new(-below.y / span, below.x / span);
+            let across = rel.x * normal.x + rel.y * normal.y;
+            let pull = across * across.abs() * DRAG;
+            accel[index].x += normal.x * pull;
+            accel[index].y += normal.y * pull;
+
             accel[index].y -= GRAVITY;
 
             if let Some(surface) = surface {
@@ -98,12 +141,14 @@ impl Strand {
                 if under > 0.0 {
                     let how_much = (under / SUBMERGED_ENOUGH).min(1.0);
                     accel[index].y += BUOYANCY * how_much;
-                    accel[index].x += surface.flow_at(node.x, node.y);
+                    // The water carries what stands in it, so a stem streams
+                    // with the swell instead of hanging in it.
+                    let carried = surface.flow_at(node.x, node.y) - velocity.x;
+                    accel[index].x += carried * carried.abs() * SWIM;
                 }
             }
         }
 
-        let keep = 1.0 - self.damping;
         for index in 1..count {
             let node = self.nodes[index];
             let was = self.previous[index];
@@ -144,9 +189,8 @@ impl Strand {
         if off == 0.0 {
             return;
         }
-        let turn = -off * share;
         let pivot = self.nodes[joint];
-        self.rotate_about(pivot, joint + 1, turn);
+        self.rotate_about(pivot, joint + 1, -off * share);
     }
 
     /// Turns the whole stem about its root until the first segment stands up

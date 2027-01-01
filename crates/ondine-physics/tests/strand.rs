@@ -63,8 +63,8 @@ fn the_wind_bends_the_tip_far_more_than_the_root() {
 fn the_other_way_round_the_wind_blows_the_other_way() {
     let mut left = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.65, 0.1);
     let mut right = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.65, 0.1);
-    settle(&mut left, Environment::calm().wind(-0.8), 2.0);
-    settle(&mut right, Environment::calm().wind(0.8), 2.0);
+    settle(&mut left, Environment::calm().wind(-0.8).steady(), 2.0);
+    settle(&mut right, Environment::calm().wind(0.8).steady(), 2.0);
     assert!(left.bend() < -0.05, "{:.4}", left.bend());
     assert!(right.bend() > 0.05, "{:.4}", right.bend());
     assert!(
@@ -129,7 +129,7 @@ fn the_same_wind_leans_the_same_at_any_rate() {
     let lean = |dt: f64| {
         let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.65, 0.1);
         for _ in 0..(2.5 / dt) as usize {
-            strand.step(dt, &Environment::calm().wind(1.0), None);
+            strand.step(dt, &Environment::calm().wind(1.0).steady(), None);
         }
         strand.bend()
     };
@@ -147,7 +147,7 @@ fn water_holds_a_loaded_stem_more_upright_than_air_does() {
     // down, under water buoyancy pushes it back up. That is why kelp stands in
     // the current instead of lying flat.
     let lean = |surface: Option<&dyn Surface>| {
-        let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.5, 0.1);
+        let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.4, 0.1);
         for _ in 0..180 {
             strand.step(DT, &Environment::calm().wind(0.7), surface);
         }
@@ -206,4 +206,127 @@ fn a_bed_spreads_across_the_width_it_was_given() {
         .map(|s| s.nodes()[5].y - s.root().y)
         .collect();
     assert!(heights.iter().any(|h| (h - heights[0]).abs() > 1e-3));
+}
+
+/// How far the tip moves over the last two seconds of a steady blow.
+fn swing(wind: f64, turbulence: f64) -> f64 {
+    let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.65, 0.1);
+    for _ in 0..240 {
+        strand.step(
+            DT,
+            &Environment::calm().wind(wind).turbulent(turbulence),
+            None,
+        );
+    }
+    let mut low = f64::MAX;
+    let mut high = f64::MIN;
+    for step in 240..480 {
+        let env = Environment::calm()
+            .wind(wind)
+            .turbulent(turbulence)
+            .at(step as f64 * DT);
+        strand.step(DT, &env, None);
+        low = low.min(strand.bend());
+        high = high.max(strand.bend());
+    }
+    high - low
+}
+
+#[test]
+fn a_stem_trembles_in_a_wandering_wind_and_not_in_a_steady_one() {
+    // Drag alone settles; it is the gusts that keep a stem moving. This is the
+    // honest statement of where the flutter comes from.
+    let fluttering = swing(0.8, 1.0);
+    let laminar = swing(0.8, 0.0);
+    assert!(
+        laminar < 0.01,
+        "a steady wind should leave the stem still: {laminar:.4}"
+    );
+    assert!(
+        fluttering > 0.02,
+        "a gusty wind should move it: {fluttering:.4}"
+    );
+}
+
+#[test]
+fn the_air_next_to_two_stems_is_not_the_same_air() {
+    // A bed used to bend like a fence, all of it at once.
+    let mut bed = Bed::new(7, 8, 0.0, 0.5, 0.8, 0.6, 0.1);
+    for step in 0..180 {
+        let env = Environment::calm().wind(0.8).at(step as f64 * DT);
+        bed.step(DT, &env, None);
+    }
+    let leans: Vec<f64> = bed.strands().iter().map(|s| s.bend()).collect();
+    let (low, high) = leans
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(low, high), lean| {
+            (low.min(*lean), high.max(*lean))
+        });
+    assert!(high - low > 0.02, "the bed bent as one: {leans:?}");
+}
+
+/// Time between two passes through upright, after a pluck.
+fn sway(length: f64) -> f64 {
+    let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, length, 1.0, 0.02);
+    for _ in 0..30 {
+        strand.step(DT, &Environment::calm().wind(0.4), None);
+    }
+    let mut passes = Vec::new();
+    let mut before = strand.bend();
+    for step in 30..900 {
+        strand.step(DT, &Environment::calm(), None);
+        let now = strand.bend();
+        if before > 0.0 && now <= 0.0 {
+            passes.push(step as f64 * DT);
+        }
+        before = now;
+    }
+    assert!(passes.len() >= 2, "the stem stopped swinging too early");
+    (passes[passes.len() - 1] - passes[0]) / (passes.len() - 1) as f64 * 2.0
+}
+
+#[test]
+fn a_longer_stem_sways_slower() {
+    // A cantilever sways with the square of its length. This chain comes out
+    // closer to the length to the power of one and a third: the shape of the law
+    // is right, its coefficient is not. A beam model would be needed for that,
+    // and this is honest about it rather than fitted to look right.
+    let short = sway(0.22);
+    let long = sway(0.44);
+    assert!(
+        long > short * 1.8,
+        "twice the length swayed only {:.2} times slower",
+        long / short
+    );
+    assert!(
+        long < short * 6.0,
+        "twice the length swayed {:.2} times slower",
+        long / short
+    );
+}
+
+#[test]
+fn a_stem_settles_at_the_same_speed_at_any_rate() {
+    let settle = |dt: f64| {
+        let mut strand = Strand::new(Vec2::new(0.5, 0.0), 10, 0.55, 0.65, 0.1);
+        for _ in 0..(1.2 / dt) as usize {
+            strand.step(dt, &Environment::calm().wind(1.0), None);
+        }
+        let peak = strand.bend().abs();
+        let mut waited = 0.0;
+        while waited < 5.0 {
+            strand.step(dt, &Environment::calm(), None);
+            waited += dt;
+            if strand.bend().abs() < peak * 0.1 {
+                return waited;
+            }
+        }
+        waited
+    };
+    let fast = settle(1.0 / 60.0);
+    let slow = settle(1.0 / 30.0);
+    assert!(
+        (fast - slow).abs() < fast * 0.15,
+        "{fast:.3}s at 60 Hz, {slow:.3}s at 30 Hz"
+    );
 }
