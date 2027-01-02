@@ -19,6 +19,7 @@ jobs:
     # Qt 6.4 — whose qsb rejects --qt6 and whose qml cannot register the
     # module's C++ types.
     container: archlinux:latest
+    timeout-minutes: 30
     steps:
       - name: Bootstrap git, for the checkout
         run: pacman -Syu --noconfirm --needed git

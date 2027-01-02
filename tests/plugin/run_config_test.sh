@@ -16,7 +16,7 @@ fi
 PROBE=$(mktemp "${TMPDIR:-/tmp}/ondine-kde-XXXXXX.qml")
 trap 'rm -f "$PROBE"' EXIT
 printf 'import QtQuick\nimport org.kde.kirigami\nimport org.kde.kcmutils\nItem {}\n' > "$PROBE"
-if ! "$QML_BIN" --platform offscreen "$PROBE" > /dev/null 2>&1; then
+if ! timeout 60 "$QML_BIN" --platform offscreen "$PROBE" > /dev/null 2>&1; then
     echo "SKIP: org.kde.kirigami and org.kde.kcmutils are missing" \
         "(Arch: kirigami; Debian: qml6-module-org-kde-kirigami)"
     exit 77

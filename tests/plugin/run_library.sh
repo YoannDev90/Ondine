@@ -12,4 +12,4 @@ if [ ! -x "$QML_BIN" ]; then
 fi
 DATA=$("$HERE/fake_scenes.sh")
 trap 'rm -rf "$DATA"' EXIT
-XDG_DATA_HOME="$DATA" "$QML_BIN" -I "$IMPORT_ROOT" --platform offscreen "$TEST_QML"
+XDG_DATA_HOME="$DATA" timeout 120 "$QML_BIN" -I "$IMPORT_ROOT" --platform offscreen "$TEST_QML"

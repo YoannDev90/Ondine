@@ -41,5 +41,5 @@ sed -e "s|__ONDINE_ENDPOINT__|http://127.0.0.1:$PORT|" \
     -e "s|__ONDINE_GRAB__|$GRAB_FILE|" \
     "$ROOT/qml/host/tests/tst_host.qml" > "$RENDERED"
 
-xvfb-run -a "$QML_BIN" -I "$IMPORT_ROOT" "$RENDERED"
+xvfb-run -a timeout 120 "$QML_BIN" -I "$IMPORT_ROOT" "$RENDERED"
 python3 "$ROOT/tests/plasma/check_image.py" "$GRAB_FILE"
