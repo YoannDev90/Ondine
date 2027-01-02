@@ -9,7 +9,7 @@ fn frame(time: f64) -> Frame {
     Frame {
         time,
         values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
-        extras: [0.25, 0.5, 0.75, 0.125],
+        extras: [0.25, 0.5, 0.75, 0.125, 0.5],
         ..Frame::default()
     }
 }
@@ -60,7 +60,7 @@ async fn http_state_returns_json() {
         scene: Some("swirl".to_string()),
         bpm: Some(120.0),
         channels: [0.0, 0.0, 1.5, 0.0, 0.0, 0.0],
-        extras: [0.25, 0.5, 0.75, 0.125],
+        extras: [0.25, 0.5, 0.75, 0.125, 0.5],
         ..State::default()
     }));
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -87,6 +87,7 @@ async fn http_state_returns_json() {
         "{response}"
     );
     assert!(response.contains("\"moon_height\":0.5"), "{response}");
+    assert!(response.contains("\"palette\":0.5"), "{response}");
 
     shutdown_tx.send(true).unwrap();
     server.await.unwrap().unwrap();
@@ -143,7 +144,7 @@ fn field_frame(time: f64) -> Frame {
     Frame {
         time,
         values: [0.1; 6],
-        extras: [0.0; 4],
+        extras: [0.0; 5],
         fronds: Some(ondine_proto::Field::new(
             3,
             2,

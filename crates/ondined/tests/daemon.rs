@@ -83,6 +83,7 @@ fn hold_program(channel: Channel, value: f64) -> Program {
                 kind: ActionKind::Hold(value.into()),
             }],
         }],
+        palette_follow: None,
     }
 }
 

@@ -14,13 +14,13 @@
 pub mod png;
 
 pub const MAGIC: u32 = 0x4944_4e4f; // "ONDI" once written little-endian
-pub const SCHEMA: u16 = 3;
+pub const SCHEMA: u16 = 4;
 pub const CHANNELS: usize = 6;
-pub const EXTRAS: usize = 4;
+pub const EXTRAS: usize = 5;
 
 /// Magic, schema, channel count and time.
 pub const HEADER_LEN: usize = 16;
-/// The six channels and the four extras.
+/// The six channels and the five extras.
 pub const VALUES_LEN: usize = (CHANNELS + EXTRAS) * 4;
 /// Four `u16` describing the two fields: nodes, stems, columns, rows.
 pub const SHAPE_LEN: usize = 8;
@@ -34,6 +34,8 @@ pub const EXTRA_MOON_PHASE: usize = 0;
 pub const EXTRA_MOON_HEIGHT: usize = 1;
 pub const EXTRA_SUN_HEIGHT: usize = 2;
 pub const EXTRA_CLOUD: usize = 3;
+/// Where the palette sits, `0.5` when the scene does not follow a value.
+pub const EXTRA_PALETTE: usize = 4;
 
 /// How far a stem node may travel from its rest pose, in frame heights. A byte
 /// holds `[-range, range]`, so a step is `range / 127`: under two pixels on a

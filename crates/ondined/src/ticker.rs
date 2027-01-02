@@ -101,6 +101,7 @@ impl Ticker {
             signals.get(SignalId::MoonHeight) as f32,
             signals.get(SignalId::SunHeight) as f32,
             signals.get(SignalId::WeatherCloud) as f32,
+            self.vm.palette() as f32,
         ];
         let interval = self.interval_seconds();
         let (fronds, water) = match &mut self.simulation {

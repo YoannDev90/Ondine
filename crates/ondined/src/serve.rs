@@ -15,7 +15,7 @@ pub struct State {
     pub scene: Option<String>,
     pub bpm: Option<f64>,
     pub channels: [f32; 6],
-    pub extras: [f32; 4],
+    pub extras: [f32; 5],
     /// The last solved fields, kept so the HTTP transport can hand them over
     /// as images: the socket carries them inside every frame.
     pub fronds: Option<Field>,
@@ -54,7 +54,7 @@ impl State {
             None => "null".to_string(),
         };
         format!(
-            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}},\"sky\":{{\"moon_phase\":{},\"moon_height\":{},\"sun_height\":{},\"cloud\":{}}},\"fields\":{}}}",
+            "{{\"time\":{},\"rate_hz\":{},\"scene\":{},\"bpm\":{},\"channels\":{{\"energy\":{},\"reach\":{},\"phase\":{},\"spread\":{},\"tint\":{},\"glow\":{}}},\"sky\":{{\"moon_phase\":{},\"moon_height\":{},\"sun_height\":{},\"cloud\":{},\"palette\":{}}},\"fields\":{}}}",
             self.time,
             self.rate_hz,
             scene,
@@ -69,6 +69,7 @@ impl State {
             self.extras[1],
             self.extras[2],
             self.extras[3],
+            self.extras[4],
             if self.fronds.is_none() && self.water.is_none() {
                 "null".to_string()
             } else {

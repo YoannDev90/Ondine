@@ -7,7 +7,7 @@ fn sample() -> Frame {
     Frame {
         time: 12.5,
         values: [0.1, -0.2, 3.0, 0.4, 0.5, 0.6],
-        extras: [0.25, 0.5, 0.75, 1.0],
+        extras: [0.25, 0.5, 0.75, 1.0, 0.5],
         ..Frame::default()
     }
 }
@@ -20,16 +20,16 @@ fn with_fields() -> Frame {
 }
 
 #[test]
-fn encodes_a_fifty_six_byte_frame() {
+fn encodes_a_sixty_eight_byte_frame() {
     let mut buffer = Vec::new();
     encode_frame(&sample(), &mut buffer);
 
     assert_eq!(buffer.len(), FRAME_LEN);
-    assert_eq!(buffer.len(), 64);
+    assert_eq!(buffer.len(), 68);
     assert_eq!(&buffer[0..4], b"ONDI");
     assert_eq!(u32::from_le_bytes(buffer[0..4].try_into().unwrap()), MAGIC);
     assert_eq!(u16::from_le_bytes(buffer[4..6].try_into().unwrap()), SCHEMA);
-    assert_eq!(u16::from_le_bytes(buffer[4..6].try_into().unwrap()), 3);
+    assert_eq!(u16::from_le_bytes(buffer[4..6].try_into().unwrap()), 4);
     assert_eq!(u16::from_le_bytes(buffer[6..8].try_into().unwrap()), 6);
     assert!((f64::from_le_bytes(buffer[8..16].try_into().unwrap()) - 12.5).abs() < 1e-12);
 }
@@ -90,12 +90,13 @@ fn the_extras_survive_the_round_trip() {
     let decoded = decode_frame(&buffer).expect("decodes");
     assert!((decoded.extras[ondine_proto::EXTRA_MOON_PHASE] - 0.25).abs() < 1e-6);
     assert!((decoded.extras[ondine_proto::EXTRA_MOON_HEIGHT] - 0.5).abs() < 1e-6);
+    assert!((decoded.extras[ondine_proto::EXTRA_PALETTE] - 0.5).abs() < 1e-6);
 }
 
 #[test]
 fn channels_only_frames_leave_the_sky_at_zero() {
     let frame = Frame::of_channels(1.0, [0.0; 6]);
-    assert_eq!(frame.extras, [0.0; 4]);
+    assert_eq!(frame.extras, [0.0; 5]);
 }
 
 #[test]
@@ -108,7 +109,7 @@ fn a_frame_carries_the_shape_of_what_it_simulates() {
     assert_eq!(buffer.len(), BASE_LEN + 4 * 2 * 4 + 3 * 3 * 4);
     assert_eq!(needed_len(&buffer), Some(buffer.len()));
     // Nodes, stems, columns, rows, right after the values.
-    let shape = 16 + 40;
+    let shape = 16 + (6 + 5) * 4;
     assert_eq!(
         u16::from_le_bytes(buffer[shape..shape + 2].try_into().unwrap()),
         4
