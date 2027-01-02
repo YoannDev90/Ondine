@@ -1,9 +1,10 @@
 //! The install flow: the daemon starts before anything is activated, then
 //! `ondine activate` publishes a scene and the daemon picks it up.
 
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0")
@@ -35,6 +36,54 @@ fn energies(output: &str) -> Vec<(f64, f64)> {
         .collect()
 }
 
+/// Frames until the scene time passes `until`, or until `deadline`. Counting
+/// frames after a fixed sleep made this test fail on a loaded runner, where the
+/// daemon got 5 frames out in the time a laptop got 40.
+fn frames_until(child: &mut Child, until: f64, deadline: Duration) -> Vec<(f64, f64)> {
+    let stdout = child.stdout.take().expect("piped stdout");
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+
+    let started = Instant::now();
+    let mut frames = Vec::new();
+    loop {
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(line) => {
+                frames.extend(energies(&line));
+                if frames.last().is_some_and(|(time, _)| *time > until) {
+                    break;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if started.elapsed() > deadline {
+            break;
+        }
+    }
+    frames
+}
+
+/// The daemon prints nothing until it listens, so wait for the socket rather
+/// than guessing how long startup takes.
+fn wait_for_socket(path: &std::path::Path, deadline: Duration) {
+    let started = Instant::now();
+    while !path.exists() {
+        assert!(
+            started.elapsed() < deadline,
+            "the daemon did not listen on {} within {deadline:?}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn a_scene_activated_later_is_picked_up() {
     let root = std::env::temp_dir().join(format!("ondined-reload-{}", std::process::id()));
@@ -60,7 +109,7 @@ fn a_scene_activated_later_is_picked_up() {
         .spawn()
         .expect("daemon starts");
 
-    std::thread::sleep(Duration::from_millis(700));
+    wait_for_socket(&root.join("ondine.sock"), Duration::from_secs(20));
 
     // What `ondine activate` leaves behind.
     let current = root.join("data").join("current");
@@ -86,20 +135,19 @@ on ram.used > 0.01 { s.pulse(0.6, over: 30s) }
     )
     .unwrap();
 
-    std::thread::sleep(Duration::from_millis(1800));
+    let frames = frames_until(&mut child, 1.6, Duration::from_secs(20));
     let _ = child.kill();
-    let mut output = String::new();
     let mut diagnostics = String::new();
-    if let Some(mut stdout) = child.stdout.take() {
-        let _ = stdout.read_to_string(&mut output);
-    }
     if let Some(mut stderr) = child.stderr.take() {
         let _ = stderr.read_to_string(&mut diagnostics);
     }
     let _ = child.wait();
 
-    let frames = energies(&output);
-    assert!(frames.len() >= 20, "expected frames, got {}", frames.len());
+    assert!(
+        frames.len() >= 4,
+        "the daemon produced {} frames before the deadline: {frames:?}",
+        frames.len()
+    );
     let before: Vec<f64> = frames
         .iter()
         .filter(|(time, _)| *time < 0.6)
