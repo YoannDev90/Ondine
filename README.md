@@ -8,6 +8,13 @@ weather, the pointer, the music — and moves the picture with it. There is no v
 looping clip: every frame is computed at your resolution, and the wallpaper reacts to what the
 machine is actually doing.
 
+<p>
+<img src="docs/gallery/cachy-render.png" width="720" alt="the cachy preset: a half-disc of mint arcs, blue lines ending in dots, contour lines behind">
+</p>
+
+One frame of the `cachy` preset, rendered by Ondine itself. Fifty-four more presets are in the
+[gallery](docs/gallery/README.md).
+
 ```ond
 scene "harbour" {
   background: #05070d
@@ -249,6 +256,7 @@ Arch container after `cargo fmt --check` and `cargo clippy -- -D warnings`
 | [docs/running.md](docs/running.md) | commands, configuration files, transports, the HTTP API, the Plasma package, troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | how a scene becomes pixels: compiler, codegen, the daemon, the two solved fields, the wire format |
 | [editors/README.md](editors/README.md) | syntax highlighting for `ond` in VS Code and Zed |
+| [docs/gallery/](docs/gallery/README.md) | one render per preset scene, and the notes behind the reference artwork |
 
 The same files are published at [YoannDev90.github.io/Ondine](https://YoannDev90.github.io/Ondine/)
 with navigation and highlighting; `site/` only renders them. The
