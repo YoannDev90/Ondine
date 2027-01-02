@@ -20,6 +20,7 @@ jobs:
       # Ubuntu 24.04 ships Qt 6.4.2, the oldest version CMakeLists.txt accepts.
       # qsb is packaged as qt6-shader-baker and the qml runner as qml-qt6 — not
       # under the Arch names; the modules below are what Host.qml imports.
+      # Ubuntu 24.04 has no Qt 6 Kirigami, so the config page test skips.
       - name: Install Qt 6, Xvfb and the build tools
         run: |
           sudo apt-get update
@@ -30,7 +31,6 @@ jobs:
             qml6-module-qtquick qml6-module-qtquick-window \
             qml6-module-qtquick-templates qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts qml6-module-qtqml-workerscript \
-            qml6-module-org-kde-kirigami qml6-module-org-kde-kcmutils \
             libgl1-mesa-dev libosmesa6-dev \
             xvfb dbus ffmpeg python3
 

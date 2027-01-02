@@ -57,8 +57,9 @@ if(BUILD_TESTING)
     # show and the test does not depend on what the user installed.
     add_test(
         NAME config_page_matches_the_kcm
-        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/run_library.sh
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/run_config_test.sh
                 ${CMAKE_CURRENT_BINARY_DIR}/src/plugin
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/plugin/config_test.qml
     )
+    # 77 means Kirigami is not installed: the page cannot load, nothing to check.
+    set_tests_properties(config_page_matches_the_kcm PROPERTIES SKIP_RETURN_CODE 77)
 endif()
