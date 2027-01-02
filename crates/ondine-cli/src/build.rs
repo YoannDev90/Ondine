@@ -64,6 +64,20 @@ pub fn find_qsb() -> Option<PathBuf> {
     known.is_file().then_some(known)
 }
 
+/// `--qt6` names the Qt 6 target set, but only Qt 6.5's qsb and later accept
+/// the flag. Asking the binary keeps one build path instead of two versions of
+/// the generated shader.
+fn knows_qt6(qsb: &Path) -> bool {
+    match Command::new(qsb).arg("--help").output() {
+        Ok(output) => {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            stdout.contains("--qt6") || stderr.contains("--qt6")
+        }
+        Err(_) => false,
+    }
+}
+
 pub fn build_scene(src: &Path, out_dir: &Path, generation: u32) -> Result<Artifacts, BuildError> {
     let qsb = find_qsb();
     build_scene_with_qsb(src, out_dir, generation, qsb.as_deref())
@@ -101,8 +115,11 @@ pub fn build_scene_with_qsb(
         // no GLSL ES 1.00 spelling. `--qt6` always asks for that target, so a
         // simulating scene names the set itself: what --qt6 gives, minus 100 es.
         command.args(["--glsl", "120,150,440", "--hlsl", "50", "--msl", "12"]);
-    } else {
+    } else if knows_qt6(qsb) {
         command.arg("--qt6");
+    } else {
+        // What `--qt6` means; Qt 6.4's qsb rejects the flag itself.
+        command.args(["--glsl", "100,120,150,440", "--hlsl", "50", "--msl", "12"]);
     }
     let output = command.arg("-o").arg(&qsb_out).arg(&frag).output()?;
     let _ = std::fs::remove_file(&frag);

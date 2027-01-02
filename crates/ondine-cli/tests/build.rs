@@ -66,6 +66,57 @@ fn builds_artifacts_with_hash_names() {
     assert!(manifest.contains("field."), "{manifest}");
 }
 
+/// A qsb that answers `--help` with `help`, logs how it was called, and writes
+/// an empty shader where `-o` points. The log alone tells the test what the
+/// build decided to ask for.
+fn stub_qsb(dir: &Path, name: &str, help: &str) -> PathBuf {
+    let stub = dir.join(name);
+    std::fs::write(
+        stub.with_extension("help"),
+        format!("usage: qsb [options]\n{help}\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        &stub,
+        "#!/bin/sh\ndir=$(dirname \"$0\")\necho \"$@\" >> \"$dir/args.log\"\n\
+         for a in \"$@\"; do\n  if [ \"$a\" = \"--help\" ]; then cat \"$dir/qsb.help\"; exit 0; fi\n\
+         done\n\
+         while [ $# -gt 0 ]; do\n  if [ \"$1\" = \"-o\" ]; then shift; : > \"$1\"; fi\n  shift\ndone\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    stub
+}
+
+fn calls(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("args.log")).unwrap_or_default()
+}
+
+#[test]
+fn the_qt6_flag_is_only_passed_to_a_qsb_that_knows_it() {
+    // Qt 6.5 and later: the flag, as before.
+    let dir = temp_dir("qt6yes");
+    let src = write_scene(&dir, SCENE);
+    let qsb = stub_qsb(&dir, "qsb", "  --qt6  shorthand for the Qt 6 targets");
+    build_scene_with_qsb(&src, &dir.join("build"), 0, Some(&qsb)).expect("build");
+    let log = calls(&dir);
+    assert!(log.contains("--qt6"), "{log}");
+
+    // Qt 6.4: no flag, but the same targets named one by one.
+    let dir = temp_dir("qt6no");
+    let src = write_scene(&dir, SCENE);
+    let qsb = stub_qsb(
+        &dir,
+        "qsb",
+        "  --glsl <versions>  GLSL versions to generate",
+    );
+    build_scene_with_qsb(&src, &dir.join("build"), 0, Some(&qsb)).expect("build");
+    let log = calls(&dir);
+    assert!(!log.contains("--qt6"), "{log}");
+    assert!(log.contains("--glsl 100,120,150,440"), "{log}");
+}
+
 #[test]
 fn qsb_missing_is_actionable() {
     let dir = temp_dir("noqsb");
