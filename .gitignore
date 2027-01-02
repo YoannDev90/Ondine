@@ -27,3 +27,6 @@ editors/vscode/*.vsix
 editors/tree-sitter-ond/node_modules/
 editors/tree-sitter-ond/build/
 editors/tree-sitter-ond/*.so
+
+# local agent notes, kept out of the history
+.openhands/
