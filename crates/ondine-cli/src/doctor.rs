@@ -170,6 +170,23 @@ pub fn check_qml_module() -> Check {
     }
 }
 
+/// `qsb` compiles the shader, so `ondine build` and `ondine activate` need it
+/// before anything else can be missing.
+pub fn check_shader_tool() -> Check {
+    check_shader_tool_at(crate::build::find_qsb())
+}
+
+fn check_shader_tool_at(qsb: Option<PathBuf>) -> Check {
+    match qsb {
+        Some(path) => Check::ok("shader tool", path.display().to_string()),
+        None => Check::failed(
+            "shader tool",
+            "qsb is not on PATH nor in /usr/lib/qt6/bin",
+            "install qt6-shadertools, or point $QSB at the binary",
+        ),
+    }
+}
+
 pub fn check_kwin() -> Check {
     match crate::kwin::installed() {
         Some(path) => Check::ok("kwin script", path.display().to_string()),
@@ -303,6 +320,7 @@ pub fn run() -> Vec<Check> {
     vec![
         check_wallpaper(),
         check_qml_module(),
+        check_shader_tool(),
         check_renderer(),
         check_kwin(),
         check_scene(),
@@ -381,5 +399,16 @@ mod tests {
             "{shadowed:?}"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_missing_shader_tool_names_the_package_that_ships_it() {
+        let check = check_shader_tool_at(None);
+        assert!(!check.is_ok(), "no qsb is a failure");
+        let hint = check.hint.unwrap_or_default();
+        assert!(hint.contains("qt6-shadertools"), "{hint}");
+
+        let found = check_shader_tool_at(Some(PathBuf::from("/usr/lib/qt6/bin/qsb")));
+        assert!(found.is_ok(), "{found:?}");
     }
 }

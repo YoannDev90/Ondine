@@ -6,4 +6,5 @@ pub mod kwin;
 pub mod preview;
 pub mod scenes;
 pub mod signals;
+pub mod toolchain;
 pub mod update;

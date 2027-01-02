@@ -1,4 +1,3 @@
-use ondine_cli::preview::import_root;
 use std::path::Path;
 
 /// What the wallpaper host reads from disk, so a scene can be activated with one
@@ -8,8 +7,8 @@ pub const CURRENT_LINK: &str = "current";
 #[test]
 fn activate_publishes_the_scene_where_the_host_reads_it() {
     // One test, because activating depends on process-wide environment variables.
-    if import_root().is_none() {
-        eprintln!("skipping: qsb/qml toolchain missing");
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
         return;
     }
 

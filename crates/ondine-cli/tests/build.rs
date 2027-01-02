@@ -35,6 +35,11 @@ fn write_scene(dir: &Path, source: &str) -> PathBuf {
 
 #[test]
 fn builds_artifacts_with_hash_names() {
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
+        return;
+    }
+
     let dir = temp_dir("ok");
     let src = write_scene(&dir, SCENE);
     let out = dir.join("build");
@@ -126,6 +131,11 @@ fn no_partial_artifact_on_failure() {
 
 #[test]
 fn writes_stable_manifest_pointer() {
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
+        return;
+    }
+
     let dir = temp_dir("pointer");
     let src = write_scene(&dir, SCENE);
     let out = dir.join("build");
@@ -146,6 +156,11 @@ fn writes_stable_manifest_pointer() {
 
 #[test]
 fn failed_build_keeps_previous_pointer() {
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
+        return;
+    }
+
     let dir = temp_dir("pointerkeep");
     let src = write_scene(&dir, SCENE);
     let out = dir.join("build");

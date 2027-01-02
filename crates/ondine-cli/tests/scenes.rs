@@ -18,6 +18,11 @@ fn scratch(name: &str) -> PathBuf {
 
 #[test]
 fn the_selector_offers_exactly_what_was_built() {
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
+        return;
+    }
+
     let root = scratch("install");
     let options = InstallOptions {
         force: false,

@@ -1,4 +1,4 @@
-use ondine_cli::preview::{choose_qml, find_qml, import_root, qml_major, run_preview};
+use ondine_cli::preview::{choose_qml, find_qml, qml_major, run_preview};
 use std::path::{Path, PathBuf};
 
 const SCENE: &str = r##"
@@ -41,12 +41,12 @@ fn have_tool(name: &str) -> bool {
 }
 
 fn tooling_ready() -> bool {
-    if find_qml().is_none() {
-        eprintln!("skipping: no qml runtime");
+    if let Some(missing) = ondine_cli::toolchain::missing() {
+        eprintln!("skipping: {missing} is missing");
         return false;
     }
-    if import_root().is_none() {
-        eprintln!("skipping: no QML import root with org.ondine.bridge");
+    if find_qml().is_none() {
+        eprintln!("skipping: no qml runtime");
         return false;
     }
     if !have_tool("xvfb-run") {
