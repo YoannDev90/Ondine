@@ -51,6 +51,9 @@ jobs:
       # Rust crates, the QML bridge, the wallpaper package, the renderers, the
       # editor tooling: the same script a contributor runs locally.
       - name: Every suite
+        env:
+          QT_DEBUG_PLUGINS: '1'
+          QML_IMPORT_TRACE: '1'
         run: sh scripts/test-all.sh
 
   site:
