@@ -109,6 +109,11 @@ All three of these keys are required.
 | `palette` | a list of colours, `[ #aabbcc, #ddeeff, … ]`; every layer colour is a position in it |
 | `center` | `(x, y)` in `0..1` from the top left; the point the arcs bend around and the oceans light |
 
+`palette` may be followed by `follows <value>`, right after the closing bracket:
+the whole ramp then slides with a live value instead of standing where it was
+written. See §7.1. Without it the palette is fixed, which is what most scenes
+want.
+
 A scene needs **at least one layer**. A scene may have **at most one**
 `strands` family; every other layer may appear at most once each, and any
 combination of them is allowed.
@@ -435,6 +440,41 @@ Because a rule can watch a `let`, a scene can react to a *combination*: a
 threshold on `heat` fires when the machine is busy **and** loud, which no single
 signal can express.
 
+### 7.1 A palette that follows a value
+
+```ond
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #2a6f8f, #7fe3ff, #e9fbff ] follows mood
+  center: (0.5, 0.5)
+  stars as st { count: 260 }
+  surface as w { level: 0.30 }
+}
+
+let mood = 0.5 + 0.5 * (time.day - 0.5)
+```
+
+The value is read as a **position in the ramp**, and `0.5` is the palette as
+written. The whole ramp slides, so a harbour at noon and the same harbour at
+midnight are one scene and one `let`.
+
+| Rule | Detail |
+| --- | --- |
+| right after the list | `follows` belongs to the `palette` key, after its `]`; anywhere else it is not a key |
+| once | a scene writes it at most once |
+| any live expression | a signal (`follows cpu.load`), a `let` written after the block, arithmetic |
+| every layer | the layers that sample between two stops and the ones with a single baked colour both move |
+| no channel | it rides the frame as the fifth extra, so it costs none of the six |
+| `0.5` is identity | a scene that follows `0.5` renders exactly as if it did not follow |
+
+The slide is a triangle, not a wrap: `0` and `1` have moved the ramp half a turn
+in either direction, and past that it comes back. A wrap would put the last
+colour next to the first and show a seam whenever the author's ends differ. A
+value outside `0..1` is harmless — it just keeps sliding.
+
+`background` stays the hex the author wrote: it is not a position in the
+palette, so it does not move.
+
 ## 8. Rules
 
 ```ond
@@ -751,7 +791,9 @@ them at once instead of the first.
 | `radius must be linear in i for the analytic renderer` | `radius: 0.06 * i` or `i * i` |
 | `colour must be written palette[0..1]` | a literal colour in a layer |
 | `unknown signal or let 'x' (signals: …; lets: …)` | a rule names something that does not exist |
-| `unknown name 'x'` | a `let` uses a name that is not a signal or an earlier `let` |
+| `unknown name 'x'` | a `let`, or a `palette … follows`, uses a name that is not a signal or an earlier `let` |
+| `expected a value after 'follows'` | `follows` with nothing after it, or with a key on the next line instead of a value |
+| `unexpected 'follows' in the scene body` | `follows` anywhere but right after the palette's `]` |
 | `'x' is a signal, so it cannot be a let name` | `let cpu.load = …` |
 | `'x' is already bound` | a second `let` with the same name |
 | `every 30s > 0.5` | a threshold on a clock: `every` takes no threshold |

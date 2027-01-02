@@ -35,7 +35,10 @@ absent, and print the package that would provide them.
 
 `ondine preview` is the fast loop: it renders with synthetic signals instead of
 the machine, so a scene can be looked at in seconds without touching the
-wallpaper. `--to mp4` needs `ffmpeg`.
+wallpaper. The signals sweep rather than sit still, and so does the position of
+a palette that follows a value — it starts at `0.5`, the palette as written, and
+moves from there, because the preview drives the shader instead of running the
+rules. `--to mp4` needs `ffmpeg`.
 
 ## Files Ondine reads and writes
 

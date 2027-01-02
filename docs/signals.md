@@ -227,8 +227,9 @@ pulse (`focus.changed`, `audio.beat`) wants.
    installed?
 3. `ondined --print` — the six channel values as JSON, once per frame. A pulse
    that fires shows up as a spike in `energy`.
-4. `curl -s http://127.0.0.1:7676/state` — the same values plus the sky and the
-   field shapes, which is what the wallpaper itself reads.
+4. `curl -s http://127.0.0.1:7676/state` — the same values plus the sky, the
+   position of a following palette and the field shapes, which is what the
+   wallpaper itself reads.
 5. Check the edge: a rule fires when the value *crosses* the threshold. A
    threshold of `0.0` on a signal that is always `0` never fires, and a
    threshold above the signal's range never fires either.

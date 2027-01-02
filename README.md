@@ -348,7 +348,7 @@ Scene keys:
 | Key | Meaning |
 | --- | --- |
 | `background` | colour behind everything, `#rrggbb` |
-| `palette` | list of colours; scenes index it |
+| `palette` | list of colours; scenes index it. `follows <value>` slides the whole ramp with a live value |
 | `center` | `(x, y)` in 0..1, where the arcs bend |
 | `strands <n> as <alias> { ... }` | a family of `n` strokes |
 | `filaments as <alias> { ... }` | the thin flowing lines drawn behind the strokes |

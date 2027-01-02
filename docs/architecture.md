@@ -49,6 +49,7 @@ to know what a scene looks like:
 | `u_time` | `float` | the host, seconds since the scene started |
 | `u_chan0` … `u_chan5` | `float` | the daemon, one per channel, in `channel_order` |
 | `u_moon_phase`, `u_moon_height` | `float` | the daemon, the sky the shader reads |
+| `u_palette` | `float` | the daemon, where the palette sits; declared only by a scene whose palette follows a value |
 | `u_fronds`, `u_water` | `sampler2D` | the daemon, the two solved fields; declared only by a scene that has them |
 
 A layer that reads none of them draws the same picture forever, which is how a
@@ -127,12 +128,13 @@ A frame is little-endian:
 | Part | Size | Contents |
 | --- | --- | --- |
 | header | 16 B | magic `ONDI`, schema, channel count, monotonic time as `f64` |
-| values | 40 B | six channels and four extras, one `f32` each |
+| values | 44 B | six channels and five extras, one `f32` each |
 | shape | 8 B | four `u16`: nodes, stems, columns, rows |
 | fields | variable | the two fields, RGBA8, row-major; empty for most scenes |
 
-The four extras are the sky a scene can take live without spending a channel:
-moon phase, moon height, sun height, cloud.
+The five extras are what a scene can take live without spending a channel: the
+sky (moon phase, moon height, sun height, cloud) and where the palette sits,
+`0.5` when the scene's palette does not follow anything.
 
 Over the socket every connected client is sent each frame as-is, back to back:
 the frame carries its own sizes, so a reader takes one header, reads the count
@@ -149,15 +151,15 @@ exactly the same picture.
 | Job | How |
 | --- | --- |
 | read frames | a socket reader when `socketPath` answers, an HTTP poller otherwise |
-| decode | `Frame` in the bridge plugin turns bytes into the six channels and the sky (moon phase, moon height, sun height, cloud) |
+| decode | `Frame` in the bridge plugin turns bytes into the six channels, the sky (moon phase, moon height, sun height, cloud) and the palette position |
 | decode fields | each field becomes an `Image` (the bridge's `image://` provider) or an HTTP URL with a revision |
 | draw | one `ShaderEffect`, with the channels, the sky and the fields bound as uniforms |
 | report | `status` says `socket`, `http` or `none`, which is what the settings page shows |
 
 The field images are cache-busted by revision (`image://ondine/fronds?r=3083`, or
 `/fields/fronds.png?r=3083`), so a new field is a new URL and Qt reloads it. The
-host only assigns `u_fronds`/`u_water` to a scene that declares them, so a scene
-without a simulation logs nothing.
+host only assigns `u_fronds`/`u_water`/`u_palette` to a scene that declares them,
+so a scene without a simulation, or without a following palette, logs nothing.
 
 ## 5. Why it is built this way
 
