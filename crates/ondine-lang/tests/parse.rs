@@ -147,12 +147,60 @@ fn follows_does_not_swallow_the_key_below_it() {
 }
 "##;
     let error = parse(source).expect_err("follows with no value is refused");
-    assert_eq!(error.line, 4, "the error points at the key it swallowed");
+    assert_eq!(error.line, 3, "the error points at the keyword to fix");
+    assert_eq!(error.col, 33);
     assert!(
         error.message.contains("expected a value after 'follows'"),
         "the error should say what is missing: {}",
         error.message
     );
+}
+
+#[test]
+fn follows_does_not_swallow_a_layer_below_it() {
+    // A layer is a bare name followed by `as`, which the `:` guard alone would
+    // not catch: `stars` would become the value and `as` the next key.
+    let source = r##"scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows
+  stars as st { count: 40 }
+  center: (0.5, 0.5)
+}
+"##;
+    let error = parse(source).expect_err("follows with no value is refused");
+    assert_eq!((error.line, error.col), (3, 33));
+    assert!(
+        error.message.contains("expected a value after 'follows'"),
+        "the error should say what is missing: {}",
+        error.message
+    );
+}
+
+#[test]
+fn follows_does_not_swallow_a_family_below_it() {
+    let source = r##"scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows
+  strands 12 as s { radius: 1 }
+  center: (0.5, 0.5)
+}
+"##;
+    let error = parse(source).expect_err("follows with no value is refused");
+    assert_eq!((error.line, error.col), (3, 33));
+}
+
+#[test]
+fn follows_does_not_swallow_the_finish_block_below_it() {
+    let source = r##"scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows
+  finish { glow: 0.2 }
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+"##;
+    let error = parse(source).expect_err("follows with no value is refused");
+    assert_eq!((error.line, error.col), (3, 33));
 }
 
 #[test]
@@ -184,9 +232,8 @@ scene "harbour" {
 }
 "##;
     let error = parse(source).expect_err("two follows are refused");
-    assert!(
-        error.message.contains("follows"),
-        "the error should name follows: {}",
-        error.message
+    assert_eq!(
+        error.message, "the palette already follows a value",
+        "the error should say why the second one is refused"
     );
 }

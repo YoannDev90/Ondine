@@ -219,18 +219,54 @@ impl Parser {
                             }
                         }
                         if self.peek_ident() == Some("follows") {
+                            // Both errors below are about the keyword itself, so
+                            // they point at it rather than at whatever the parser
+                            // had reached by the time it gave up.
+                            let (line, col) = self.here();
                             if palette_follow.is_some() {
-                                return Err(self.error("the palette already follows a value"));
+                                return Err(Diagnostic::new(
+                                    line,
+                                    col,
+                                    "the palette already follows a value",
+                                ));
                             }
                             self.pos += 1;
-                            let value = self
-                                .parse_expr()
-                                .map_err(|_| self.error("expected a value after 'follows'"))?;
-                            // A key name parses as a bare name, so `follows` at
-                            // the end of a line would otherwise swallow the key
-                            // below it and fail much later.
-                            if matches!(self.peek().map(|s| &s.token), Some(Token::Punct(':'))) {
-                                return Err(self.error("expected a value after 'follows'"));
+                            let value = self.parse_expr().map_err(|_| {
+                                Diagnostic::new(line, col, "expected a value after 'follows'")
+                            })?;
+                            // A key name parses as a bare name, so `follows`
+                            // at the end of a line swallows the key below it
+                            // and fails much later, on a word that looks
+                            // innocent. Only another key or the end of the
+                            // block may follow a value, so anything else is
+                            // that swallow.
+                            match self.peek().map(|s| &s.token) {
+                                Some(Token::Ident(word)) if word == "follows" => {
+                                    return Err(Diagnostic::new(
+                                        line,
+                                        col,
+                                        "the palette already follows a value",
+                                    ))
+                                }
+                                Some(Token::Punct(':'))
+                                | Some(Token::Punct('{'))
+                                | Some(Token::Number(_))
+                                | Some(Token::Color(_))
+                                | Some(Token::Duration(_)) => {
+                                    return Err(Diagnostic::new(
+                                        line,
+                                        col,
+                                        "expected a value after 'follows'",
+                                    ))
+                                }
+                                Some(Token::Ident(word)) if word == "as" => {
+                                    return Err(Diagnostic::new(
+                                        line,
+                                        col,
+                                        "expected a value after 'follows'",
+                                    ))
+                                }
+                                _ => {}
                             }
                             palette_follow = Some(value);
                         }

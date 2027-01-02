@@ -792,7 +792,8 @@ them at once instead of the first.
 | `colour must be written palette[0..1]` | a literal colour in a layer |
 | `unknown signal or let 'x' (signals: …; lets: …)` | a rule names something that does not exist |
 | `unknown name 'x'` | a `let`, or a `palette … follows`, uses a name that is not a signal or an earlier `let` |
-| `expected a value after 'follows'` | `follows` with nothing after it, or with a key on the next line instead of a value |
+| `expected a value after 'follows'` | `follows` with nothing after it, or with a key, a layer or the `finish` block on the next line instead of a value |
+| `the palette already follows a value` | a second `follows` on the same palette, or a second `palette` key that follows one |
 | `unexpected 'follows' in the scene body` | `follows` anywhere but right after the palette's `]` |
 | `'x' is a signal, so it cannot be a let name` | `let cpu.load = …` |
 | `'x' is already bound` | a second `let` with the same name |
