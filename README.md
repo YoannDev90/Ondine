@@ -190,10 +190,11 @@ cmake -S . -B build-cpp && cmake --build build-cpp   # org.ondine.bridge QML mod
 ./scripts/test-all.sh                       # every suite
 ```
 
-CI runs that same script on Ubuntu 24.04 with Qt 6.4.2, after `cargo fmt --check`
-and `cargo clippy -- -D warnings` ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
-A suite that needs `qsb` or the QML module skips when they are absent and prints
-which package to install, so a machine without Qt still tests everything else.
+CI runs that same script in an Arch container with the Qt and Kirigami the
+package targets, after `cargo fmt --check` and `cargo clippy -- -D warnings`
+([.github/workflows/ci.yml](.github/workflows/ci.yml)). A suite that needs `qsb`,
+the QML module or Kirigami skips when they are absent and prints which package to
+install, so a machine without them still tests everything else.
 
 Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+, and Kirigami for
 the config page (`qml6-module-org-kde-kirigami` on Debian, `kirigami` on Arch). When a
