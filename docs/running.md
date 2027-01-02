@@ -11,6 +11,10 @@ The release build needs `qsb` (from `qt6-shader-tools`) to compile a scene,
 and Qt 6 with `QtQuick` to draw one. `ondine doctor` tells you which of them is
 missing and what to install.
 
+CI runs the same script on Ubuntu 24.04 with Qt 6.4.2, so a green
+`scripts/test-all.sh` here and a green build there mean the same thing. The tests
+that need Qt skip when it is absent, and print the package that would provide it.
+
 ## The commands
 
 | Command | What it does |

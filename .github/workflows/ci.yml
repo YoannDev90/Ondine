@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suites:
+    name: Every suite (Qt 6.4, Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ubuntu 24.04 ships Qt 6.4.2, the oldest version CMakeLists.txt accepts.
+      # qsb comes from qt6-shader-tools; the qml binary from the dev-tools
+      # package; the modules below are what Host.qml imports at render time.
+      - name: Install Qt 6, Xvfb and the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake g++ pkg-config \
+            qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+            qt6-shader-tools \
+            qml6-module-qtquick qml6-module-qtquick-window \
+            qml6-module-qtquick-templates qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtqml-workerscript \
+            libgl1-mesa-dev libosmesa6-dev \
+            xvfb dbus ffmpeg python3
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: tree-sitter, for the grammar corpus
+        run: sudo npm install --global tree-sitter-cli@0.25.10
+
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Lints
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Rust crates, the QML bridge, the wallpaper package, the renderers, the
+      # editor tooling: the same script a contributor runs locally.
+      - name: Every suite
+        run: sh scripts/test-all.sh
+
+  site:
+    name: Docs site builds
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build

@@ -1,5 +1,7 @@
 # Ondine
 
+[![CI](https://github.com/YoannDev90/Ondine/actions/workflows/ci.yml/badge.svg)](https://github.com/YoannDev90/Ondine/actions/workflows/ci.yml) [![docs](https://github.com/YoannDev90/Ondine/actions/workflows/pages.yml/badge.svg)](https://YoannDev90.github.io/Ondine/) [![licence](https://img.shields.io/github/license/YoannDev90/Ondine)](LICENSE)
+
 A scriptable, reactive wallpaper engine for KDE Plasma 6. You describe a scene in a small
 language, a daemon watches the machine, and the wallpaper moves with it. No video files: the
 wallpaper is generated live by a shader, so it reacts to signals instead of looping.
@@ -187,6 +189,11 @@ cargo build --release                       # ondine, ondined
 cmake -S . -B build-cpp && cmake --build build-cpp   # org.ondine.bridge QML module
 ./scripts/test-all.sh                       # every suite
 ```
+
+CI runs that same script on Ubuntu 24.04 with Qt 6.4.2, after `cargo fmt --check`
+and `cargo clippy -- -D warnings` ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+A suite that needs `qsb` or the QML module skips when they are absent and prints
+which package to install, so a machine without Qt still tests everything else.
 
 Requirements: Rust 1.80+, Qt 6.4+ with `qsb` (`qt6-shadertools`), CMake 3.21+, and Kirigami for
 the config page (`qml6-module-org-kde-kirigami` on Debian, `kirigami` on Arch). When a
