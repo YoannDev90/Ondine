@@ -127,6 +127,8 @@ pub struct Vm {
     spin_hz: f64,
     bpm: Option<f64>,
     last_beat_t: f64,
+    /// Where the palette sits this tick, `0.5` when the scene does not follow.
+    palette: f64,
 }
 
 impl Vm {
@@ -150,6 +152,7 @@ impl Vm {
             spin_hz: 0.05,
             bpm: None,
             last_beat_t: 0.0,
+            palette: 0.5,
         }
     }
 
@@ -177,6 +180,12 @@ impl Vm {
         self.phase
     }
 
+    /// Where the palette sits: `0.5` is the ramp as written, and a scene that
+    /// wrote `palette: […] follows <value>` slides it by the value it named.
+    pub fn palette(&self) -> f64 {
+        self.palette
+    }
+
     pub fn now(&self) -> f64 {
         self.now
     }
@@ -197,6 +206,11 @@ impl Vm {
             let value = evaluate(formula, signals, &lets);
             lets.push((name.clone(), value));
         }
+
+        self.palette = match &self.program.palette_follow {
+            Some(formula) => evaluate(formula, signals, &lets),
+            None => 0.5,
+        };
 
         for envelope in &mut self.envelopes {
             let live = envelope.live.clone();

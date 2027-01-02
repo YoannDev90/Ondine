@@ -173,3 +173,18 @@ fn a_palette_that_does_not_follow_bakes_every_colour() {
     let (_, golden) = build();
     assert!(!golden.glsl.contains("_POS"));
 }
+
+#[test]
+fn a_following_palette_declares_its_uniform_with_a_neutral_default() {
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    let generated = codegen(&scene, "deadbeefdeadbeef");
+    assert!(
+        generated
+            .layer_qml
+            .contains("property real u_palette: 0.5"),
+        "zero would be a full slide, so the default is the middle:\n{}",
+        generated.layer_qml
+    );
+    let (_, plain) = build();
+    assert!(!plain.layer_qml.contains("u_palette"));
+}

@@ -29,6 +29,7 @@ fn program(rules: Vec<CompiledRule>) -> Program {
     Program {
         lets: Vec::new(),
         rules,
+        palette_follow: None,
     }
 }
 
@@ -234,6 +235,7 @@ fn a_live_value_follows_the_signal_it_names() {
                 )),
             }],
         }],
+        palette_follow: None,
     };
     let mut vm = Vm::new(program);
     let mut signals = SignalValues::default();
@@ -256,6 +258,7 @@ fn every_fires_on_its_period_and_only_once_per_period() {
             trigger: Trigger::Every { period_s: 2.0 },
             actions: vec![pulse(0.5, 0.5, Ease::Linear)],
         }],
+        palette_follow: None,
     };
     let mut vm = Vm::new(program);
     let signals = SignalValues::default();
@@ -313,4 +316,34 @@ fn a_let_threshold_fires_on_its_own_edge() {
     vm.step(&signals(1.0, 0.0), 1.2);
     let again = vm.snapshot()[Channel::Energy.index()];
     assert!(again > 0.0, "a second edge fires again, energy={again}");
+}
+
+fn palette_program() -> Program {
+    let mut program = program(Vec::new());
+    program.lets.push((
+        "mood".to_string(),
+        ondine_lang::ir::Formula::Binary(
+            ondine_lang::ast::Op::Mul,
+            Box::new(ondine_lang::ir::Formula::Signal(SignalId::CpuLoad)),
+            Box::new(ondine_lang::ir::Formula::Lit(0.5)),
+        ),
+    ));
+    program.palette_follow = Some(ondine_lang::ir::Formula::Let("mood".to_string()));
+    program
+}
+
+#[test]
+fn a_following_palette_reads_its_value_every_tick() {
+    let mut vm = Vm::new(palette_program());
+    vm.step(&signals(0.8, 0.0), 0.0);
+    assert!((vm.palette() - 0.4).abs() < 1e-9);
+    vm.step(&signals(0.2, 0.0), 0.1);
+    assert!((vm.palette() - 0.1).abs() < 1e-9);
+}
+
+#[test]
+fn a_palette_with_nothing_to_follow_stays_in_the_middle() {
+    let mut vm = Vm::new(program(Vec::new()));
+    vm.step(&signals(1.0, 1.0), 0.0);
+    assert_eq!(vm.palette(), 0.5);
 }
