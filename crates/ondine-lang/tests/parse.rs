@@ -136,6 +136,26 @@ scene "harbour" {
 }
 
 #[test]
+fn follows_does_not_swallow_the_key_below_it() {
+    // `center` parses as a bare name, so without a guard the key would become
+    // the expression and the failure would surface at the end of the block.
+    let source = r##"scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+"##;
+    let error = parse(source).expect_err("follows with no value is refused");
+    assert_eq!(error.line, 4, "the error points at the key it swallowed");
+    assert!(
+        error.message.contains("expected a value after 'follows'"),
+        "the error should say what is missing: {}",
+        error.message
+    );
+}
+
+#[test]
 fn follows_only_belongs_to_the_palette() {
     let source = r##"
 scene "harbour" {

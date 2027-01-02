@@ -223,9 +223,15 @@ impl Parser {
                                 return Err(self.error("the palette already follows a value"));
                             }
                             self.pos += 1;
-                            let value = self.parse_expr().map_err(|_| {
-                                self.error("expected a value after 'follows'")
-                            })?;
+                            let value = self
+                                .parse_expr()
+                                .map_err(|_| self.error("expected a value after 'follows'"))?;
+                            // A key name parses as a bare name, so `follows` at
+                            // the end of a line would otherwise swallow the key
+                            // below it and fail much later.
+                            if matches!(self.peek().map(|s| &s.token), Some(Token::Punct(':'))) {
+                                return Err(self.error("expected a value after 'follows'"));
+                            }
                             palette_follow = Some(value);
                         }
                     }
