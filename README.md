@@ -54,14 +54,30 @@ on pointer.speed > 0.25 { f.pulse(0.35, over: 1.2s) } // and shiver when you mov
 
 ## The pipeline
 
-```
-scene.ond ──ondine build──▶ GLSL + qsb + manifest.json ──┐
-                                                         ▼
-/proc, /sys, cava, KWin, clock ──ondined──▶ rules ──▶ 6 channels ──▶ Unix socket frames
-                                                         │
-                                          org.ondine.bridge (Qt QML module)
-                                                         │
-                                    Host.qml ──▶ ShaderEffect ──▶ the desktop
+```mermaid
+flowchart LR
+    scene["scene.ond"] -->|ondine build| shader["shader.frag + scene.qsb"]
+    scene -->|ondine build| manifest["manifest.json"]
+
+    subgraph daemon["ondined, one tick at a time"]
+        sources["/proc, /sys, cava, KWin, clock, weather"]
+        signals["ondine-signals<br/>42 values, 0..1"]
+        rules["ondine-vm<br/>triggers, envelopes"]
+        physics["ondine-physics<br/>frond + surface"]
+        frame["one frame<br/>6 channels, sky, 2 fields"]
+        sources --> signals
+        signals --> rules
+        signals --> physics
+        rules --> frame
+        physics --> frame
+    end
+
+    frame -->|unix socket or HTTP| bridge["org.ondine.bridge<br/>Qt QML module"]
+    shader --> host
+    manifest --> host
+    bridge --> host["Host.qml"]
+    host --> effect["ShaderEffect"]
+    effect --> screen["the desktop"]
 ```
 
 `ondine` compiles, `ondined` samples and runs the rules, the wallpaper package draws. The three
