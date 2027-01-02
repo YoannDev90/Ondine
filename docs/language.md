@@ -777,8 +777,30 @@ pointer, `work` only to the machine, `focus` only to the pointer and the window,
 
 ## 10. Errors and what they mean
 
-Every message is `<file>:<line>:<col>: <what>`, and `ondine check` prints all of
-them at once instead of the first.
+Every message starts with `<file>:<line>:<col>: <what>`, so an editor or a CI
+log has somewhere to jump. Under it comes the line itself, a caret on the word
+the message is about, and a `help:` line saying what to write instead:
+
+```text
+broken.ond:7:5: unknown stars parameter 'brighness'
+7 |     brighness: 0.8
+  |     ^^^^^^^^^
+  = help: did you mean 'brightness'?
+broken.ond:12:4: unknown signal or let 'cpy.load'
+12 | on cpy.load > 0.5 { st.puls(0.4) }
+   |    ^^^^^^^^
+   = help: did you mean 'cpu.load'?
+broken.ond: 2 problems
+```
+
+`ondine check` reports every problem it can find in one run, not the first one,
+and the last line counts them. A scene that does not parse is the exception:
+the parser stops at the first broken line, because it cannot know what the rest
+of the file meant.
+
+`ondine check --json` prints the same diagnostics as a JSON array of
+`{file, line, col, len, message, help}` objects, for a tool that would rather
+not read prose.
 
 | Message | Cause |
 | --- | --- |
@@ -786,11 +808,11 @@ them at once instead of the first.
 | `scene needs a center` | the block has no `center` |
 | `a scene needs at least one layer` | the block holds only keys |
 | `a scene takes at most one strands family, found 2` | two `strands` blocks |
-| `unknown filaments parameter 'x' (expected one of …)` | a typo; the list is the fix |
+| `unknown filaments parameter 'x'` | a typo; the help offers the closest name |
 | `family 's' is missing 'sweep'` | a required family parameter is absent |
 | `radius must be linear in i for the analytic renderer` | `radius: 0.06 * i` or `i * i` |
 | `colour must be written palette[0..1]` | a literal colour in a layer |
-| `unknown signal or let 'x' (signals: …; lets: …)` | a rule names something that does not exist |
+| `unknown signal or let 'x'` | a rule names something that does not exist; the help offers the closest signal or names the lets in scope |
 | `unknown name 'x'` | a `let`, or a `palette … follows`, uses a name that is not a signal or an earlier `let` |
 | `expected a value after 'follows'` | `follows` with nothing after it, or with a key, a layer or the `finish` block on the next line instead of a value |
 | `the palette already follows a value` | a second `follows` on the same palette, or a second `palette` key that follows one |
@@ -798,6 +820,11 @@ them at once instead of the first.
 | `'x' is a signal, so it cannot be a let name` | `let cpu.load = …` |
 | `'x' is already bound` | a second `let` with the same name |
 | `every 30s > 0.5` | a threshold on a clock: `every` takes no threshold |
+| `unknown channel 'x'` | an action that is not `pulse`, `tighten`, `glow`, `tint`, `lean`, `hold` or `release` |
+| `unknown layer 'x'` | an action names an alias the scene does not have |
+| `unknown function 'x'` | a call in an expression that is not `noise`, `random`, `clamp`, `lerp`, `smoothstep` or `vec2` |
+| `unknown easing 'x'` | `ease:` names an easing that does not exist |
+| `a rule goes after the scene block, not inside it` | `on` or `every` written inside the `{ … }` |
 | `finish bloom must be between 0 and 1` | a finish term out of range |
 | `tile must be between 1 and 8 repeats` | a fold out of range |
 | `this parameter must be constant (it varies with i)` | `i` in a parameter that cannot vary |

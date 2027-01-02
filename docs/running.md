@@ -20,7 +20,7 @@ absent, and print the package that would provide them.
 
 | Command | What it does |
 | --- | --- |
-| `ondine check <scene>` | parse and check, print every diagnostic, build nothing |
+| `ondine check <scene> [--json]` | parse and check, print every diagnostic with a caret and a help line, build nothing; `--json` for tools |
 | `ondine glsl <scene>` | print the fragment shader the scene compiles to |
 | `ondine build <scene> [--out dir] [--generation n]` | compile into `shader.frag`, `scene.qsb` and `manifest.json` |
 | `ondine activate <scene> [--name n] [--no-preview]` | build into the data dir and make it the current wallpaper |

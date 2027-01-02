@@ -4,6 +4,7 @@ pub mod combine;
 pub mod doctor;
 pub mod kwin;
 pub mod preview;
+pub mod report;
 pub mod scenes;
 pub mod signals;
 pub mod toolchain;

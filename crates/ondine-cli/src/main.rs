@@ -1,11 +1,12 @@
 use clap::{Parser, Subcommand};
 use ondine_cli::activate::activate;
-use ondine_cli::build::build_scene;
+use ondine_cli::build::{build_scene, BuildError};
 use ondine_cli::combine::{
     catalogue, catalogue_json, catalogue_table, combine, recipes, CombineOptions,
 };
 use ondine_cli::kwin::install as install_kwin;
 use ondine_cli::preview::run_preview;
+use ondine_cli::report;
 use ondine_cli::signals::{run as run_signals, SignalsOptions};
 use ondine_lang::{check, parse};
 use std::path::PathBuf;
@@ -41,7 +42,12 @@ enum ScenesAction {
 #[allow(clippy::large_enum_variant)]
 enum Command {
     /// Parse and check a scene without building it
-    Check { scene: PathBuf },
+    Check {
+        scene: PathBuf,
+        /// Print the diagnostics as JSON, one object per problem
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the fragment shader a scene compiles to, without qsb
     Glsl {
         scene: PathBuf,
@@ -220,16 +226,14 @@ fn main() -> ExitCode {
             let parsed = match parse(&source) {
                 Ok(parsed) => parsed,
                 Err(error) => {
-                    eprintln!("{}:{error}", scene.display());
+                    report::print(&scene, &source, &[error]);
                     return ExitCode::FAILURE;
                 }
             };
             let checked = match check(&parsed) {
                 Ok(checked) => checked,
                 Err(errors) => {
-                    for error in errors {
-                        eprintln!("{}:{error}", scene.display());
-                    }
+                    report::print(&scene, &source, &errors);
                     return ExitCode::FAILURE;
                 }
             };
@@ -246,7 +250,7 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        Command::Check { scene } => {
+        Command::Check { scene, json } => {
             let source = match std::fs::read_to_string(&scene) {
                 Ok(source) => source,
                 Err(error) => {
@@ -254,24 +258,23 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let parsed = match parse(&source) {
-                Ok(parsed) => parsed,
-                Err(error) => {
-                    eprintln!("{}:{error}", scene.display());
-                    return ExitCode::FAILURE;
-                }
+            // A scene that does not parse has one problem worth reporting: the
+            // parser cannot know what the rest of the file meant.
+            let errors = match parse(&source) {
+                Ok(parsed) => check(&parsed).err().unwrap_or_default(),
+                Err(error) => vec![error],
             };
-            match check(&parsed) {
-                Ok(_) => {
-                    println!("{}: ok", scene.display());
-                    ExitCode::SUCCESS
-                }
-                Err(errors) => {
-                    for error in errors {
-                        eprintln!("{}:{error}", scene.display());
-                    }
-                    ExitCode::FAILURE
-                }
+            if json {
+                println!("{}", report::json(&scene, &errors));
+            } else if errors.is_empty() {
+                println!("{}: ok", scene.display());
+            } else {
+                report::print(&scene, &source, &errors);
+            }
+            if errors.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
             }
         }
         Command::Build {
@@ -291,6 +294,11 @@ fn main() -> ExitCode {
                     println!("{}", artifacts.layer_qml.display());
                     println!("{}", artifacts.manifest_json.display());
                     ExitCode::SUCCESS
+                }
+                Err(BuildError::Lang(errors)) => {
+                    let source = std::fs::read_to_string(&scene).unwrap_or_default();
+                    report::print(&scene, &source, &errors);
+                    ExitCode::FAILURE
                 }
                 Err(error) => {
                     eprintln!("{}: {error}", scene.display());
