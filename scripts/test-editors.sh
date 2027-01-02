@@ -20,8 +20,10 @@ for rel in (
 print("editor manifests: json ok")
 PY
 
-# Zed extensions cannot include files from outside their own directory.
+# Zed extensions cannot include files from outside their own directory, and
+# `vsce` reads the licence next to package.json: both are copies to keep honest.
 cmp "$TS/queries/highlights.scm" "$ROOT/editors/zed/languages/ond/highlights.scm"
+cmp "$ROOT/LICENSE" "$ROOT/editors/vscode/LICENSE"
 
 if ! command -v tree-sitter > /dev/null 2>&1; then
     echo "tree-sitter not installed: skipping the grammar tests"

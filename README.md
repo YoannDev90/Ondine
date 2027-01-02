@@ -818,3 +818,8 @@ recipes only speak in palettes and moods.
   simulates something looks the same whichever way the host reaches the daemon.
 - The sea is drawn as crests on a plane, not as a simulated surface: it reads as water at night and
   in long exposure, and less so at noon.
+
+## Licence
+
+MIT. The text is in [LICENSE](LICENSE): use it, change it, sell it, keep the copyright line.
+Everything under `crates/`, `qml/`, `src/`, `plasma/`, `editors/` and `scripts/` is covered by it.
