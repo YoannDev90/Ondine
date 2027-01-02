@@ -51,6 +51,11 @@ Item {
                     Qt.exit(1);
                     return;
                 }
+                if (Math.abs(bridge.palette - 0.5) > 1e-6) {
+                    console.log("BRIDGE_FAIL palette " + bridge.palette);
+                    Qt.exit(1);
+                    return;
+                }
                 if (waterField.sourceSize.width !== 96 || waterField.sourceSize.height !== 54) {
                     console.log("BRIDGE_FAIL water " + waterField.sourceSize.width
                                 + "x" + waterField.sourceSize.height);
@@ -58,6 +63,7 @@ Item {
                     return;
                 }
                 console.log("BRIDGE_OK energy=" + bridge.energy.toFixed(2) + " time=" + bridge.frameTime.toFixed(2)
+                            + " palette=" + bridge.palette.toFixed(2)
                             + " fields=" + bridge.fieldRevision
                             + " fronds=" + frondField.sourceSize.width + "x" + frondField.sourceSize.height
                             + " water=" + waterField.sourceSize.width + "x" + waterField.sourceSize.height);

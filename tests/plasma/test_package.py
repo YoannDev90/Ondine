@@ -144,6 +144,15 @@ def test_activate_publishes_where_defaults_look():
         assert (scene_dir / manifest["layers"][0]["shader"]).is_file()
 
 
+def test_host_binds_the_palette_only_when_the_layer_declares_it():
+    text = HOST.read_text(encoding="utf-8")
+    assert "property real paletteShift: 0.5" in text, "the neutral default is the middle"
+    assert 'if ("u_palette" in item)' in text, "a layer without the uniform must not be written"
+    assert "sky.palette === undefined ? 0.5 : sky.palette" in text, (
+        "a real zero is not a missing reading"
+    )
+
+
 def main() -> int:
     failures = 0
     for name, function in sorted(globals().items()):

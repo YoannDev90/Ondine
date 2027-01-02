@@ -52,6 +52,7 @@ class OndineBridge : public QObject {
     Q_PROPERTY(double moonHeight READ moonHeight NOTIFY channelsChanged)
     Q_PROPERTY(double sunHeight READ sunHeight NOTIFY channelsChanged)
     Q_PROPERTY(double cloud READ cloud NOTIFY channelsChanged)
+    Q_PROPERTY(double palette READ palette NOTIFY channelsChanged)
     Q_PROPERTY(bool hasFields READ hasFields NOTIFY fieldsChanged)
     Q_PROPERTY(int fieldRevision READ fieldRevision NOTIFY fieldsChanged)
 
@@ -76,6 +77,7 @@ public:
     double moonHeight() const { return m_extras[1]; }
     double sunHeight() const { return m_extras[2]; }
     double cloud() const { return m_extras[3]; }
+    double palette() const { return m_extras[4]; }
     bool hasFields() const { return !m_fronds.isNull() || !m_water.isNull(); }
     int fieldRevision() const { return m_fieldRevision; }
 
@@ -105,7 +107,7 @@ private:
     QString m_status;
     double m_time = 0.0;
     double m_channels[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-    double m_extras[4] = {0.0, 0.0, 0.0, 0.0};
+    double m_extras[5] = {0.0, 0.0, 0.0, 0.0, 0.5};
     QImage m_fronds;
     QImage m_water;
     OndineFieldStore *m_fields = nullptr;

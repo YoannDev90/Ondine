@@ -62,6 +62,9 @@ Item {
     property real moonHeight: 0
     property real sunHeight: 0
     property real cloud: 0
+    // Where the palette sits. 0.5 is the ramp as written; a scene that wrote
+    // `palette: […] follows <value>` slides it with this.
+    property real paletteShift: 0.5
 
     QtObject {
         id: internal
@@ -208,7 +211,8 @@ Item {
                                internal.bridge.phase, internal.bridge.spread,
                                internal.bridge.tint, internal.bridge.glow);
             root.applySky(internal.bridge.moonPhase, internal.bridge.moonHeight,
-                          internal.bridge.sunHeight, internal.bridge.cloud);
+                          internal.bridge.sunHeight, internal.bridge.cloud,
+                          internal.bridge.palette);
             internal.status = "bridge";
             return;
         }
@@ -226,11 +230,12 @@ Item {
         root.glow = f;
     }
 
-    function applySky(a, b, c, d) {
+    function applySky(a, b, c, d, e) {
         root.moonPhase = a;
         root.moonHeight = b;
         root.sunHeight = c;
         root.cloud = d;
+        root.paletteShift = e;
     }
 
     function stateUrl() {
@@ -269,8 +274,11 @@ Item {
                                channels.phase || 0, channels.spread || 0,
                                channels.tint || 0, channels.glow || 0);
             const sky = state.sky || {};
+            // An older daemon has no palette reading, and `|| 0.5` would be
+            // wrong the other way: a real 0 is falsy and would read as neutral.
             root.applySky(sky.moon_phase || 0, sky.moon_height || 0,
-                          sky.sun_height || 0, sky.cloud || 0);
+                          sky.sun_height || 0, sky.cloud || 0,
+                          sky.palette === undefined ? 0.5 : sky.palette);
             const fields = state.fields || null;
             internal.httpRevision = fields !== null ? (fields.revision || 0) : 0;
             internal.httpFronds = fields !== null && fields.fronds ? fields.fronds.width : 0;
@@ -314,6 +322,11 @@ Item {
         item.u_time = Qt.binding(function () { return root.time; });
         item.u_moon_phase = Qt.binding(function () { return root.moonPhase; });
         item.u_moon_height = Qt.binding(function () { return root.moonHeight; });
+        // Only a scene whose palette follows a value declares the property, and
+        // writing to one it does not have logs an error on every load.
+        if ("u_palette" in item) {
+            item.u_palette = Qt.binding(function () { return root.paletteShift; });
+        }
         // A scene that simulates nothing declares neither sampler, and asking
         // for a property it does not have would log an error on every load.
         if ("u_fronds" in item) {

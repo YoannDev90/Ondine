@@ -7,9 +7,9 @@
 
 namespace {
 constexpr quint32 kMagic = 0x49444e4f; // "ONDI", little-endian
-constexpr quint16 kSchema = 3;
+constexpr quint16 kSchema = 4;
 constexpr quint16 kChannels = 6;
-constexpr quint16 kExtras = 4;
+constexpr quint16 kExtras = 5;
 constexpr int kHeaderLen = 16;
 constexpr int kValuesLen = (kChannels + kExtras) * 4;
 constexpr int kShapeLen = 8;

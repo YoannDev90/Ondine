@@ -72,6 +72,10 @@ Item {
         host.phase = 0.6 * Math.sin(t * 0.7);
         host.spread = 0.5 + 0.5 * Math.sin(t * 1.3);
         host.reach = 0.5 + 0.5 * Math.cos(t * 0.9);
+        // A following palette would otherwise stay where it was written in
+        // every frame: the preview drives the shader, it does not run the VM.
+        // The sweep starts at 0.5, so frame 0 is the palette as authored.
+        host.paletteShift = 0.5 + 0.4 * Math.sin(t * 0.9);
     }
 
     function capture() {
