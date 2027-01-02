@@ -39,7 +39,7 @@ The Plasma wallpaper follows whatever `ondine activate` published last:
 | [signals.md](signals.md) | the 42 signals: range, source, how often they move, what they need to work, and recipes that use them |
 | [running.md](running.md) | commands, configuration files, transports, the HTTP API, the Plasma package, troubleshooting |
 | [architecture.md](architecture.md) | how a scene becomes pixels: compiler, codegen, the daemon, the two solved fields, the wire format |
-| [gallery/README.md](gallery/README.md) | one render per preset scene, the reference artwork, and the notes behind both |
+| [gallery/README.md](gallery/README.md) | one render per preset scene, each file named after its scene |
 
 ## The five words the rest of the docs use
 

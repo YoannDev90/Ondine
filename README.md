@@ -9,10 +9,10 @@ looping clip: every frame is computed at your resolution, and the wallpaper reac
 machine is actually doing.
 
 <p>
-<img src="docs/gallery/cachy-render.png" width="720" alt="the cachy preset: a half-disc of mint arcs, blue lines ending in dots, contour lines behind">
+<img src="docs/gallery/presets/cachy.png" width="480" alt="the cachy preset: a half-disc of mint arcs, blue lines ending in dots, contour lines behind">
 </p>
 
-One frame of the `cachy` preset, rendered by Ondine itself. Fifty-four more presets are in the
+The `cachy` preset, rendered by Ondine itself — one of the fifty-four in the
 [gallery](docs/gallery/README.md).
 
 ```ond

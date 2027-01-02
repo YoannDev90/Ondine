@@ -1,16 +1,12 @@
 # Gallery
 
-Every picture here comes out of Ondine itself, not out of a paint program:
-`ondine preview --frames 1 --size 1920x1080` on a scene, and nothing else. They
-are the quickest way to see what the language draws before you install anything.
+One frame of each of the 54 preset scenes `ondine combine` can write, at 480x270: bars, line
+fields, skies, water, smoke, crystals, oceans, auroras, moons, precipitation, ridges and bolts.
+Every file is named after its scene, so `presets/caustic.png` is `ondine combine --recipe
+caustic`.
 
-- [`cachy-render.png`](cachy-render.png) — the single render of the `cachy` preset, the
-  reference artwork the whole engine was built around; [what it is](cachy-notes.md).
-- [`presets/`](presets/) — one frame of each of the 54 preset scenes `ondine combine` can
-  write, at 480x270: bars, line fields, skies, water, smoke, crystals, oceans, auroras, moons,
-  precipitation, ridges and bolts.
-- [What the two water layers needed](water-notes.md) before the rings stopped reading as a
-  target.
+Nothing here is a screenshot: `ondine scenes install` renders each thumbnail from the scene
+itself, so what you see is what the shader draws.
 
 <p>
 <img src="presets/ashfall.png" width="160" alt="ashfall"> <img src="presets/bloom.png" width="160" alt="bloom"> <img src="presets/cachy.png" width="160" alt="cachy"> <img src="presets/caustic.png" width="160" alt="caustic"> <img src="presets/circuit.png" width="160" alt="circuit"> <img src="presets/deluge.png" width="160" alt="deluge"> <img src="presets/desert.png" width="160" alt="desert"> <img src="presets/droplet.png" width="160" alt="droplet">
