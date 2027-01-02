@@ -1275,9 +1275,7 @@ fn main_function(scene: &CheckedScene) -> String {
 
     out.push_str("void main() {\n");
     for prefix in follows_then(scene) {
-        out.push_str(&format!(
-            "    {prefix}_COLOR = paletteAt({prefix}_POS);\n"
-        ));
+        out.push_str(&format!("    {prefix}_COLOR = paletteAt({prefix}_POS);\n"));
     }
     out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
     // The folds feed every layer the same frame, so the picture repeats as one
@@ -1413,7 +1411,9 @@ fn follows_then(scene: &CheckedScene) -> Vec<&'static str> {
 
 fn ink_line(prefix: &str, ink: &Ink, follows: bool) -> String {
     match (ink.pos, follows) {
-        (Some(pos), true) => format!("const float {prefix}_POS = {pos:.6};\nvec4 {prefix}_COLOR;\n"),
+        (Some(pos), true) => {
+            format!("const float {prefix}_POS = {pos:.6};\nvec4 {prefix}_COLOR;\n")
+        }
         _ => format!("const vec4 {prefix}_COLOR = {};\n", vec4(ink.rgba)),
     }
 }

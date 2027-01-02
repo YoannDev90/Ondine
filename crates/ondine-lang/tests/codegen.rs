@@ -139,7 +139,10 @@ fn a_following_palette_looks_its_colours_up_each_frame() {
     let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
     let generated = codegen(&scene, "deadbeefdeadbeef");
     let glsl = &generated.glsl;
-    assert!(glsl.contains("    float u_palette;"), "the block carries it");
+    assert!(
+        glsl.contains("    float u_palette;"),
+        "the block carries it"
+    );
     assert!(glsl.contains("float tri(float x)"));
     assert!(glsl.contains("    t = tri(t + ubuf.u_palette - 0.5);"));
     assert!(glsl.contains("const float STAR_POS = 0.500000;"));
@@ -179,9 +182,7 @@ fn a_following_palette_declares_its_uniform_with_a_neutral_default() {
     let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
     let generated = codegen(&scene, "deadbeefdeadbeef");
     assert!(
-        generated
-            .layer_qml
-            .contains("property real u_palette: 0.5"),
+        generated.layer_qml.contains("property real u_palette: 0.5"),
         "zero would be a full slide, so the default is the middle:\n{}",
         generated.layer_qml
     );
