@@ -12,4 +12,5 @@ cargo build --quiet --manifest-path "$ROOT/Cargo.toml" -p ondine-cli
 python3 "$ROOT/tests/render/test_not_blank.py" "$OUT"
 python3 "$ROOT/tests/render/test_filaments.py"
 python3 "$ROOT/tests/render/test_stars.py"
+python3 "$ROOT/tests/render/test_palette.py"
 python3 "$ROOT/tests/render/test_frozen.py"
