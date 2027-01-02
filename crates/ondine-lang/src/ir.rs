@@ -477,12 +477,38 @@ pub struct CompiledRule {
     pub actions: Vec<CompiledAction>,
 }
 
+/// A layer's colour: where it sits in the palette, and the colour that
+/// position held when the scene was built. A layer that names no colour keeps a
+/// fixed one, which is why the position is optional: only a sampled colour can
+/// move when the palette follows a value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ink {
+    pub pos: Option<f64>,
+    pub rgba: Rgba,
+}
+
+impl Ink {
+    pub fn fixed(rgba: Rgba) -> Self {
+        Self { pos: None, rgba }
+    }
+
+    pub fn sampled(pos: f64, rgba: Rgba) -> Self {
+        Self {
+            pos: Some(pos),
+            rgba,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Program {
     /// `let` bindings, already in the order they were written: a binding may
     /// only name an earlier one, so one pass evaluates the lot.
     pub lets: Vec<(String, Formula)>,
     pub rules: Vec<CompiledRule>,
+    /// The live value the palette slides with, when the scene wrote
+    /// `palette: […] follows <value>`.
+    pub palette_follow: Option<Formula>,
 }
 
 impl Program {
@@ -523,7 +549,7 @@ pub struct FilamentTable {
     /// Half thickness of a line, in level-set units.
     pub width: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// Density of the specks scattered over the layer, 0 disables them.
     pub dust: f64,
 }
@@ -537,7 +563,7 @@ impl Default for FilamentTable {
             drift: 0.02,
             width: 0.02,
             opacity: 0.5,
-            color: Rgba::new(0.5, 0.85, 0.75, 1.0),
+            color: Ink::fixed(Rgba::new(0.5, 0.85, 0.75, 1.0)),
             dust: 0.35,
         }
     }
@@ -552,7 +578,7 @@ pub struct StarTable {
     pub brightness: f64,
     /// Depth of the blink, 0 freezes the sky.
     pub twinkle: f64,
-    pub color: Rgba,
+    pub color: Ink,
 }
 
 impl Default for StarTable {
@@ -562,7 +588,7 @@ impl Default for StarTable {
             size: 1.4,
             brightness: 0.6,
             twinkle: 0.5,
-            color: Rgba::new(0.88, 1.0, 0.96, 1.0),
+            color: Ink::fixed(Rgba::new(0.88, 1.0, 0.96, 1.0)),
         }
     }
 }
@@ -582,7 +608,7 @@ pub struct RippleTable {
     /// Half thickness of a front, in ring units.
     pub width: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// Light in the water itself, under the fronts.
     pub body: f64,
     /// How much the surface bends the fronts, so they wobble as they travel.
@@ -598,7 +624,7 @@ impl Default for RippleTable {
             decay: 1.2,
             width: 0.05,
             opacity: 0.50,
-            color: Rgba::new(0.6, 0.9, 1.0, 1.0),
+            color: Ink::fixed(Rgba::new(0.6, 0.9, 1.0, 1.0)),
             body: 0.20,
             refract: 0.35,
         }
@@ -621,7 +647,7 @@ pub struct CausticTable {
     /// Thickness of a bright curve, in pixels of its own gradient.
     pub sharpness: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// Fill light between the bright lines, the pool floor.
     pub body: f64,
 }
@@ -635,7 +661,7 @@ impl Default for CausticTable {
             refract: 0.85,
             sharpness: 2.0,
             opacity: 0.55,
-            color: Rgba::new(0.55, 0.95, 0.95, 1.0),
+            color: Ink::fixed(Rgba::new(0.55, 0.95, 0.95, 1.0)),
             body: 0.25,
         }
     }
@@ -656,7 +682,7 @@ pub struct SmokeTable {
     /// How much of the frame the plume covers, 0..1.
     pub density: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// How strongly the volume veils what is behind it.
     pub body: f64,
 }
@@ -670,7 +696,7 @@ impl Default for SmokeTable {
             softness: 0.28,
             density: 0.46,
             opacity: 0.55,
-            color: Rgba::new(0.78, 0.86, 0.95, 1.0),
+            color: Ink::fixed(Rgba::new(0.78, 0.86, 0.95, 1.0)),
             body: 0.55,
         }
     }
@@ -688,7 +714,7 @@ pub struct CrystalTable {
     /// Difference in brightness between neighbouring facets.
     pub facet: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// How much the facets fill, rather than only their edges.
     pub body: f64,
 }
@@ -701,7 +727,7 @@ impl Default for CrystalTable {
             edge: 0.02,
             facet: 0.45,
             opacity: 0.6,
-            color: Rgba::new(0.75, 0.9, 1.0, 1.0),
+            color: Ink::fixed(Rgba::new(0.75, 0.9, 1.0, 1.0)),
             body: 0.35,
         }
     }
@@ -722,7 +748,7 @@ pub struct OceanTable {
     /// How much distance washes the sea out.
     pub haze: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// Light in the water, deeper than the crests.
     pub body: f64,
 }
@@ -736,7 +762,7 @@ impl Default for OceanTable {
             glitter: 0.65,
             haze: 0.45,
             opacity: 0.9,
-            color: Rgba::new(0.16, 0.34, 0.42, 1.0),
+            color: Ink::fixed(Rgba::new(0.16, 0.34, 0.42, 1.0)),
             body: 0.35,
         }
     }
@@ -758,7 +784,7 @@ pub struct AuroraTable {
     /// Gap between two ribbons.
     pub gap: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// Colour held low in the curtain, where the light is older.
     pub body: f64,
 }
@@ -773,7 +799,7 @@ impl Default for AuroraTable {
             top: 0.10,
             gap: 0.12,
             opacity: 0.70,
-            color: Rgba::new(0.42, 1.0, 0.72, 1.0),
+            color: Ink::fixed(Rgba::new(0.42, 1.0, 0.72, 1.0)),
             body: 0.45,
         }
     }
@@ -799,7 +825,7 @@ pub struct MoonTable {
     /// Reach of the halo around the disc, 0 leaves the sky alone.
     pub halo: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
 }
 
 impl Default for MoonTable {
@@ -813,7 +839,7 @@ impl Default for MoonTable {
             live_y: false,
             halo: 0.45,
             opacity: 0.95,
-            color: Rgba::new(0.94, 0.96, 0.99, 1.0),
+            color: Ink::fixed(Rgba::new(0.94, 0.96, 0.99, 1.0)),
         }
     }
 }
@@ -842,7 +868,7 @@ pub struct FrondTable {
     /// still.
     pub motion: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
 }
 
 impl Default for FrondTable {
@@ -857,7 +883,7 @@ impl Default for FrondTable {
             anchor: 0.04,
             motion: 1.0,
             opacity: 1.0,
-            color: Rgba::new(0.36, 0.48, 0.30, 1.0),
+            color: Ink::fixed(Rgba::new(0.36, 0.48, 0.30, 1.0)),
         }
     }
 }
@@ -877,7 +903,7 @@ pub struct SurfaceTable {
     /// How much of the sky above is reflected in the water.
     pub reflection: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
 }
 
 impl Default for SurfaceTable {
@@ -889,7 +915,7 @@ impl Default for SurfaceTable {
             crest: 0.55,
             reflection: 0.45,
             opacity: 0.92,
-            color: Rgba::new(0.05, 0.12, 0.20, 1.0),
+            color: Ink::fixed(Rgba::new(0.05, 0.12, 0.20, 1.0)),
         }
     }
 }
@@ -908,7 +934,7 @@ pub struct PrecipTable {
     /// Length of the streak, in cell units; near zero gives round flakes.
     pub length: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// How much the drops glint, and how unevenly.
     pub body: f64,
 }
@@ -922,7 +948,7 @@ impl Default for PrecipTable {
             width: 0.035,
             length: 0.55,
             opacity: 0.5,
-            color: Rgba::new(0.78, 0.88, 1.0, 1.0),
+            color: Ink::fixed(Rgba::new(0.78, 0.88, 1.0, 1.0)),
             body: 0.35,
         }
     }
@@ -944,7 +970,7 @@ pub struct RidgeTable {
     /// How fast the outline creeps; 0 pins it in place.
     pub drift: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// How far the far ridges fade into the sky.
     pub haze: f64,
 }
@@ -959,7 +985,7 @@ impl Default for RidgeTable {
             sway: 0.42,
             drift: 0.01,
             opacity: 0.85,
-            color: Rgba::new(0.06, 0.09, 0.12, 1.0),
+            color: Ink::fixed(Rgba::new(0.06, 0.09, 0.12, 1.0)),
             haze: 0.55,
         }
     }
@@ -980,7 +1006,7 @@ pub struct BoltTable {
     /// How fast the afterglow dies, per flash.
     pub decay: f64,
     pub opacity: f64,
-    pub color: Rgba,
+    pub color: Ink,
     /// How much of the flash washes the whole sky.
     pub body: f64,
 }
@@ -994,7 +1020,7 @@ impl Default for BoltTable {
             width: 0.0045,
             decay: 5.0,
             opacity: 0.9,
-            color: Rgba::new(0.86, 0.92, 1.0, 1.0),
+            color: Ink::fixed(Rgba::new(0.86, 0.92, 1.0, 1.0)),
             body: 0.35,
         }
     }

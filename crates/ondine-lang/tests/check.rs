@@ -394,3 +394,60 @@ fn every_accepts_minutes_and_hours() {
         ondine_lang::ir::Trigger::Every { period_s: 3600.0 }
     );
 }
+
+const FOLLOWING: &str = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff, #e9fbff ] follows mood
+  center: (0.5, 0.5)
+  stars as st { count: 60, color: palette[0.5] }
+}
+
+let mood = 0.5 + time.day * 0.2
+"##;
+
+#[test]
+fn a_following_palette_reaches_the_program() {
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    let formula = scene
+        .program
+        .palette_follow
+        .as_ref()
+        .expect("the program carries the formula");
+    assert!(
+        format!("{formula:?}").contains("Let(\"mood\")"),
+        "the palette follows the let: {formula:?}"
+    );
+}
+
+#[test]
+fn a_palette_may_follow_a_let_written_below_it() {
+    // The let comes after the block, which is where a scene usually puts it, and
+    // the palette still sees it — the same rule the thresholds follow.
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    assert!(scene.program.palette_follow.is_some());
+}
+
+#[test]
+fn a_palette_cannot_follow_a_name_that_does_not_exist() {
+    let source = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows nope
+  center: (0.5, 0.5)
+  stars as st { count: 60 }
+}
+"##;
+    let errors = check(&parse(source).expect("scene parses")).expect_err("nope is not a name");
+    assert!(
+        errors.iter().any(|error| error.message.contains("nope")),
+        "the error should name the missing binding: {errors:?}"
+    );
+}
+
+#[test]
+fn a_layer_colour_remembers_where_it_sits() {
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    let stars = scene.stars.expect("stars layer");
+    assert_eq!(stars.color.pos, Some(0.5));
+}

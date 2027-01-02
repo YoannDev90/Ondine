@@ -1,5 +1,5 @@
 use crate::ast::{Modifier, Rgba};
-use crate::ir::{Channel, CheckedScene, Target};
+use crate::ir::{Channel, CheckedScene, Ink, Target};
 use std::fmt::Write;
 
 // Hoskins' hash rather than the usual sin(dot(...)): sin over a large argument
@@ -42,7 +42,18 @@ layout(std140, binding = 0) uniform buf {
     float u_chan5;
     float u_moon_phase;
     float u_moon_height;
-} ubuf;
+";
+
+/// The rest of the block, after the members a scene may add.
+const HEADER_END: &str = "} ubuf;
+
+";
+
+/// A ramp is not a loop: sliding it with a wrap would put the last colour next
+/// to the first and show a seam. The triangle slides it to the end and back.
+const TRI: &str = "float tri(float x) {
+    return 1.0 - abs(mod(x, 2.0) - 1.0);
+}
 
 ";
 
@@ -863,7 +874,12 @@ vec3 caustic(vec3 bg, vec2 px, float unit, vec4 react) {
 ";
 
 pub fn emit(scene: &CheckedScene) -> String {
+    let follows = scene.program.palette_follow.is_some();
     let mut out = String::from(HEADER);
+    if follows {
+        out.push_str("    float u_palette;\n");
+    }
+    out.push_str(HEADER_END);
 
     if let Some(family) = &scene.family {
         writeln!(out, "const int COUNT = {};", family.count).unwrap();
@@ -902,7 +918,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float FRN_ANCHOR = {:.6};", frond.anchor).unwrap();
         writeln!(out, "const float FRN_MOTION = {:.6};", frond.motion).unwrap();
         writeln!(out, "const float FRN_OPACITY = {:.6};", frond.opacity).unwrap();
-        writeln!(out, "const vec4 FRN_COLOR = {};", vec4(frond.color)).unwrap();
+        out.push_str(&ink_line("FRN", &frond.color, follows));
         writeln!(
             out,
             "const float FRN_RANGE = {:.6};",
@@ -922,7 +938,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         )
         .unwrap();
         writeln!(out, "const float SUR_OPACITY = {:.6};", surface.opacity).unwrap();
-        writeln!(out, "const vec4 SUR_COLOR = {};", vec4(surface.color)).unwrap();
+        out.push_str(&ink_line("SUR", &surface.color, follows));
         writeln!(
             out,
             "const float SUR_RANGE = {:.6};",
@@ -942,7 +958,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float FIL_WIDTH = {:.6};", filaments.width).unwrap();
         writeln!(out, "const float FIL_OPACITY = {:.6};", filaments.opacity).unwrap();
         writeln!(out, "const float FIL_DUST = {:.6};", filaments.dust).unwrap();
-        writeln!(out, "const vec4 FIL_COLOR = {};", vec4(filaments.color)).unwrap();
+        out.push_str(&ink_line("FIL", &filaments.color, follows));
     }
     if let Some(ripple) = &scene.ripple {
         writeln!(out, "const float RIP_SOURCES = {:.6};", ripple.sources).unwrap();
@@ -953,7 +969,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float RIP_OPACITY = {:.6};", ripple.opacity).unwrap();
         writeln!(out, "const float RIP_BODY = {:.6};", ripple.body).unwrap();
         writeln!(out, "const float RIP_REFRACT = {:.6};", ripple.refract).unwrap();
-        writeln!(out, "const vec4 RIP_COLOR = {};", vec4(ripple.color)).unwrap();
+        out.push_str(&ink_line("RIP", &ripple.color, follows));
     }
     if let Some(caustic) = &scene.caustic {
         writeln!(out, "const float CAU_SCALE = {:.6};", caustic.scale).unwrap();
@@ -963,7 +979,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float CAU_SHARP = {:.6};", caustic.sharpness).unwrap();
         writeln!(out, "const float CAU_OPACITY = {:.6};", caustic.opacity).unwrap();
         writeln!(out, "const float CAU_BODY = {:.6};", caustic.body).unwrap();
-        writeln!(out, "const vec4 CAU_COLOR = {};", vec4(caustic.color)).unwrap();
+        out.push_str(&ink_line("CAU", &caustic.color, follows));
     }
     if let Some(smoke) = &scene.smoke {
         writeln!(out, "const float SMO_SCALE = {:.6};", smoke.scale).unwrap();
@@ -973,7 +989,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float SMO_DENSITY = {:.6};", smoke.density).unwrap();
         writeln!(out, "const float SMO_OPACITY = {:.6};", smoke.opacity).unwrap();
         writeln!(out, "const float SMO_BODY = {:.6};", smoke.body).unwrap();
-        writeln!(out, "const vec4 SMO_COLOR = {};", vec4(smoke.color)).unwrap();
+        out.push_str(&ink_line("SMO", &smoke.color, follows));
     }
     if let Some(crystal) = &scene.crystal {
         writeln!(out, "const float CRY_SCALE = {:.6};", crystal.scale).unwrap();
@@ -982,7 +998,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float CRY_FACET = {:.6};", crystal.facet).unwrap();
         writeln!(out, "const float CRY_OPACITY = {:.6};", crystal.opacity).unwrap();
         writeln!(out, "const float CRY_BODY = {:.6};", crystal.body).unwrap();
-        writeln!(out, "const vec4 CRY_COLOR = {};", vec4(crystal.color)).unwrap();
+        out.push_str(&ink_line("CRY", &crystal.color, follows));
     }
     if let Some(ocean) = &scene.ocean {
         writeln!(out, "const float OCE_HORIZON = {:.6};", ocean.horizon).unwrap();
@@ -992,7 +1008,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float OCE_HAZE = {:.6};", ocean.haze).unwrap();
         writeln!(out, "const float OCE_OPACITY = {:.6};", ocean.opacity).unwrap();
         writeln!(out, "const float OCE_BODY = {:.6};", ocean.body).unwrap();
-        writeln!(out, "const vec4 OCE_COLOR = {};", vec4(ocean.color)).unwrap();
+        out.push_str(&ink_line("OCE", &ocean.color, follows));
     }
     if let Some(precip) = &scene.precip {
         writeln!(out, "const float PRE_COUNT = {:.6};", precip.count).unwrap();
@@ -1002,7 +1018,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float PRE_LENGTH = {:.6};", precip.length).unwrap();
         writeln!(out, "const float PRE_OPACITY = {:.6};", precip.opacity).unwrap();
         writeln!(out, "const float PRE_BODY = {:.6};", precip.body).unwrap();
-        writeln!(out, "const vec4 PRE_COLOR = {};", vec4(precip.color)).unwrap();
+        out.push_str(&ink_line("PRE", &precip.color, follows));
     }
     if let Some(ridge) = &scene.ridge {
         writeln!(out, "const float RID_LAYERS = {:.6};", ridge.layers).unwrap();
@@ -1013,7 +1029,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float RID_DRIFT = {:.6};", ridge.drift).unwrap();
         writeln!(out, "const float RID_OPACITY = {:.6};", ridge.opacity).unwrap();
         writeln!(out, "const float RID_HAZE = {:.6};", ridge.haze).unwrap();
-        writeln!(out, "const vec4 RID_COLOR = {};", vec4(ridge.color)).unwrap();
+        out.push_str(&ink_line("RID", &ridge.color, follows));
     }
     if let Some(bolt) = &scene.bolt {
         writeln!(out, "const float BOL_RATE = {:.6};", bolt.rate).unwrap();
@@ -1023,7 +1039,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float BOL_DECAY = {:.6};", bolt.decay).unwrap();
         writeln!(out, "const float BOL_OPACITY = {:.6};", bolt.opacity).unwrap();
         writeln!(out, "const float BOL_BODY = {:.6};", bolt.body).unwrap();
-        writeln!(out, "const vec4 BOL_COLOR = {};", vec4(bolt.color)).unwrap();
+        out.push_str(&ink_line("BOL", &bolt.color, follows));
     }
     if let Some(aurora) = &scene.aurora {
         writeln!(out, "const float AUR_RIBBONS = {:.6};", aurora.ribbons).unwrap();
@@ -1034,7 +1050,7 @@ pub fn emit(scene: &CheckedScene) -> String {
         writeln!(out, "const float AUR_GAP = {:.6};", aurora.gap).unwrap();
         writeln!(out, "const float AUR_OPACITY = {:.6};", aurora.opacity).unwrap();
         writeln!(out, "const float AUR_BODY = {:.6};", aurora.body).unwrap();
-        writeln!(out, "const vec4 AUR_COLOR = {};", vec4(aurora.color)).unwrap();
+        out.push_str(&ink_line("AUR", &aurora.color, follows));
     }
     if let Some(moon) = &scene.moon {
         writeln!(out, "const float MOO_X = {:.6};", moon.x).unwrap();
@@ -1055,17 +1071,20 @@ pub fn emit(scene: &CheckedScene) -> String {
         .unwrap();
         writeln!(out, "const float MOO_HALO = {:.6};", moon.halo).unwrap();
         writeln!(out, "const float MOO_OPACITY = {:.6};", moon.opacity).unwrap();
-        writeln!(out, "const vec4 MOO_COLOR = {};", vec4(moon.color)).unwrap();
+        out.push_str(&ink_line("MOO", &moon.color, follows));
     }
     if let Some(stars) = &scene.stars {
         writeln!(out, "const float STAR_COUNT = {:.6};", stars.count).unwrap();
         writeln!(out, "const float STAR_SIZE = {:.6};", stars.size).unwrap();
         writeln!(out, "const float STAR_BRIGHT = {:.6};", stars.brightness).unwrap();
         writeln!(out, "const float STAR_TWINKLE = {:.6};", stars.twinkle).unwrap();
-        writeln!(out, "const vec4 STAR_COLOR = {};", vec4(stars.color)).unwrap();
+        out.push_str(&ink_line("STAR", &stars.color, follows));
     }
 
-    out.push_str(&palette_function(&scene.palette));
+    if follows {
+        out.push_str(TRI);
+    }
+    out.push_str(&palette_function(&scene.palette, follows));
     out.push_str(HASH);
     if scene.finish.dither > 0.0 {
         out.push_str(BAYER);
@@ -1255,6 +1274,11 @@ fn main_function(scene: &CheckedScene) -> String {
     }
 
     out.push_str("void main() {\n");
+    for prefix in follows_then(scene) {
+        out.push_str(&format!(
+            "    {prefix}_COLOR = paletteAt({prefix}_POS);\n"
+        ));
+    }
     out.push_str("    vec2 px = vec2(gl_FragCoord.x, ubuf.u_res.y - gl_FragCoord.y);\n");
     // The folds feed every layer the same frame, so the picture repeats as one
     // piece instead of each layer drawing its own copy.
@@ -1327,6 +1351,73 @@ fn finish_main(scene: &CheckedScene) -> String {
     out
 }
 
+/// How a layer's colour reaches the shader. A scene whose palette cannot move
+/// bakes the colour as a constant; one that follows a value declares where the
+/// colour sits and looks it up once per frame, so every layer slides together.
+/// The layer colours that are looked up per frame, in declaration order. Empty
+/// unless the palette follows a value: without one every colour is a constant.
+fn follows_then(scene: &CheckedScene) -> Vec<&'static str> {
+    if scene.program.palette_follow.is_none() {
+        return Vec::new();
+    }
+    let mut prefixes = Vec::new();
+    let mut add = |prefix: &'static str, ink: &Ink| {
+        if ink.pos.is_some() {
+            prefixes.push(prefix);
+        }
+    };
+    if let Some(table) = &scene.frond {
+        add("FRN", &table.color);
+    }
+    if let Some(table) = &scene.surface {
+        add("SUR", &table.color);
+    }
+    if let Some(table) = &scene.filaments {
+        add("FIL", &table.color);
+    }
+    if let Some(table) = &scene.ripple {
+        add("RIP", &table.color);
+    }
+    if let Some(table) = &scene.caustic {
+        add("CAU", &table.color);
+    }
+    if let Some(table) = &scene.smoke {
+        add("SMO", &table.color);
+    }
+    if let Some(table) = &scene.crystal {
+        add("CRY", &table.color);
+    }
+    if let Some(table) = &scene.ocean {
+        add("OCE", &table.color);
+    }
+    if let Some(table) = &scene.precip {
+        add("PRE", &table.color);
+    }
+    if let Some(table) = &scene.ridge {
+        add("RID", &table.color);
+    }
+    if let Some(table) = &scene.bolt {
+        add("BOL", &table.color);
+    }
+    if let Some(table) = &scene.aurora {
+        add("AUR", &table.color);
+    }
+    if let Some(table) = &scene.moon {
+        add("MOO", &table.color);
+    }
+    if let Some(table) = &scene.stars {
+        add("STAR", &table.color);
+    }
+    prefixes
+}
+
+fn ink_line(prefix: &str, ink: &Ink, follows: bool) -> String {
+    match (ink.pos, follows) {
+        (Some(pos), true) => format!("const float {prefix}_POS = {pos:.6};\nvec4 {prefix}_COLOR;\n"),
+        _ => format!("const vec4 {prefix}_COLOR = {};\n", vec4(ink.rgba)),
+    }
+}
+
 fn vec4(color: Rgba) -> String {
     format!(
         "vec4({:.6}, {:.6}, {:.6}, {:.6})",
@@ -1355,8 +1446,13 @@ fn lookup_body(values: &[f64], offset: usize, depth: usize, out: &mut String) {
     writeln!(out, "{pad}}}").unwrap();
 }
 
-fn palette_function(palette: &[Rgba]) -> String {
-    let mut out = String::from("vec4 paletteAt(float t) {\n    t = clamp(t, 0.0, 1.0);\n");
+fn palette_function(palette: &[Rgba], follows: bool) -> String {
+    let mut out = String::from("vec4 paletteAt(float t) {\n");
+    if follows {
+        out.push_str("    t = tri(t + ubuf.u_palette - 0.5);\n");
+    } else {
+        out.push_str("    t = clamp(t, 0.0, 1.0);\n");
+    }
     for (index, color) in palette.iter().enumerate() {
         writeln!(out, "    vec4 c{index} = {};", vec4(*color)).unwrap();
     }

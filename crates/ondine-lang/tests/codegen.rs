@@ -121,3 +121,55 @@ fn golden_glsl_matches() {
     let (_, generated) = build();
     compare_or_update("strands72.frag", &generated.glsl);
 }
+
+const FOLLOWING: &str = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff, #e9fbff ] follows mood
+  center: (0.5, 0.5)
+  stars as st { count: 60, color: palette[0.5] }
+  surface as w { level: 0.30 }
+}
+
+let mood = 0.5 + time.day * 0.2
+"##;
+
+#[test]
+fn a_following_palette_looks_its_colours_up_each_frame() {
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    let generated = codegen(&scene, "deadbeefdeadbeef");
+    let glsl = &generated.glsl;
+    assert!(glsl.contains("    float u_palette;"), "the block carries it");
+    assert!(glsl.contains("float tri(float x)"));
+    assert!(glsl.contains("    t = tri(t + ubuf.u_palette - 0.5);"));
+    assert!(glsl.contains("const float STAR_POS = 0.500000;"));
+    assert!(glsl.contains("vec4 STAR_COLOR;"));
+    assert!(
+        glsl.contains("    STAR_COLOR = paletteAt(STAR_POS);"),
+        "the colour is looked up before anything draws"
+    );
+}
+
+#[test]
+fn a_layer_that_names_no_colour_keeps_a_constant() {
+    // The surface layer of the fixture names no colour, so it has no position to
+    // slide and stays a constant even when the palette follows.
+    let scene = check(&parse(FOLLOWING).expect("scene parses")).expect("scene checks");
+    let generated = codegen(&scene, "deadbeefdeadbeef");
+    assert!(generated.glsl.contains("const vec4 SUR_COLOR = vec4("));
+    assert!(!generated.glsl.contains("SUR_POS"));
+}
+
+#[test]
+fn a_palette_that_does_not_follow_bakes_every_colour() {
+    let still = FOLLOWING.replace(" follows mood", "");
+    let scene = check(&parse(&still).expect("scene parses")).expect("scene checks");
+    let generated = codegen(&scene, "deadbeefdeadbeef");
+    assert!(!generated.glsl.contains("u_palette"));
+    assert!(!generated.glsl.contains("_POS"));
+    assert!(generated.glsl.contains("    t = clamp(t, 0.0, 1.0);"));
+    assert!(generated.glsl.contains("const vec4 STAR_COLOR = vec4("));
+    // The same scene, compiled without the key, keeps the shader it had.
+    let (_, golden) = build();
+    assert!(!golden.glsl.contains("_POS"));
+}

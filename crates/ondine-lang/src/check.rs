@@ -2,7 +2,7 @@ use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
 use crate::error::Diagnostic;
 use crate::ir::{
     ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
-    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, FrondTable, MoonTable, OceanTable,
+    CompiledRule, CrystalTable, Ease, FamilyTable, Formula, FrondTable, Ink, MoonTable, OceanTable,
     PrecipTable, Program, RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, SurfaceTable,
     Target, Trigger, Value,
 };
@@ -335,6 +335,12 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         lets: &visible,
         ..ctx
     };
+    if let Some(expr) = &scene.palette_follow {
+        match ctx.formula(expr) {
+            Ok(formula) => program.palette_follow = Some(formula),
+            Err(message) => errors.push(Diagnostic::new(1, 1, message)),
+        }
+    }
     for rule in &scene.rules {
         match compile_rule(rule, &targets, &ctx) {
             Ok(compiled) => program.rules.push(compiled),
@@ -521,8 +527,8 @@ fn check_filaments(
         let line = layer.line;
         let col = layer.col;
         match name.as_str() {
-            "color" => match ctx.at(0.0).color(expr) {
-                Ok(color) => table.color = color,
+            "color" => match ctx.at(0.0).ink(expr) {
+                Ok(ink) => table.color = ink,
                 Err(message) => errors.push(Diagnostic::new(line, col, message)),
             },
             field => match constant(expr, ctx) {
@@ -698,11 +704,11 @@ fn tint(
     layer: &ast::Layer,
     expr: &Expr,
     ctx: &EvalCtx,
-    fallback: Rgba,
+    fallback: Ink,
     errors: &mut Vec<Diagnostic>,
-) -> Rgba {
-    match ctx.at(0.0).color(expr) {
-        Ok(color) => color,
+) -> Ink {
+    match ctx.at(0.0).ink(expr) {
+        Ok(ink) => ink,
         Err(message) => {
             errors.push(Diagnostic::new(layer.line, layer.col, message));
             fallback
@@ -1182,8 +1188,8 @@ fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Di
         let line = layer.line;
         let col = layer.col;
         match name.as_str() {
-            "color" => match ctx.at(0.0).color(expr) {
-                Ok(color) => table.color = color,
+            "color" => match ctx.at(0.0).ink(expr) {
+                Ok(ink) => table.color = ink,
                 Err(message) => errors.push(Diagnostic::new(line, col, message)),
             },
             field => match constant(expr, ctx) {
@@ -1254,8 +1260,8 @@ fn check_caustic(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CausticTable, Vec<
         let line = layer.line;
         let col = layer.col;
         match name.as_str() {
-            "color" => match ctx.at(0.0).color(expr) {
-                Ok(color) => table.color = color,
+            "color" => match ctx.at(0.0).ink(expr) {
+                Ok(ink) => table.color = ink,
                 Err(message) => errors.push(Diagnostic::new(line, col, message)),
             },
             field => match constant(expr, ctx) {
@@ -1617,10 +1623,14 @@ impl EvalCtx<'_> {
     }
 
     fn color(&self, expr: &Expr) -> Result<Rgba, String> {
+        Ok(self.ink(expr)?.rgba)
+    }
+
+    fn ink(&self, expr: &Expr) -> Result<Ink, String> {
         match expr {
             Expr::PaletteIndex(inner) => {
-                let t = self.number(inner)?.clamp(0.0, 1.0);
-                Ok(sample_palette(self.palette, t))
+                let pos = self.number(inner)?.clamp(0.0, 1.0);
+                Ok(Ink::sampled(pos, sample_palette(self.palette, pos)))
             }
             _ => Err("colour must be written palette[0..1]".to_string()),
         }
@@ -1708,8 +1718,8 @@ fn check_stars(layer: &ast::Layer, ctx: &EvalCtx) -> Result<StarTable, Vec<Diagn
     for (name, expr) in &layer.params {
         let (line, col) = (layer.line, layer.col);
         match name.as_str() {
-            "color" => match ctx.at(0.0).color(expr) {
-                Ok(color) => table.color = color,
+            "color" => match ctx.at(0.0).ink(expr) {
+                Ok(ink) => table.color = ink,
                 Err(message) => errors.push(Diagnostic::new(line, col, message)),
             },
             field => match constant(expr, ctx) {
