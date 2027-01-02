@@ -451,7 +451,7 @@ scene "harbour" {
   surface as w { level: 0.30 }
 }
 
-let mood = 0.5 + 0.5 * (time.day - 0.5)
+let mood = time.day
 ```
 
 The value is read as a **position in the ramp**, and `0.5` is the palette as
