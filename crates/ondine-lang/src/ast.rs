@@ -181,6 +181,8 @@ pub struct Scene {
     pub name: String,
     pub background: Rgba,
     pub palette: Vec<Rgba>,
+    /// The live value the palette slides with, from `palette: […] follows <value>`.
+    pub palette_follow: Option<Expr>,
     pub center: (f64, f64),
     pub families: Vec<Family>,
     pub filaments: Option<Layer>,

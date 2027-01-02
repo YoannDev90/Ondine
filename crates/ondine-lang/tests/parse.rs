@@ -73,3 +73,100 @@ fn rejects_text_block_for_now() {
     let err = parse(&src).expect_err("text layers are Phase 3");
     assert!(err.message.contains("not supported"), "got: {}", err);
 }
+
+const FOLLOWING: &str = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff, #e9fbff ] follows heat
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+
+let heat = cpu.load * 0.6
+"##;
+
+#[test]
+fn a_palette_may_follow_a_live_value() {
+    let scene = parse(FOLLOWING).expect("a following palette should parse");
+    assert_eq!(scene.palette_follow, Some(Expr::Name("heat".to_string())));
+    assert_eq!(scene.palette.len(), 3);
+}
+
+#[test]
+fn a_palette_may_follow_a_signal_directly() {
+    let scene = parse(
+        r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows time.day
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+"##,
+    )
+    .expect("a palette may follow a signal");
+    assert_eq!(
+        scene.palette_follow,
+        Some(Expr::Name("time.day".to_string()))
+    );
+}
+
+#[test]
+fn a_palette_without_follows_has_none() {
+    let scene = parse(MINIMAL).expect("scene should parse");
+    assert_eq!(scene.palette_follow, None);
+}
+
+#[test]
+fn follows_needs_a_value() {
+    // A bare name is a valid expression, so `follows` followed by a key looks
+    // like `follows <name>`; only the end of the block is unambiguously empty.
+    let source = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows
+}
+"##;
+    let error = parse(source).expect_err("follows with no value is refused");
+    assert!(
+        error.message.contains("follows"),
+        "the error should name follows: {}",
+        error.message
+    );
+}
+
+#[test]
+fn follows_only_belongs_to_the_palette() {
+    let source = r##"
+scene "harbour" {
+  background: #05080c follows heat
+  palette: [ #04121a, #7fe3ff ]
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+"##;
+    let error = parse(source).expect_err("follows after the background is refused");
+    assert!(
+        error.message.contains("follows"),
+        "the error should name follows: {}",
+        error.message
+    );
+}
+
+#[test]
+fn a_second_follows_is_refused() {
+    let source = r##"
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #7fe3ff ] follows heat follows mood
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+"##;
+    let error = parse(source).expect_err("two follows are refused");
+    assert!(
+        error.message.contains("follows"),
+        "the error should name follows: {}",
+        error.message
+    );
+}

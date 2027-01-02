@@ -170,6 +170,7 @@ impl Parser {
 
         let mut background = None;
         let mut palette = Vec::new();
+        let mut palette_follow = None;
         let mut center = None;
         let mut families = Vec::new();
         let mut filaments = None;
@@ -216,6 +217,16 @@ impl Parser {
                             {
                                 return Err(self.error("expected ',' or ']' in palette"));
                             }
+                        }
+                        if self.peek_ident() == Some("follows") {
+                            if palette_follow.is_some() {
+                                return Err(self.error("the palette already follows a value"));
+                            }
+                            self.pos += 1;
+                            let value = self.parse_expr().map_err(|_| {
+                                self.error("expected a value after 'follows'")
+                            })?;
+                            palette_follow = Some(value);
                         }
                     }
                     "center" => {
@@ -392,6 +403,7 @@ impl Parser {
             background: background
                 .ok_or_else(|| Diagnostic::new(1, 1, "scene needs a background colour"))?,
             palette,
+            palette_follow,
             center: center.ok_or_else(|| Diagnostic::new(1, 1, "scene needs a center"))?,
             families,
             filaments,
