@@ -2,15 +2,88 @@
 //! and moves a channel in the frames it prints.
 
 use ondined::focus::{BUS_NAME, INTERFACE, OBJECT_PATH};
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::io::{BufRead, BufReader};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|listener| listener.local_addr())
         .map(|address| address.port())
         .unwrap_or(0)
+}
+
+fn parse_frame(line: &str) -> Option<Vec<f64>> {
+    let rest = line.split("\"v\":[").nth(1)?;
+    let values: Vec<f64> = rest
+        .trim_end_matches('}')
+        .trim_end_matches(']')
+        .split(',')
+        .filter_map(|value| value.parse().ok())
+        .collect();
+    (values.len() == 6).then_some(values)
+}
+
+/// Frames until `enough` holds, or the deadline. The daemon's rate is its own
+/// business: a loaded machine must take longer, not fail.
+fn frames_until(
+    child: &mut Child,
+    enough: impl Fn(&[Vec<f64>]) -> bool,
+    deadline: Duration,
+) -> Vec<Vec<f64>> {
+    let stdout = child.stdout.take().expect("piped stdout");
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+
+    let started = Instant::now();
+    let mut frames = Vec::new();
+    loop {
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(line) => {
+                frames.extend(parse_frame(&line));
+                if enough(&frames) {
+                    break;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if started.elapsed() > deadline {
+            break;
+        }
+    }
+    frames
+}
+
+/// Calls `Focus` until the daemon owns its bus name; the call that succeeds is
+/// the focus change the test is about.
+fn focus_the_daemon(
+    client: &zbus::blocking::Connection,
+    deadline: Duration,
+) -> zbus::blocking::Proxy<'_> {
+    let started = Instant::now();
+    loop {
+        let proxy =
+            zbus::blocking::Proxy::new(client, BUS_NAME, OBJECT_PATH, INTERFACE).expect("proxy");
+        if proxy
+            .call::<_, _, ()>("Focus", &("firefox", "Test"))
+            .is_ok()
+        {
+            return proxy;
+        }
+        assert!(
+            started.elapsed() < deadline,
+            "the daemon never answered on {BUS_NAME}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 #[test]
@@ -71,40 +144,33 @@ on pointer.active > 0.5 { s.glow(0.5, over: 0.4s) }
         .spawn()
         .expect("daemon starts");
 
-    // Let the daemon register its bus name and settle the idle energy at zero.
-    std::thread::sleep(Duration::from_millis(900));
-
     let client = zbus::blocking::Connection::session().expect("client");
-    let target =
-        zbus::blocking::Proxy::new(&client, BUS_NAME, OBJECT_PATH, INTERFACE).expect("proxy");
-    target
-        .call::<_, _, ()>("Focus", &("firefox", "Test"))
-        .expect("Focus call");
+    let target = focus_the_daemon(&client, Duration::from_secs(20));
     // The desktop has focus, so the script reports where the pointer is.
     target
         .call::<_, _, ()>("Pointer", &(0.5, 0.5, true))
         .expect("Pointer call");
 
-    std::thread::sleep(Duration::from_millis(700));
+    // The pulse rises, then decays: wait for both instead of for a fixed time.
+    let frames = frames_until(
+        &mut child,
+        |frames| {
+            if frames.len() < 10 {
+                return false;
+            }
+            let energies: Vec<f64> = frames.iter().map(|values| values[0]).collect();
+            let peak = energies.iter().cloned().fold(f64::MIN, f64::max);
+            let settled = energies
+                .iter()
+                .rposition(|energy| *energy > 0.15)
+                .is_some_and(|last| energies[last..].iter().any(|energy| *energy < 0.05));
+            peak > 0.15 && settled
+        },
+        Duration::from_secs(20),
+    );
     let _ = child.kill();
-    let mut output = String::new();
-    if let Some(mut stdout) = child.stdout.take() {
-        let _ = stdout.read_to_string(&mut output);
-    }
     let _ = child.wait();
 
-    let frames: Vec<Vec<f64>> = output
-        .lines()
-        .filter_map(|line| line.split("\"v\":[").nth(1))
-        .map(|rest| {
-            rest.trim_end_matches('}')
-                .trim_end_matches(']')
-                .split(',')
-                .filter_map(|value| value.parse::<f64>().ok())
-                .collect::<Vec<f64>>()
-        })
-        .filter(|values| values.len() == 6)
-        .collect();
     assert!(!frames.is_empty(), "expected frames, got none");
     let channel =
         |index: usize| -> Vec<f64> { frames.iter().map(|values| values[index]).collect() };
