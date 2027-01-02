@@ -1,8 +1,41 @@
 use crate::ast::{
-    Action, CmpOp, Expr, Family, Finish, Layer, Let, Modifier, Op, Rgba, Rule, Scene,
+    Action, CmpOp, Expr, ExprKind, Family, Finish, Layer, Let, Modifier, Op, Param, Rgba, Rule,
+    Scene, Span,
 };
-use crate::error::Diagnostic;
+use crate::error::{nearest, Diagnostic};
 use crate::lexer::{tokenize, Spanned, Token};
+
+const FINISH_TERMS: [&str; 5] = ["bloom", "vignette", "grain", "aberration", "dither"];
+
+/// Every key the scene body takes, in the order the manual lists them. A
+/// misspelt one is offered the closest of these.
+const SCENE_KEYS: [&str; 25] = [
+    "background",
+    "palette",
+    "center",
+    "strands",
+    "filaments",
+    "stars",
+    "ripple",
+    "caustic",
+    "smoke",
+    "crystal",
+    "ocean",
+    "aurora",
+    "moon",
+    "precip",
+    "ridge",
+    "bolt",
+    "frond",
+    "surface",
+    "finish",
+    "let",
+    "mirror",
+    "tile",
+    "kaleidoscope",
+    "polar",
+    "text",
+];
 
 pub fn parse(src: &str) -> Result<Scene, Diagnostic> {
     let tokens = tokenize(src)?;
@@ -40,28 +73,59 @@ impl Parser {
             if self.eat_punct('}') {
                 break;
             }
+            let name_span = self.span_at(self.pos);
             let name = match self.peek_ident().map(|s| s.to_string()) {
                 Some(name) => name,
                 None => return Err(self.error("expected a finish term")),
             };
+            if !FINISH_TERMS.contains(&name.as_str()) {
+                let mut diagnostic = name_span.diag(format!("unknown finish term '{name}'"));
+                diagnostic = match nearest(&name, FINISH_TERMS) {
+                    Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+                    None => {
+                        diagnostic.with_help(format!("finish takes {}", FINISH_TERMS.join(", ")))
+                    }
+                };
+                return Err(diagnostic);
+            }
             self.pos += 1;
             self.expect_punct(':')?;
             let value = self.take_number()?;
+            // A finish term is a dose between none and all of it, so the range
+            // is checked where the number is, not in a later pass.
+            if !(0.0..=1.0).contains(&value) {
+                return Err(self
+                    .prev_span()
+                    .diag(format!("finish {name} must be between 0 and 1")));
+            }
             match name.as_str() {
                 "bloom" => finish.bloom = value,
                 "vignette" => finish.vignette = value,
                 "grain" => finish.grain = value,
                 "aberration" => finish.aberration = value,
                 "dither" => finish.dither = value,
-                other => {
-                    return Err(self.error(format!(
-                    "unknown finish term '{other}' (expected bloom, vignette, grain, aberration or dither)"
-                )))
-                }
+                _ => unreachable!("checked above"),
             }
             self.eat_punct(',');
         }
         Ok(finish)
+    }
+
+    /// A fold may be written once: a second one changes nothing the author can
+    /// see, so it is refused where it is written.
+    fn note_fold(
+        &self,
+        folds: &mut Vec<(&'static str, Span)>,
+        name: &'static str,
+        span: Span,
+    ) -> Result<(), Diagnostic> {
+        if let Some((_, first)) = folds.iter().find(|(seen, _)| *seen == name) {
+            return Err(span
+                .diag(format!("the {name} fold is applied twice"))
+                .with_help(format!("the first one is on line {}", first.line)));
+        }
+        folds.push((name, span));
+        Ok(())
     }
 
     fn take_value_ident(&mut self) -> Result<String, Diagnostic> {
@@ -80,9 +144,26 @@ impl Parser {
             .unwrap_or_else(|| self.toks.last().map(|s| (s.line, s.col)).unwrap_or((1, 1)))
     }
 
+    /// The token at `index`, as a span; the last token when it is out of reach.
+    fn span_at(&self, index: usize) -> Span {
+        match self.toks.get(index) {
+            Some(token) => Span::new(token.line, token.col, token.len),
+            None => self.prev_span(),
+        }
+    }
+
+    /// The token just consumed.
+    fn prev_span(&self) -> Span {
+        self.span_at(self.pos.saturating_sub(1))
+    }
+
+    /// A message about the token the parser is looking at, underlined.
     fn error(&self, message: impl Into<String>) -> Diagnostic {
-        let (line, col) = self.here();
-        Diagnostic::new(line, col, message)
+        let span = match self.peek() {
+            Some(token) => Span::new(token.line, token.col, token.len),
+            None => self.prev_span(),
+        };
+        span.diag(message)
     }
 
     fn bump(&mut self) -> Option<Spanned> {
@@ -164,6 +245,7 @@ impl Parser {
     }
 
     fn parse_file(&mut self) -> Result<Scene, Diagnostic> {
+        let scene_span = self.span_at(self.pos);
         self.expect_ident("scene")?;
         let name = self.take_string()?;
         self.expect_punct('{')?;
@@ -188,6 +270,7 @@ impl Parser {
         let mut frond = None;
         let mut surface = None;
         let mut modifiers: Vec<Modifier> = Vec::new();
+        let mut folds: Vec<(&'static str, Span)> = Vec::new();
         let mut lets: Vec<Let> = Vec::new();
         let mut finish = None;
 
@@ -222,17 +305,19 @@ impl Parser {
                             // Both errors below are about the keyword itself, so
                             // they point at it rather than at whatever the parser
                             // had reached by the time it gave up.
-                            let (line, col) = self.here();
+                            let keyword = self.span_at(self.pos);
                             if palette_follow.is_some() {
-                                return Err(Diagnostic::new(
-                                    line,
-                                    col,
-                                    "the palette already follows a value",
-                                ));
+                                return Err(keyword
+                                    .diag("the palette already follows a value")
+                                    .with_help(
+                                        "a palette follows one value: drop the second `follows`",
+                                    ));
                             }
                             self.pos += 1;
                             let value = self.parse_expr().map_err(|_| {
-                                Diagnostic::new(line, col, "expected a value after 'follows'")
+                                keyword
+                                    .diag("expected a value after 'follows'")
+                                    .with_help("write a value, e.g. `follows cpu.load`")
                             })?;
                             // A key name parses as a bare name, so `follows`
                             // at the end of a line swallows the key below it
@@ -241,30 +326,26 @@ impl Parser {
                             // block may follow a value, so anything else is
                             // that swallow.
                             match self.peek().map(|s| &s.token) {
-                                Some(Token::Ident(word)) if word == "follows" => {
-                                    return Err(Diagnostic::new(
-                                        line,
-                                        col,
-                                        "the palette already follows a value",
-                                    ))
-                                }
+                                Some(Token::Ident(word)) if word == "follows" => return Err(
+                                    keyword
+                                        .diag("the palette already follows a value")
+                                        .with_help(
+                                        "a palette follows one value: drop the second `follows`",
+                                    ),
+                                ),
                                 Some(Token::Punct(':'))
                                 | Some(Token::Punct('{'))
                                 | Some(Token::Number(_))
                                 | Some(Token::Color(_))
                                 | Some(Token::Duration(_)) => {
-                                    return Err(Diagnostic::new(
-                                        line,
-                                        col,
-                                        "expected a value after 'follows'",
-                                    ))
+                                    return Err(keyword
+                                        .diag("expected a value after 'follows'")
+                                        .with_help("write a value, e.g. `follows cpu.load`"))
                                 }
                                 Some(Token::Ident(word)) if word == "as" => {
-                                    return Err(Diagnostic::new(
-                                        line,
-                                        col,
-                                        "expected a value after 'follows'",
-                                    ))
+                                    return Err(keyword
+                                        .diag("expected a value after 'follows'")
+                                        .with_help("write a value, e.g. `follows cpu.load`"))
                                 }
                                 _ => {}
                             }
@@ -376,40 +457,73 @@ impl Parser {
                     }
                     "let" => lets.push(self.parse_let()?),
                     "mirror" => {
+                        let span = self.span_at(self.pos);
                         self.pos += 1;
                         self.expect_punct(':')?;
+                        let axes_span = self.span_at(self.pos);
                         let axes = self.take_value_ident()?;
                         let (x, y) = match axes.as_str() {
                             "x" => (true, false),
                             "y" => (false, true),
                             "xy" | "both" => (true, true),
                             other => {
-                                return Err(
-                                    self.error(format!("mirror takes x, y or xy, not '{other}'"))
-                                )
+                                let mut diagnostic = axes_span
+                                    .diag(format!("mirror takes x, y or xy, not '{other}'"));
+                                if let Some(close) = nearest(other, ["x", "y", "xy", "both"]) {
+                                    diagnostic =
+                                        diagnostic.with_help(format!("did you mean '{close}'?"));
+                                }
+                                return Err(diagnostic);
                             }
                         };
+                        self.note_fold(&mut folds, "mirror", span)?;
                         modifiers.push(Modifier::Mirror { x, y });
                     }
                     "tile" => {
+                        let span = self.span_at(self.pos);
                         self.pos += 1;
                         self.expect_punct(':')?;
                         let count = self.take_number()?;
+                        if !(1.0..=8.0).contains(&count) {
+                            return Err(self
+                                .prev_span()
+                                .diag("tile must be between 1 and 8 repeats"));
+                        }
+                        self.note_fold(&mut folds, "tile", span)?;
                         modifiers.push(Modifier::Tile(count));
                     }
                     "kaleidoscope" => {
+                        let span = self.span_at(self.pos);
                         self.pos += 1;
                         self.expect_punct(':')?;
                         let count = self.take_number()?;
+                        if !(2.0..=24.0).contains(&count) {
+                            return Err(self
+                                .prev_span()
+                                .diag("kaleidoscope takes between 2 and 24 wedges"));
+                        }
+                        self.note_fold(&mut folds, "kaleidoscope", span)?;
                         modifiers.push(Modifier::Kaleidoscope(count));
                     }
                     "polar" => {
+                        let span = self.span_at(self.pos);
                         self.pos += 1;
+                        self.note_fold(&mut folds, "polar", span)?;
                         modifiers.push(Modifier::Polar);
                     }
                     "text" => return Err(self.error("text layers are not supported yet")),
+                    "on" | "every" => {
+                        return Err(self
+                            .error("a rule goes after the scene block, not inside it")
+                            .with_help("close the scene with `}`, then write the rule below it"))
+                    }
                     other => {
-                        return Err(self.error(format!("unexpected '{other}' in the scene body")))
+                        let mut diagnostic =
+                            self.error(format!("unexpected '{other}' in the scene body"));
+                        if let Some(close) = nearest(other, SCENE_KEYS) {
+                            diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+                        }
+                        return Err(diagnostic);
                     }
                 },
             }
@@ -431,22 +545,25 @@ impl Parser {
                     return Err(self.error("only one scene per file is supported"))
                 }
                 Some(other) => {
-                    return Err(self.error(format!("unexpected '{other}' after the scene block")))
+                    let mut diagnostic =
+                        self.error(format!("unexpected '{other}' after the scene block"));
+                    if let Some(close) = nearest(&other, ["on", "every", "let"]) {
+                        diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+                    }
+                    return Err(diagnostic);
                 }
             }
         }
 
-        if palette.is_empty() {
-            return Err(Diagnostic::new(1, 1, "scene needs a palette"));
-        }
-
+        // A missing `background`, `palette` or `center` is not a parse error:
+        // the checker reports it with the rest, so one run lists them all.
         Ok(Scene {
             name,
-            background: background
-                .ok_or_else(|| Diagnostic::new(1, 1, "scene needs a background colour"))?,
+            span: scene_span,
+            background,
             palette,
             palette_follow,
-            center: center.ok_or_else(|| Diagnostic::new(1, 1, "scene needs a center"))?,
+            center,
             families,
             filaments,
             stars,
@@ -488,11 +605,12 @@ impl Parser {
                     )
                 }
                 Some(name) => {
+                    let span = self.span_at(self.pos);
                     self.pos += 1;
                     self.expect_punct(':')?;
                     let value = self.parse_expr()?;
                     self.eat_punct(',');
-                    params.push((name, value));
+                    params.push(Param { name, value, span });
                 }
             }
         }
@@ -502,6 +620,7 @@ impl Parser {
             params,
             line,
             col,
+            keyword_len: keyword.len() as u32,
         })
     }
 
@@ -524,11 +643,12 @@ impl Parser {
             match self.peek_ident().map(|s| s.to_string()) {
                 None => return Err(self.error("unexpected end of file inside the family block")),
                 Some(name) => {
+                    let span = self.span_at(self.pos);
                     self.pos += 1;
                     self.expect_punct(':')?;
                     let value = self.parse_expr()?;
                     self.eat_punct(',');
-                    params.push((name, value));
+                    params.push(Param { name, value, span });
                 }
             }
         }
@@ -539,30 +659,27 @@ impl Parser {
             params,
             line,
             col,
+            keyword_len: "strands".len() as u32,
         })
     }
 
     /// `let name = <expr>`: a value a rule may name instead of a literal.
     fn parse_let(&mut self) -> Result<Let, Diagnostic> {
-        let (line, col) = self.here();
         self.expect_ident("let")?;
+        let start = self.span_at(self.pos);
         let mut name = self.take_ident()?;
         // A dotted name parses so the checker can refuse it by name.
         while self.eat_punct('.') {
             name.push('.');
             name.push_str(&self.take_ident()?);
         }
+        let span = start.to(self.prev_span());
         self.expect_punct('=')?;
         let value = self.parse_expr()?;
         if self.eat_punct(',') {
             // A trailing comma is welcome, a second binding on the same line is not.
         }
-        Ok(Let {
-            name,
-            value,
-            line,
-            col,
-        })
+        Ok(Let { name, span, value })
     }
 
     /// `every 30s { ... }`: the same actions as `on`, on a clock instead of a
@@ -593,6 +710,7 @@ impl Parser {
         let actions = self.parse_action_block()?;
         Ok(Rule {
             source: None,
+            source_span: None,
             every: Some(every),
             condition,
             actions,
@@ -604,11 +722,13 @@ impl Parser {
     fn parse_rule(&mut self) -> Result<Rule, Diagnostic> {
         let (line, col) = self.here();
         self.expect_ident("on")?;
+        let start = self.span_at(self.pos);
         let mut source = self.take_ident()?;
         while self.eat_punct('.') {
             source.push('.');
             source.push_str(&self.take_ident()?);
         }
+        let source_span = start.to(self.prev_span());
 
         let condition = match self.peek().map(|s| &s.token) {
             Some(Token::Punct('>')) => {
@@ -625,6 +745,7 @@ impl Parser {
         let actions = self.parse_action_block()?;
         Ok(Rule {
             source: Some(source),
+            source_span: Some(source_span),
             every: None,
             condition,
             actions,
@@ -650,7 +771,7 @@ impl Parser {
     }
 
     fn parse_action(&mut self) -> Result<Action, Diagnostic> {
-        let (line, col) = self.here();
+        let span = self.span_at(self.pos);
         let target = self.take_ident()?;
         self.expect_punct('.')?;
         let name = self.take_ident()?;
@@ -684,10 +805,9 @@ impl Parser {
 
         Ok(Action {
             target,
+            span,
             name,
             args,
-            line,
-            col,
         })
     }
 
@@ -705,7 +825,8 @@ impl Parser {
             };
             self.pos += 1;
             let right = self.parse_product()?;
-            left = Expr::Binary(op, Box::new(left), Box::new(right));
+            let span = left.span.to(right.span);
+            left = Expr::new(ExprKind::Binary(op, Box::new(left), Box::new(right)), span);
         }
         Ok(left)
     }
@@ -720,14 +841,24 @@ impl Parser {
             };
             self.pos += 1;
             let right = self.parse_unary()?;
-            left = Expr::Binary(op, Box::new(left), Box::new(right));
+            let span = left.span.to(right.span);
+            left = Expr::new(ExprKind::Binary(op, Box::new(left), Box::new(right)), span);
         }
         Ok(left)
     }
 
     fn parse_unary(&mut self) -> Result<Expr, Diagnostic> {
-        if self.eat_punct('-') {
-            return Ok(Expr::Neg(Box::new(self.parse_unary()?)));
+        let minus = match self.peek() {
+            Some(token) if matches!(&token.token, Token::Punct('-')) => {
+                Some(Span::new(token.line, token.col, token.len))
+            }
+            _ => None,
+        };
+        if let Some(minus) = minus {
+            self.pos += 1;
+            let inner = self.parse_unary()?;
+            let span = minus.to(inner.span);
+            return Ok(Expr::new(ExprKind::Neg(Box::new(inner)), span));
         }
         self.parse_postfix()
     }
@@ -737,41 +868,45 @@ impl Parser {
         while self.eat_punct('[') {
             let index = self.parse_expr()?;
             self.expect_punct(']')?;
-            expr = match expr {
-                Expr::Name(name) if name == "palette" => Expr::PaletteIndex(Box::new(index)),
-                other => Expr::Binary(Op::Add, Box::new(other), Box::new(index)),
+            let start = expr.span;
+            let span = start.to(self.prev_span());
+            let kind = match expr.kind {
+                ExprKind::Name(name) if name == "palette" => {
+                    ExprKind::PaletteIndex(Box::new(index))
+                }
+                other => {
+                    ExprKind::Binary(Op::Add, Box::new(Expr::new(other, start)), Box::new(index))
+                }
             };
+            expr = Expr::new(kind, span);
         }
         Ok(expr)
     }
 
     fn parse_primary(&mut self) -> Result<Expr, Diagnostic> {
-        match self.bump() {
-            Some(Spanned {
-                token: Token::Number(value),
-                ..
-            }) => Ok(Expr::Number(value)),
-            Some(Spanned {
-                token: Token::Duration(seconds),
-                ..
-            }) => Ok(Expr::Number(seconds)),
-            Some(Spanned {
-                token: Token::Punct('('),
-                ..
-            }) => {
+        let Some(token) = self.bump() else {
+            return Err(self.error("expected an expression"));
+        };
+        let span = Span::new(token.line, token.col, token.len);
+        match token.token {
+            Token::Number(value) | Token::Duration(value) => {
+                Ok(Expr::new(ExprKind::Number(value), span))
+            }
+            Token::Punct('(') => {
                 let first = self.parse_expr()?;
                 if self.eat_punct(',') {
                     let second = self.parse_expr()?;
                     self.expect_punct(')')?;
-                    return Ok(Expr::Call("vec2".to_string(), vec![first, second]));
+                    let span = span.to(self.prev_span());
+                    return Ok(Expr::new(
+                        ExprKind::Call("vec2".to_string(), vec![first, second]),
+                        span,
+                    ));
                 }
                 self.expect_punct(')')?;
                 Ok(first)
             }
-            Some(Spanned {
-                token: Token::Ident(name),
-                ..
-            }) => {
+            Token::Ident(name) => {
                 if self.eat_punct('(') {
                     let mut args = Vec::new();
                     loop {
@@ -785,10 +920,11 @@ impl Parser {
                             return Err(self.error("expected ',' or ')' in the call arguments"));
                         }
                     }
-                    return Ok(Expr::Call(name, args));
+                    let span = span.to(self.prev_span());
+                    return Ok(Expr::new(ExprKind::Call(name, args), span));
                 }
                 if name == "i" {
-                    return Ok(Expr::Index);
+                    return Ok(Expr::new(ExprKind::Index, span));
                 }
                 // A signal is written `weather.wind`, so a dotted name has to
                 // survive the expression parser as one name.
@@ -797,9 +933,10 @@ impl Parser {
                     name.push('.');
                     name.push_str(&self.take_ident()?);
                 }
-                Ok(Expr::Name(name))
+                let span = span.to(self.prev_span());
+                Ok(Expr::new(ExprKind::Name(name), span))
             }
-            _ => Err(self.error("expected an expression")),
+            _ => Err(span.diag("expected an expression")),
         }
     }
 }

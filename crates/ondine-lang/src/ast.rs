@@ -46,8 +46,42 @@ pub enum CmpOp {
     Lt,
 }
 
+/// Where a piece of the source is, so a message can underline the word it is
+/// about instead of pointing somewhere near it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+    pub line: u32,
+    pub col: u32,
+    pub len: u32,
+}
+
+impl Span {
+    pub fn new(line: u32, col: u32, len: u32) -> Self {
+        Self {
+            line,
+            col,
+            len: len.max(1),
+        }
+    }
+
+    pub fn diag(self, message: impl Into<String>) -> crate::error::Diagnostic {
+        crate::error::Diagnostic::span(self.line, self.col, self.len, message)
+    }
+
+    /// From this span's start to the end of `last`, when the two sit on the
+    /// same line: the whole of `a + b` rather than its left half.
+    pub fn to(self, last: Span) -> Span {
+        if last.line == self.line {
+            let end = last.col + last.len;
+            Span::new(self.line, self.col, end.saturating_sub(self.col))
+        } else {
+            self
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
-pub enum Expr {
+pub enum ExprKind {
     Number(f64),
     Index,
     Name(String),
@@ -57,18 +91,71 @@ pub enum Expr {
     PaletteIndex(Box<Expr>),
 }
 
+/// An expression and where it was written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+impl Expr {
+    pub fn new(kind: ExprKind, span: Span) -> Self {
+        Self { kind, span }
+    }
+
+    /// An expression built by the checker or a test, with no place in a file.
+    pub fn bare(kind: ExprKind) -> Self {
+        Self::new(kind, Span::new(1, 1, 1))
+    }
+
+    pub fn diag(&self, message: impl Into<String>) -> crate::error::Diagnostic {
+        self.span.diag(message)
+    }
+}
+
+/// One `name: value` inside a layer or a family body. The span covers the
+/// name, which is what a mistyped parameter has to point at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Param {
+    pub name: String,
+    pub value: Expr,
+    pub span: Span,
+}
+
+impl Param {
+    pub fn diag(&self, message: impl Into<String>) -> crate::error::Diagnostic {
+        self.span.diag(message)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Family {
     pub count: u32,
     pub alias: String,
-    pub params: Vec<(String, Expr)>,
+    pub params: Vec<Param>,
     pub line: u32,
     pub col: u32,
+    /// How long the `strands` keyword is, so a message about the block can
+    /// underline all of it.
+    pub keyword_len: u32,
 }
 
 impl Family {
     pub fn param(&self, name: &str) -> Option<&Expr> {
-        self.params.iter().find(|(n, _)| n == name).map(|(_, e)| e)
+        self.params
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| &p.value)
+    }
+
+    /// Where the parameter is written, or the block's keyword when it is
+    /// missing: the two places a message about it can point.
+    pub fn param_span(&self, name: &str) -> Span {
+        self.params
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| p.span)
+            .unwrap_or_else(|| Span::new(self.line, self.col, self.keyword_len))
     }
 }
 
@@ -78,24 +165,40 @@ impl Family {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
     pub alias: String,
-    pub params: Vec<(String, Expr)>,
+    pub params: Vec<Param>,
     pub line: u32,
     pub col: u32,
+    /// How long the layer keyword is, so a message about the block can
+    /// underline all of it.
+    pub keyword_len: u32,
 }
 
 impl Layer {
     pub fn param(&self, name: &str) -> Option<&Expr> {
-        self.params.iter().find(|(n, _)| n == name).map(|(_, e)| e)
+        self.params
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| &p.value)
+    }
+
+    /// Where the parameter is written, or the block's keyword when it is
+    /// missing: the two places a message about it can point.
+    pub fn param_span(&self, name: &str) -> Span {
+        self.params
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| p.span)
+            .unwrap_or_else(|| Span::new(self.line, self.col, self.keyword_len))
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Action {
     pub target: String,
+    /// Where the target is written: the word a misspelt alias points at.
+    pub span: Span,
     pub name: String,
     pub args: Vec<(Option<String>, Expr)>,
-    pub line: u32,
-    pub col: u32,
 }
 
 impl Action {
@@ -120,15 +223,17 @@ impl Action {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Let {
     pub name: String,
+    /// Where the name is written, after the `let` keyword.
+    pub span: Span,
     pub value: Expr,
-    pub line: u32,
-    pub col: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rule {
     /// The signal it watches, for `on`; `None` for `every`.
     pub source: Option<String>,
+    /// Where that name is written, for when it is not a signal.
+    pub source_span: Option<Span>,
     /// The period in seconds, for `every`.
     pub every: Option<f64>,
     pub condition: Option<(CmpOp, f64)>,
@@ -179,11 +284,15 @@ impl Default for Finish {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scene {
     pub name: String,
-    pub background: Rgba,
+    /// The `scene` keyword: where a scene missing a required key points.
+    pub span: Span,
+    /// `None` when the scene forgot it, which the checker reports so the other
+    /// errors are reported with it rather than after it.
+    pub background: Option<Rgba>,
     pub palette: Vec<Rgba>,
     /// The live value the palette slides with, from `palette: […] follows <value>`.
     pub palette_follow: Option<Expr>,
-    pub center: (f64, f64),
+    pub center: Option<(f64, f64)>,
     pub families: Vec<Family>,
     pub filaments: Option<Layer>,
     pub stars: Option<Layer>,

@@ -108,20 +108,22 @@ fn a_fold_of_the_wrong_size_is_reported() {
         ),
     ] {
         let source = BASE.replace("FOLD", fold).replace("RULES", "");
-        let scene = parse(&source).expect("parses");
-        let error = check(&scene).unwrap_err();
-        let text = format!("{:?}", error[0]);
-        assert!(text.contains(expected), "{fold}: {text}");
+        // A fold's size is checked where the number is written, so the caret
+        // lands on it.
+        let error = parse(&source).unwrap_err();
+        assert!(error.message.contains(expected), "{fold}: {error}");
     }
 }
 
 #[test]
 fn the_same_fold_twice_is_reported() {
     let source = BASE.replace("FOLD", "polar\n  polar").replace("RULES", "");
-    let scene = parse(&source).expect("parses");
-    let error = check(&scene).unwrap_err();
-    let text = format!("{:?}", error[0]);
-    assert!(text.contains("the polar fold is applied twice"), "{text}");
+    let error = parse(&source).unwrap_err();
+    assert!(
+        error.message.contains("the polar fold is applied twice"),
+        "{error}"
+    );
+    assert_eq!(error.line, 4, "the second one is the one to remove");
 }
 
 #[test]

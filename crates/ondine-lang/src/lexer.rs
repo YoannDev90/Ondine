@@ -16,6 +16,8 @@ pub struct Spanned {
     pub token: Token,
     pub line: u32,
     pub col: u32,
+    /// How many characters the token covers, so a message can underline it.
+    pub len: u32,
 }
 
 const PUNCT: &str = "{}()[]:,.><+-*/=";
@@ -66,6 +68,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 token: Token::Color(color),
                 line: start_line,
                 col: start_col,
+                len: col - start_col,
             });
             continue;
         }
@@ -115,12 +118,14 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                     token: Token::Duration(seconds),
                     line: start_line,
                     col: start_col,
+                    len: col - start_col,
                 });
             } else {
                 out.push(Spanned {
                     token: Token::Number(value),
                     line: start_line,
                     col: start_col,
+                    len: col - start_col,
                 });
             }
             continue;
@@ -137,6 +142,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 token: Token::Ident(ident),
                 line: start_line,
                 col: start_col,
+                len: col - start_col,
             });
             continue;
         }
@@ -187,6 +193,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 token: Token::Str(text),
                 line: start_line,
                 col: start_col,
+                len: col - start_col,
             });
             continue;
         }
@@ -196,6 +203,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Spanned>, Diagnostic> {
                 token: Token::Punct(c),
                 line: start_line,
                 col: start_col,
+                len: col - start_col,
             });
             i += 1;
             col += 1;

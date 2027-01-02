@@ -1,4 +1,4 @@
-use ondine_lang::ast::{CmpOp, Expr, Op, Rgba};
+use ondine_lang::ast::{CmpOp, ExprKind, Op, Rgba};
 use ondine_lang::parse;
 
 const MINIMAL: &str = r##"
@@ -23,20 +23,20 @@ scene "swirl" {
 fn parses_minimal_scene() {
     let scene = parse(MINIMAL).expect("scene should parse");
     assert_eq!(scene.name, "swirl");
-    assert_eq!(scene.background, Rgba::from_hex("#0a0d12").unwrap());
+    assert_eq!(scene.background, Some(Rgba::from_hex("#0a0d12").unwrap()));
     assert_eq!(scene.palette.len(), 2);
-    assert_eq!(scene.center, (0.62, 0.50));
+    assert_eq!(scene.center, Some((0.62, 0.50)));
     assert_eq!(scene.families.len(), 1);
     assert_eq!(scene.families[0].count, 72);
     assert_eq!(scene.families[0].alias, "s");
 
-    match scene.families[0].param("radius").unwrap() {
-        Expr::Binary(Op::Add, left, right) => {
-            assert_eq!(**left, Expr::Number(0.060));
-            match &**right {
-                Expr::Binary(Op::Mul, lhs, rhs) => {
-                    assert_eq!(**lhs, Expr::Index);
-                    assert_eq!(**rhs, Expr::Number(0.004));
+    match &scene.families[0].param("radius").unwrap().kind {
+        ExprKind::Binary(Op::Add, left, right) => {
+            assert_eq!(left.kind, ExprKind::Number(0.060));
+            match &right.kind {
+                ExprKind::Binary(Op::Mul, lhs, rhs) => {
+                    assert_eq!(lhs.kind, ExprKind::Index);
+                    assert_eq!(rhs.kind, ExprKind::Number(0.004));
                 }
                 other => panic!("unexpected right side: {other:?}"),
             }
@@ -56,8 +56,11 @@ fn parses_rule_with_threshold() {
     assert_eq!(rule.actions.len(), 1);
     assert_eq!(rule.actions[0].target, "s");
     assert_eq!(rule.actions[0].name, "tighten");
-    assert_eq!(rule.actions[0].positional(), vec![&Expr::Number(0.02)]);
-    assert_eq!(rule.actions[0].named("over"), Some(&Expr::Number(2.0)));
+    assert_eq!(rule.actions[0].positional()[0].kind, ExprKind::Number(0.02));
+    assert_eq!(
+        rule.actions[0].named("over").unwrap().kind,
+        ExprKind::Number(2.0)
+    );
 }
 
 #[test]
@@ -88,7 +91,10 @@ let heat = cpu.load * 0.6
 #[test]
 fn a_palette_may_follow_a_live_value() {
     let scene = parse(FOLLOWING).expect("a following palette should parse");
-    assert_eq!(scene.palette_follow, Some(Expr::Name("heat".to_string())));
+    assert_eq!(
+        scene.palette_follow.as_ref().map(|expr| &expr.kind),
+        Some(&ExprKind::Name("heat".to_string()))
+    );
     assert_eq!(scene.palette.len(), 3);
 }
 
@@ -106,8 +112,8 @@ scene "harbour" {
     )
     .expect("a palette may follow a signal");
     assert_eq!(
-        scene.palette_follow,
-        Some(Expr::Name("time.day".to_string()))
+        scene.palette_follow.as_ref().map(|expr| &expr.kind),
+        Some(&ExprKind::Name("time.day".to_string()))
     );
 }
 

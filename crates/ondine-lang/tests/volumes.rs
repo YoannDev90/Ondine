@@ -196,17 +196,15 @@ fn a_finish_amount_outside_zero_to_one_is_refused() {
         .replace("LAYER", SMOKE)
         .replace("FINISH", "  finish { bloom: 1.5 }\n")
         .replace("RULES", "");
-    let scene = parse(&source).expect("parses");
-    let message = check(&scene)
-        .expect_err("checks")
-        .iter()
-        .map(|d| d.to_string())
-        .collect::<Vec<_>>()
-        .join("\n");
+    // The amount is refused where it is written, so the caret is on the number.
+    let error = parse(&source).expect_err("a finish amount is a dose, not a scale");
     assert!(
-        message.contains("finish bloom must be between 0 and 1"),
-        "{message}"
+        error
+            .message
+            .contains("finish bloom must be between 0 and 1"),
+        "{error}"
     );
+    assert_eq!(error.line, 20, "the caret is on the amount, not the block");
 }
 
 #[test]

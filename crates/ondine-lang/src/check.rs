@@ -1,11 +1,36 @@
-use crate::ast::{self, CmpOp, Expr, Modifier, Op, Rgba};
-use crate::error::Diagnostic;
+use crate::ast::{self, CmpOp, Expr, ExprKind, Op, Rgba};
+use crate::error::{nearest, Diagnostic};
 use crate::ir::{
     ActionKind, AuroraTable, BoltTable, CausticTable, Channel, CheckedScene, CompiledAction,
     CompiledRule, CrystalTable, Ease, FamilyTable, Formula, FrondTable, Ink, MoonTable, OceanTable,
     PrecipTable, Program, RidgeTable, RippleTable, SignalId, SmokeTable, StarTable, SurfaceTable,
     Target, Trigger, Value,
 };
+
+/// The channels an action may use, and the easings it may name, for the
+/// suggestion a misspelt one gets.
+const CHANNELS: [&str; 7] = [
+    "pulse", "tighten", "glow", "tint", "lean", "hold", "release",
+];
+
+const EASES: [&str; 12] = [
+    "linear",
+    "in_quad",
+    "out_quad",
+    "in_out_quad",
+    "in_cubic",
+    "out_cubic",
+    "in_out_cubic",
+    "in_sine",
+    "out_sine",
+    "in_out_sine",
+    "in_back",
+    "out_back",
+];
+
+/// The functions a scene may call in an expression, for the suggestion a
+/// misspelt one gets.
+const FUNCTIONS: [&str; 6] = ["noise", "random", "clamp", "lerp", "smoothstep", "vec2"];
 
 const FAMILY_PARAMS: [&str; 7] = ["radius", "sweep", "reach", "width", "color", "dot", "cap"];
 const FILAMENT_PARAMS: [&str; 8] = [
@@ -29,16 +54,42 @@ const CAUSTIC_PARAMS: [&str; 8] = [
 pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut errors = Vec::new();
 
+    // Nothing below gives up early: every problem is collected so one run of
+    // `ondine check` lists them all.
     if scene.families.len() > 1 {
-        errors.push(Diagnostic::new(
-            1,
-            1,
-            format!(
-                "a scene takes at most one strands family, found {}",
-                scene.families.len()
-            ),
-        ));
-        return Err(errors);
+        let second = &scene.families[1];
+        errors.push(
+            ast::Span::new(second.line, second.col, "strands".len() as u32)
+                .diag(format!(
+                    "a scene takes at most one strands family, found {}",
+                    scene.families.len()
+                ))
+                .with_help("give the extra strands a home in another scene"),
+        );
+    }
+    if scene.background.is_none() {
+        errors.push(
+            scene
+                .span
+                .diag("scene needs a background colour")
+                .with_help("write `background: #05080c` inside the block"),
+        );
+    }
+    if scene.palette.is_empty() {
+        errors.push(
+            scene
+                .span
+                .diag("scene needs a palette")
+                .with_help("write `palette: [ #04121a, #7fe3ff ]` inside the block"),
+        );
+    }
+    if scene.center.is_none() {
+        errors.push(
+            scene
+                .span
+                .diag("scene needs a center")
+                .with_help("write `center: (0.5, 0.5)` inside the block"),
+        );
     }
     if scene.families.is_empty()
         && scene.filaments.is_none()
@@ -56,12 +107,14 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         && scene.ridge.is_none()
         && scene.bolt.is_none()
     {
-        errors.push(Diagnostic::new(
-            1,
-            1,
-            "a scene needs at least one layer: strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, aurora, moon, frond or surface",
-        ));
-        return Err(errors);
+        errors.push(
+            scene
+                .span
+                .diag("a scene needs at least one layer")
+                .with_help(
+                    "strands, filaments, stars, ripple, caustic, smoke, crystal, ocean, aurora, moon, frond, surface, precip, ridge or bolt",
+                ),
+        );
     }
 
     let ctx = EvalCtx {
@@ -301,22 +354,23 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     let mut visible: Vec<String> = Vec::new();
     for binding in &scene.lets {
         if let Some(signal) = SignalId::from_name(&binding.name) {
-            errors.push(Diagnostic::new(
-                binding.line,
-                binding.col,
-                format!(
-                    "'{}' is a signal, so it cannot be a let name",
-                    signal.name()
-                ),
-            ));
+            errors.push(
+                binding
+                    .span
+                    .diag(format!(
+                        "'{}' is a signal, so it cannot be a let name",
+                        signal.name()
+                    ))
+                    .with_help("pick a name of your own, like `heat` or `mood`"),
+            );
             continue;
         }
         if visible.contains(&binding.name) {
-            errors.push(Diagnostic::new(
-                binding.line,
-                binding.col,
-                format!("'{}' is already bound", binding.name),
-            ));
+            errors.push(
+                binding
+                    .span
+                    .diag(format!("'{}' is already bound", binding.name)),
+            );
             continue;
         }
         let ctx = EvalCtx {
@@ -328,7 +382,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
                 program.lets.push((binding.name.clone(), formula));
                 visible.push(binding.name.clone());
             }
-            Err(message) => errors.push(Diagnostic::new(binding.line, binding.col, message)),
+            Err(diagnostic) => errors.push(diagnostic),
         }
     }
     let ctx = EvalCtx {
@@ -338,7 +392,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
     if let Some(expr) = &scene.palette_follow {
         match ctx.formula(expr) {
             Ok(formula) => program.palette_follow = Some(formula),
-            Err(message) => errors.push(Diagnostic::new(1, 1, message)),
+            Err(diagnostic) => errors.push(diagnostic),
         }
     }
     for rule in &scene.rules {
@@ -348,24 +402,7 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
         }
     }
 
-    check_modifiers(&scene.modifiers, &mut errors);
-
     let finish = scene.finish.unwrap_or_default();
-    for (term, value) in [
-        ("bloom", finish.bloom),
-        ("vignette", finish.vignette),
-        ("grain", finish.grain),
-        ("aberration", finish.aberration),
-        ("dither", finish.dither),
-    ] {
-        if !(0.0..=1.0).contains(&value) {
-            errors.push(Diagnostic::new(
-                1,
-                1,
-                format!("finish {term} must be between 0 and 1"),
-            ));
-        }
-    }
 
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -374,9 +411,11 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
 
     Ok(CheckedScene {
         name: scene.name.clone(),
-        background: scene.background,
+        // A missing key was reported above, so the values here never reach a
+        // shader; the defaults keep the type honest.
+        background: scene.background.unwrap_or(Rgba::new(0.0, 0.0, 0.0, 1.0)),
         palette: scene.palette.clone(),
-        center: scene.center,
+        center: scene.center.unwrap_or((0.5, 0.5)),
         family,
         filaments,
         stars,
@@ -401,26 +440,25 @@ pub fn check(scene: &ast::Scene) -> Result<CheckedScene, Vec<Diagnostic>> {
 fn check_family(family: &ast::Family, ctx: &EvalCtx) -> Result<FamilyTable, Vec<Diagnostic>> {
     let mut errors = Vec::new();
 
-    for (name, _) in &family.params {
-        if !FAMILY_PARAMS.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                family.line,
-                family.col,
-                format!(
-                    "unknown family parameter '{name}' (expected one of {})",
-                    FAMILY_PARAMS.join(", ")
-                ),
-            ));
+    for param in &family.params {
+        if FAMILY_PARAMS.contains(&param.name.as_str()) {
+            continue;
         }
+        let mut diagnostic = param.diag(format!("unknown family parameter '{}'", param.name));
+        diagnostic = match nearest(&param.name, FAMILY_PARAMS) {
+            Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+            None => diagnostic.with_help(format!("strands take {}", FAMILY_PARAMS.join(", "))),
+        };
+        errors.push(diagnostic);
     }
 
     for required in ["radius", "sweep", "reach", "width", "color"] {
         if family.param(required).is_none() {
-            errors.push(Diagnostic::new(
-                family.line,
-                family.col,
-                format!("family '{}' is missing '{required}'", family.alias),
-            ));
+            errors.push(
+                family
+                    .param_span(required)
+                    .diag(format!("family '{}' is missing '{required}'", family.alias)),
+            );
         }
     }
     if !errors.is_empty() {
@@ -429,13 +467,9 @@ fn check_family(family: &ast::Family, ctx: &EvalCtx) -> Result<FamilyTable, Vec<
     }
 
     if let Some(expr) = family.param("cap") {
-        match expr {
-            Expr::Name(name) if name == "round" => {}
-            _ => errors.push(Diagnostic::new(
-                family.line,
-                family.col,
-                "only round caps are supported in Phase 1",
-            )),
+        match &expr.kind {
+            ExprKind::Name(name) if name == "round" => {}
+            _ => errors.push(expr.diag("only round caps are supported in Phase 1")),
         }
     }
 
@@ -458,38 +492,38 @@ fn check_family(family: &ast::Family, ctx: &EvalCtx) -> Result<FamilyTable, Vec<
             table.radius_a = a;
             table.radius_b = b;
         }
-        Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+        Err(diagnostic) => errors.push(diagnostic),
     }
 
     let sweep = family.param("sweep").unwrap();
     match series(sweep, count, ctx) {
         Ok(values) => table.sweep = values,
-        Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+        Err(diagnostic) => errors.push(diagnostic),
     }
 
     let reach = family.param("reach").unwrap();
     match series(reach, count, ctx) {
         Ok(values) => table.reach = values,
-        Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+        Err(diagnostic) => errors.push(diagnostic),
     }
 
     let width = family.param("width").unwrap();
     match constant(width, ctx) {
         Ok(value) => table.width = value,
-        Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+        Err(diagnostic) => errors.push(diagnostic),
     }
 
     if let Some(dot) = family.param("dot") {
         match constant(dot, ctx) {
             Ok(value) => table.dot = value,
-            Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+            Err(diagnostic) => errors.push(diagnostic),
         }
     }
 
     let color = family.param("color").unwrap();
     match color_series(color, count, ctx) {
         Ok(values) => table.colors = values,
-        Err(message) => errors.push(Diagnostic::new(family.line, family.col, message)),
+        Err(diagnostic) => errors.push(diagnostic),
     }
 
     if !errors.is_empty() {
@@ -503,40 +537,22 @@ fn check_filaments(
     layer: &ast::Layer,
     ctx: &EvalCtx,
 ) -> Result<crate::ir::FilamentTable, Vec<Diagnostic>> {
+    allowed(layer, "filaments", &FILAMENT_PARAMS)?;
     let mut errors = Vec::new();
 
-    for (name, _) in &layer.params {
-        if !FILAMENT_PARAMS.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!(
-                    "unknown filaments parameter '{name}' (expected one of {})",
-                    FILAMENT_PARAMS.join(", ")
-                ),
-            ));
-        }
-    }
-    if !errors.is_empty() {
-        errors.sort_by_key(|e| (e.line, e.col));
-        return Err(errors);
-    }
-
     let mut table = crate::ir::FilamentTable::default();
-    for (name, expr) in &layer.params {
-        let line = layer.line;
-        let col = layer.col;
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         match name.as_str() {
             "color" => match ctx.at(0.0).ink(expr) {
                 Ok(ink) => table.color = ink,
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
             field => match constant(expr, ctx) {
-                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
-                    line,
-                    col,
-                    format!("filaments '{field}' cannot be negative"),
-                )),
+                Ok(value) if value < 0.0 => {
+                    errors.push(expr.diag(format!("filaments '{field}' cannot be negative")))
+                }
                 Ok(value) => match field {
                     "count" => table.count = value,
                     "scale" => table.scale = value,
@@ -547,24 +563,24 @@ fn check_filaments(
                     "dust" => table.dust = value,
                     _ => unreachable!("validated above"),
                 },
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
         }
     }
 
     if table.count < 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "filaments count must be at least 1",
-        ));
+        errors.push(
+            layer
+                .param_span("count")
+                .diag("filaments count must be at least 1"),
+        );
     }
     if table.scale <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "filaments scale must be positive",
-        ));
+        errors.push(
+            layer
+                .param_span("scale")
+                .diag("filaments scale must be positive"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -575,37 +591,6 @@ fn check_filaments(
 
 /// The folds are cheap to apply and expensive to get wrong: a tile of zero
 /// repeats nothing, and a kaleidoscope of one wedge splits the frame.
-fn check_modifiers(modifiers: &[Modifier], errors: &mut Vec<Diagnostic>) {
-    let mut seen: Vec<&str> = Vec::new();
-    for modifier in modifiers {
-        let name = match modifier {
-            Modifier::Mirror { .. } => "mirror",
-            Modifier::Tile(_) => "tile",
-            Modifier::Kaleidoscope(_) => "kaleidoscope",
-            Modifier::Polar => "polar",
-        };
-        match modifier {
-            Modifier::Tile(count) if !(1.0..=8.0).contains(count) => errors.push(Diagnostic::new(
-                1,
-                1,
-                "tile must be between 1 and 8 repeats",
-            )),
-            Modifier::Kaleidoscope(count) if !(2.0..=24.0).contains(count) => errors.push(
-                Diagnostic::new(1, 1, "kaleidoscope takes between 2 and 24 wedges"),
-            ),
-            _ => {}
-        }
-        if seen.contains(&name) {
-            errors.push(Diagnostic::new(
-                1,
-                1,
-                format!("the {name} fold is applied twice"),
-            ));
-        }
-        seen.push(name);
-    }
-}
-
 const SMOKE_PARAMS: [&str; 8] = [
     "scale", "speed", "billow", "softness", "density", "opacity", "color", "body",
 ];
@@ -653,17 +638,16 @@ const OCEAN_PARAMS: [&str; 8] = [
 /// a silently ignored line.
 fn allowed(layer: &ast::Layer, kind: &str, known: &[&str]) -> Result<(), Vec<Diagnostic>> {
     let mut errors = Vec::new();
-    for (name, _) in &layer.params {
-        if !known.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!(
-                    "unknown {kind} parameter '{name}' (expected one of {})",
-                    known.join(", ")
-                ),
-            ));
+    for param in &layer.params {
+        if known.contains(&param.name.as_str()) {
+            continue;
         }
+        let mut diagnostic = param.diag(format!("unknown {kind} parameter '{}'", param.name));
+        diagnostic = match nearest(&param.name, known.iter().copied()) {
+            Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+            None => diagnostic.with_help(format!("{kind} takes {}", known.join(", "))),
+        };
+        errors.push(diagnostic);
     }
     if errors.is_empty() {
         Ok(())
@@ -676,7 +660,6 @@ fn allowed(layer: &ast::Layer, kind: &str, known: &[&str]) -> Result<(), Vec<Dia
 /// One number from a layer body, refused when it is negative: every numeric
 /// parameter of these three layers is a size, a rate or an amount.
 fn amount(
-    layer: &ast::Layer,
     expr: &Expr,
     ctx: &EvalCtx,
     kind: &str,
@@ -685,32 +668,22 @@ fn amount(
 ) -> Option<f64> {
     match constant(expr, ctx) {
         Ok(value) if value < 0.0 => {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!("{kind} '{field}' cannot be negative"),
-            ));
+            errors.push(expr.diag(format!("{kind} '{field}' cannot be negative")));
             None
         }
         Ok(value) => Some(value),
-        Err(message) => {
-            errors.push(Diagnostic::new(layer.line, layer.col, message));
+        Err(diagnostic) => {
+            errors.push(diagnostic);
             None
         }
     }
 }
 
-fn tint(
-    layer: &ast::Layer,
-    expr: &Expr,
-    ctx: &EvalCtx,
-    fallback: Ink,
-    errors: &mut Vec<Diagnostic>,
-) -> Ink {
+fn tint(expr: &Expr, ctx: &EvalCtx, fallback: Ink, errors: &mut Vec<Diagnostic>) -> Ink {
     match ctx.at(0.0).ink(expr) {
         Ok(ink) => ink,
-        Err(message) => {
-            errors.push(Diagnostic::new(layer.line, layer.col, message));
+        Err(diagnostic) => {
+            errors.push(diagnostic);
             fallback
         }
     }
@@ -720,12 +693,14 @@ fn check_smoke(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SmokeTable, Vec<Diag
     allowed(layer, "smoke", &SMOKE_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = SmokeTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "smoke", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "smoke", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -740,11 +715,11 @@ fn check_smoke(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SmokeTable, Vec<Diag
         }
     }
     if table.scale <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "smoke scale must be greater than zero",
-        ));
+        errors.push(
+            layer
+                .param_span("scale")
+                .diag("smoke scale must be greater than zero"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -757,12 +732,14 @@ fn check_crystal(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CrystalTable, Vec<
     allowed(layer, "crystal", &CRYSTAL_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = CrystalTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "crystal", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "crystal", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -776,11 +753,11 @@ fn check_crystal(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CrystalTable, Vec<
         }
     }
     if !(1.0..=24.0).contains(&table.scale) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "crystal scale must be between 1 and 24 cells",
-        ));
+        errors.push(
+            layer
+                .param_span("scale")
+                .diag("crystal scale must be between 1 and 24 cells"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -793,12 +770,14 @@ fn check_ocean(layer: &ast::Layer, ctx: &EvalCtx) -> Result<OceanTable, Vec<Diag
     allowed(layer, "ocean", &OCEAN_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = OceanTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "ocean", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "ocean", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -813,18 +792,18 @@ fn check_ocean(layer: &ast::Layer, ctx: &EvalCtx) -> Result<OceanTable, Vec<Diag
         }
     }
     if !(0.05..=0.95).contains(&table.horizon) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ocean horizon must sit between 0.05 and 0.95",
-        ));
+        errors.push(
+            layer
+                .param_span("horizon")
+                .diag("ocean horizon must sit between 0.05 and 0.95"),
+        );
     }
     if table.chop < 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ocean chop must be at least 1",
-        ));
+        errors.push(
+            layer
+                .param_span("chop")
+                .diag("ocean chop must be at least 1"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -837,21 +816,23 @@ fn check_precip(layer: &ast::Layer, ctx: &EvalCtx) -> Result<PrecipTable, Vec<Di
     allowed(layer, "precip", &PRECIP_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = PrecipTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
         let mixed = if name == "slant" {
             match constant(expr, ctx) {
                 Ok(value) => Some(value),
-                Err(message) => {
-                    errors.push(Diagnostic::new(layer.line, layer.col, message));
+                Err(diagnostic) => {
+                    errors.push(diagnostic);
                     None
                 }
             }
         } else {
-            amount(layer, expr, ctx, "precip", name, &mut errors)
+            amount(expr, ctx, "precip", name, &mut errors)
         };
         let Some(value) = mixed else {
             continue;
@@ -868,18 +849,18 @@ fn check_precip(layer: &ast::Layer, ctx: &EvalCtx) -> Result<PrecipTable, Vec<Di
         }
     }
     if !(4.0..=160.0).contains(&table.count) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "precip count must be between 4 and 160 drops",
-        ));
+        errors.push(
+            layer
+                .param_span("count")
+                .diag("precip count must be between 4 and 160 drops"),
+        );
     }
     if table.width <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "precip width must be greater than zero",
-        ));
+        errors.push(
+            layer
+                .param_span("width")
+                .diag("precip width must be greater than zero"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -892,12 +873,14 @@ fn check_ridge(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RidgeTable, Vec<Diag
     allowed(layer, "ridge", &RIDGE_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = RidgeTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "ridge", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "ridge", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -913,18 +896,18 @@ fn check_ridge(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RidgeTable, Vec<Diag
         }
     }
     if !(1.0..=5.0).contains(&table.layers) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ridge layers must be between 1 and 5",
-        ));
+        errors.push(
+            layer
+                .param_span("layers")
+                .diag("ridge layers must be between 1 and 5"),
+        );
     }
     if !(0.02..=0.95).contains(&table.height) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ridge height must be between 0.02 and 0.95",
-        ));
+        errors.push(
+            layer
+                .param_span("height")
+                .diag("ridge height must be between 0.02 and 0.95"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -937,12 +920,14 @@ fn check_bolt(layer: &ast::Layer, ctx: &EvalCtx) -> Result<BoltTable, Vec<Diagno
     allowed(layer, "bolt", &BOLT_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = BoltTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "bolt", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "bolt", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -957,18 +942,18 @@ fn check_bolt(layer: &ast::Layer, ctx: &EvalCtx) -> Result<BoltTable, Vec<Diagno
         }
     }
     if table.rate <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "bolt rate must be greater than zero",
-        ));
+        errors.push(
+            layer
+                .param_span("rate")
+                .diag("bolt rate must be greater than zero"),
+        );
     }
     if table.decay <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "bolt decay must be greater than zero",
-        ));
+        errors.push(
+            layer
+                .param_span("decay")
+                .diag("bolt decay must be greater than zero"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -981,12 +966,14 @@ fn check_aurora(layer: &ast::Layer, ctx: &EvalCtx) -> Result<AuroraTable, Vec<Di
     allowed(layer, "aurora", &AURORA_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = AuroraTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "aurora", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "aurora", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -1002,18 +989,18 @@ fn check_aurora(layer: &ast::Layer, ctx: &EvalCtx) -> Result<AuroraTable, Vec<Di
         }
     }
     if !(1.0..=5.0).contains(&table.ribbons) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "aurora ribbons must be between 1 and 5",
-        ));
+        errors.push(
+            layer
+                .param_span("ribbons")
+                .diag("aurora ribbons must be between 1 and 5"),
+        );
     }
     if table.fall <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "aurora fall must be greater than zero",
-        ));
+        errors.push(
+            layer
+                .param_span("fall")
+                .diag("aurora fall must be greater than zero"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1026,26 +1013,26 @@ fn check_moon(layer: &ast::Layer, ctx: &EvalCtx) -> Result<MoonTable, Vec<Diagno
     allowed(layer, "moon", &MOON_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = MoonTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
         // `live` is not a value but a source: the daemon measures the sky and
         // the shader follows it, so the number never reaches the shader.
-        if matches!(expr, ast::Expr::Name(word) if word == "live") {
+        if matches!(&expr.kind, ExprKind::Name(word) if word == "live") {
             match name.as_str() {
                 "phase" => table.live_phase = true,
                 "y" => table.live_y = true,
-                _ => errors.push(Diagnostic::new(
-                    layer.line,
-                    layer.col,
-                    format!("moon '{name}' cannot be live; only phase and y can"),
-                )),
+                _ => errors.push(param.diag(format!(
+                    "moon '{name}' cannot be live; only phase and y can"
+                ))),
             }
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "moon", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "moon", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -1059,18 +1046,14 @@ fn check_moon(layer: &ast::Layer, ctx: &EvalCtx) -> Result<MoonTable, Vec<Diagno
         }
     }
     if table.size <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "moon size must be positive",
-        ));
+        errors.push(layer.param_span("size").diag("moon size must be positive"));
     }
     if table.phase > 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "moon phase runs from 0 (new) to 1 (full)",
-        ));
+        errors.push(
+            layer
+                .param_span("phase")
+                .diag("moon phase runs from 0 (new) to 1 (full)"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1083,12 +1066,14 @@ fn check_frond(layer: &ast::Layer, ctx: &EvalCtx) -> Result<FrondTable, Vec<Diag
     allowed(layer, "frond", &FROND_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = FrondTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "frond", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "frond", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -1107,18 +1092,18 @@ fn check_frond(layer: &ast::Layer, ctx: &EvalCtx) -> Result<FrondTable, Vec<Diag
     // The solver is handed the same grid, so a bed too fine to draw is refused
     // here rather than silently thinned later.
     if table.height <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "frond height must be positive",
-        ));
+        errors.push(
+            layer
+                .param_span("height")
+                .diag("frond height must be positive"),
+        );
     }
     if table.width <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "frond width must be positive",
-        ));
+        errors.push(
+            layer
+                .param_span("width")
+                .diag("frond width must be positive"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1131,12 +1116,14 @@ fn check_surface(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SurfaceTable, Vec<
     allowed(layer, "surface", &SURFACE_PARAMS)?;
     let mut errors = Vec::new();
     let mut table = SurfaceTable::default();
-    for (name, expr) in &layer.params {
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         if name == "color" {
-            table.color = tint(layer, expr, ctx, table.color, &mut errors);
+            table.color = tint(expr, ctx, table.color, &mut errors);
             continue;
         }
-        let Some(value) = amount(layer, expr, ctx, "surface", name, &mut errors) else {
+        let Some(value) = amount(expr, ctx, "surface", name, &mut errors) else {
             continue;
         };
         match name.as_str() {
@@ -1150,11 +1137,11 @@ fn check_surface(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SurfaceTable, Vec<
         }
     }
     if table.depth <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "surface depth must be positive",
-        ));
+        errors.push(
+            layer
+                .param_span("depth")
+                .diag("surface depth must be positive"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1164,40 +1151,22 @@ fn check_surface(layer: &ast::Layer, ctx: &EvalCtx) -> Result<SurfaceTable, Vec<
 }
 
 fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Diagnostic>> {
+    allowed(layer, "ripple", &RIPPLE_PARAMS)?;
     let mut errors = Vec::new();
 
-    for (name, _) in &layer.params {
-        if !RIPPLE_PARAMS.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!(
-                    "unknown ripple parameter '{name}' (expected one of {})",
-                    RIPPLE_PARAMS.join(", ")
-                ),
-            ));
-        }
-    }
-    if !errors.is_empty() {
-        errors.sort_by_key(|e| (e.line, e.col));
-        return Err(errors);
-    }
-
     let mut table = RippleTable::default();
-    for (name, expr) in &layer.params {
-        let line = layer.line;
-        let col = layer.col;
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         match name.as_str() {
             "color" => match ctx.at(0.0).ink(expr) {
                 Ok(ink) => table.color = ink,
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
             field => match constant(expr, ctx) {
-                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
-                    line,
-                    col,
-                    format!("ripple '{field}' cannot be negative"),
-                )),
+                Ok(value) if value < 0.0 => {
+                    errors.push(expr.diag(format!("ripple '{field}' cannot be negative")))
+                }
                 Ok(value) => match field {
                     "sources" => table.sources = value,
                     "reach" => table.reach = value,
@@ -1209,24 +1178,24 @@ fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Di
                     "refract" => table.refract = value,
                     _ => unreachable!("validated above"),
                 },
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
         }
     }
 
     if !(1.0..=12.0).contains(&table.sources) {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ripple sources must be between 1 and 12",
-        ));
+        errors.push(
+            layer
+                .param_span("sources")
+                .diag("ripple sources must be between 1 and 12"),
+        );
     }
     if table.waves < 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "ripple waves must be at least 1",
-        ));
+        errors.push(
+            layer
+                .param_span("waves")
+                .diag("ripple waves must be at least 1"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1236,40 +1205,22 @@ fn check_ripple(layer: &ast::Layer, ctx: &EvalCtx) -> Result<RippleTable, Vec<Di
 }
 
 fn check_caustic(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CausticTable, Vec<Diagnostic>> {
+    allowed(layer, "caustic", &CAUSTIC_PARAMS)?;
     let mut errors = Vec::new();
 
-    for (name, _) in &layer.params {
-        if !CAUSTIC_PARAMS.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!(
-                    "unknown caustic parameter '{name}' (expected one of {})",
-                    CAUSTIC_PARAMS.join(", ")
-                ),
-            ));
-        }
-    }
-    if !errors.is_empty() {
-        errors.sort_by_key(|e| (e.line, e.col));
-        return Err(errors);
-    }
-
     let mut table = CausticTable::default();
-    for (name, expr) in &layer.params {
-        let line = layer.line;
-        let col = layer.col;
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         match name.as_str() {
             "color" => match ctx.at(0.0).ink(expr) {
                 Ok(ink) => table.color = ink,
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
             field => match constant(expr, ctx) {
-                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
-                    line,
-                    col,
-                    format!("caustic '{field}' cannot be negative"),
-                )),
+                Ok(value) if value < 0.0 => {
+                    errors.push(expr.diag(format!("caustic '{field}' cannot be negative")))
+                }
                 Ok(value) => match field {
                     "scale" => table.scale = value,
                     "speed" => table.speed = value,
@@ -1280,24 +1231,24 @@ fn check_caustic(layer: &ast::Layer, ctx: &EvalCtx) -> Result<CausticTable, Vec<
                     "body" => table.body = value,
                     _ => unreachable!("validated above"),
                 },
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
         }
     }
 
     if table.scale <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "caustic scale must be positive",
-        ));
+        errors.push(
+            layer
+                .param_span("scale")
+                .diag("caustic scale must be positive"),
+        );
     }
     if table.sharpness < 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "caustic sharpness must be at least 1",
-        ));
+        errors.push(
+            layer
+                .param_span("sharpness")
+                .diag("caustic sharpness must be at least 1"),
+        );
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));
@@ -1325,31 +1276,35 @@ fn compile_rule(
                 condition: rule.condition,
             }),
             None => {
-                let signals: Vec<&str> = SignalId::ALL.iter().map(|s| s.name()).collect();
-                let lets: Vec<&str> = ctx.lets.iter().map(String::as_str).collect();
-                errors.push(Diagnostic::new(
-                    rule.line,
-                    rule.col,
-                    format!(
-                        "unknown signal or let '{source}' (signals: {}; lets: {})",
-                        signals.join(", "),
-                        if lets.is_empty() {
-                            "none".to_string()
-                        } else {
-                            lets.join(", ")
-                        }
+                let span = rule
+                    .source_span
+                    .unwrap_or(ast::Span::new(rule.line, rule.col, 2));
+                let mut diagnostic = span.diag(format!("unknown signal or let '{source}'"));
+                let signals = SignalId::ALL.iter().map(|signal| signal.name());
+                let lets = ctx.lets.iter().map(String::as_str);
+                diagnostic = match nearest(source, signals.chain(lets.clone())) {
+                    Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+                    // A rule may watch a `let`, so name the ones in scope before
+                    // sending the author off to the signal list.
+                    None if !ctx.lets.is_empty() => diagnostic.with_help(format!(
+                        "the lets here are {}",
+                        lets.collect::<Vec<_>>().join(", ")
+                    )),
+                    None => diagnostic.with_help(
+                        "run `ondine signals` for the list of signals a scene can watch",
                     ),
-                ));
+                };
+                errors.push(diagnostic);
                 None
             }
         },
         (None, Some(period_s)) if period_s > 0.0 => Some(Trigger::Every { period_s }),
         (None, Some(_)) => {
-            errors.push(Diagnostic::new(
-                rule.line,
-                rule.col,
-                "every needs a period above zero".to_string(),
-            ));
+            errors.push(
+                ast::Span::new(rule.line, rule.col, 5)
+                    .diag("every needs a period above zero")
+                    .with_help("write a duration, like `every 30s`"),
+            );
             None
         }
         (None, None) => None,
@@ -1357,11 +1312,11 @@ fn compile_rule(
     };
 
     if rule.every.is_some() && rule.condition.is_some() {
-        errors.push(Diagnostic::new(
-            rule.line,
-            rule.col,
-            "every runs on a clock, so it takes no threshold".to_string(),
-        ));
+        errors.push(
+            ast::Span::new(rule.line, rule.col, 5)
+                .diag("every runs on a clock, so it takes no threshold")
+                .with_help("keep the period and drop the threshold, or use `on <signal> > 0.5`"),
+        );
     }
 
     let mut actions = Vec::new();
@@ -1376,15 +1331,17 @@ fn compile_rule(
                 .filter(|(alias, _)| !alias.is_empty())
                 .map(|(alias, _)| *alias)
                 .collect();
-            errors.push(Diagnostic::new(
-                action.line,
-                action.col,
-                format!(
-                    "unknown layer '{}' (known: {})",
-                    action.target,
-                    known.join(", ")
-                ),
-            ));
+            let mut diagnostic = action
+                .span
+                .diag(format!("unknown layer '{}'", action.target));
+            diagnostic = match nearest(&action.target, known.iter().copied()) {
+                Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+                None if known.is_empty() => {
+                    diagnostic.with_help("the scene has no layer with an alias")
+                }
+                None => diagnostic.with_help(format!("the aliases are {}", known.join(", "))),
+            };
+            errors.push(diagnostic);
             continue;
         };
         match compile_action(action, target, ctx) {
@@ -1404,7 +1361,7 @@ fn compile_action(
     target: Target,
     ctx: &EvalCtx,
 ) -> Result<CompiledAction, Diagnostic> {
-    let fail = |message: String| Diagnostic::new(action.line, action.col, message);
+    let fail = |message: String| action.span.diag(message);
     let positional = action.positional();
 
     match action.name.as_str() {
@@ -1418,7 +1375,7 @@ fn compile_action(
             let expr = positional
                 .first()
                 .ok_or_else(|| fail("hold needs a value".to_string()))?;
-            let value = ctx.value(expr).map_err(fail)?;
+            let value = ctx.value(expr)?;
             Ok(CompiledAction {
                 target,
                 channel: Channel::Energy,
@@ -1430,9 +1387,14 @@ fn compile_action(
             channel: Channel::Energy,
             kind: ActionKind::Release,
         }),
-        other => Err(fail(format!(
-            "unknown channel '{other}' (expected pulse, tighten, glow, tint, lean, hold or release)"
-        ))),
+        other => {
+            let mut diagnostic = fail(format!("unknown channel '{other}'"));
+            diagnostic = match nearest(other, CHANNELS) {
+                Some(close) => diagnostic.with_help(format!("did you mean '{close}'?")),
+                None => diagnostic.with_help(format!("a rule may use {}", CHANNELS.join(", "))),
+            };
+            Err(diagnostic)
+        }
     }
 }
 
@@ -1446,7 +1408,7 @@ fn push(
     default_ease: Ease,
     ctx: &EvalCtx,
 ) -> Result<CompiledAction, Diagnostic> {
-    let fail = |message: String| Diagnostic::new(action.line, action.col, message);
+    let fail = |message: String| action.span.diag(message);
     let positional = action.positional();
     if positional.len() != 1 {
         return Err(fail(format!(
@@ -1454,16 +1416,22 @@ fn push(
             action.name
         )));
     }
-    let value = ctx.value(positional[0]).map_err(fail)?;
+    let value = ctx.value(positional[0])?;
     let decay_s = match action.named("over") {
-        Some(expr) => ctx.number(expr).map_err(fail)?,
+        Some(expr) => ctx.number(expr)?,
         None => 0.5,
     };
     let ease = match action.named("ease") {
-        Some(Expr::Name(name)) => {
-            Ease::from_name(name).ok_or_else(|| fail(format!("unknown easing '{name}'")))?
-        }
-        Some(_) => return Err(fail("ease takes an easing name".to_string())),
+        Some(expr) => match &expr.kind {
+            ExprKind::Name(name) => Ease::from_name(name).ok_or_else(|| {
+                let mut diagnostic = expr.diag(format!("unknown easing '{name}'"));
+                if let Some(close) = nearest(name, EASES) {
+                    diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+                }
+                diagnostic
+            })?,
+            _ => return Err(expr.diag("ease takes an easing name")),
+        },
         None => default_ease,
     };
     Ok(CompiledAction {
@@ -1493,21 +1461,33 @@ impl EvalCtx<'_> {
         }
     }
 
-    fn number(&self, expr: &Expr) -> Result<f64, String> {
-        match expr {
-            Expr::Number(value) => Ok(*value),
-            Expr::Index => self
+    /// The name is neither a signal, a let nor `pi`: offer the closest signal
+    /// rather than listing all of them.
+    fn unknown_name(&self, expr: &Expr, name: &str) -> Diagnostic {
+        let mut diagnostic = expr.diag(format!("unknown name '{name}'"));
+        let signals = SignalId::ALL.iter().map(|signal| signal.name());
+        let lets = self.lets.iter().map(String::as_str);
+        if let Some(close) = nearest(name, signals.chain(lets)) {
+            diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+        }
+        diagnostic
+    }
+
+    fn number(&self, expr: &Expr) -> Result<f64, Diagnostic> {
+        match &expr.kind {
+            ExprKind::Number(value) => Ok(*value),
+            ExprKind::Index => self
                 .index
-                .ok_or_else(|| "i is only valid inside a family".to_string()),
-            Expr::Name(name) => match name.as_str() {
+                .ok_or_else(|| expr.diag("i is only valid inside a family")),
+            ExprKind::Name(name) => match name.as_str() {
                 "pi" => Ok(std::f64::consts::PI),
-                other if self.lets.iter().any(|let_name| let_name == other) => Err(format!(
+                other if self.lets.iter().any(|bound| bound == other) => Err(expr.diag(format!(
                     "'{other}' is a let binding, so it can only be used where a value is drawn"
-                )),
-                other => Err(format!("unknown name '{other}'")),
+                ))),
+                other => Err(self.unknown_name(expr, other)),
             },
-            Expr::Neg(inner) => Ok(-self.number(inner)?),
-            Expr::Binary(op, left, right) => {
+            ExprKind::Neg(inner) => Ok(-self.number(inner)?),
+            ExprKind::Binary(op, left, right) => {
                 let l = self.number(left)?;
                 let r = self.number(right)?;
                 Ok(match op {
@@ -1517,18 +1497,18 @@ impl EvalCtx<'_> {
                     Op::Div => l / r,
                 })
             }
-            Expr::Call(name, args) => {
-                let values: Result<Vec<f64>, String> =
+            ExprKind::Call(name, args) => {
+                let values: Result<Vec<f64>, Diagnostic> =
                     args.iter().map(|arg| self.number(arg)).collect();
                 let values = values?;
-                let arity = |n: usize| -> Result<(), String> {
+                let arity = |n: usize| -> Result<(), Diagnostic> {
                     if values.len() == n {
                         Ok(())
                     } else {
-                        Err(format!(
+                        Err(expr.diag(format!(
                             "{name} expects {n} arguments, got {}",
                             values.len()
-                        ))
+                        )))
                     }
                 };
                 match name.as_str() {
@@ -1557,16 +1537,22 @@ impl EvalCtx<'_> {
                         arity(2)?;
                         Ok(values[0])
                     }
-                    other => Err(format!("unknown function '{other}'")),
+                    other => {
+                        let mut diagnostic = expr.diag(format!("unknown function '{other}'"));
+                        if let Some(close) = nearest(other, FUNCTIONS) {
+                            diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+                        }
+                        Err(diagnostic)
+                    }
                 }
             }
-            Expr::PaletteIndex(inner) => self.number(inner),
+            ExprKind::PaletteIndex(inner) => self.number(inner),
         }
     }
 
     /// A value an action hands to a channel: a literal when the expression has
     /// nothing live in it, a formula the daemon recomputes otherwise.
-    fn value(&self, expr: &Expr) -> Result<Value, String> {
+    fn value(&self, expr: &Expr) -> Result<Value, Diagnostic> {
         if !self.live(expr) {
             return Ok(Value::Fixed(self.number(expr)?));
         }
@@ -1576,29 +1562,29 @@ impl EvalCtx<'_> {
     /// True when a name in the expression is a signal or a `let` binding, i.e.
     /// when the value cannot be settled at build time.
     fn live(&self, expr: &Expr) -> bool {
-        match expr {
-            Expr::Name(name) => {
+        match &expr.kind {
+            ExprKind::Name(name) => {
                 SignalId::from_name(name).is_some() || self.lets.iter().any(|l| l == name)
             }
-            Expr::Number(_) | Expr::Index => false,
-            Expr::Neg(inner) | Expr::PaletteIndex(inner) => self.live(inner),
-            Expr::Binary(_, left, right) => self.live(left) || self.live(right),
-            Expr::Call(_, args) => args.iter().any(|arg| self.live(arg)),
+            ExprKind::Number(_) | ExprKind::Index => false,
+            ExprKind::Neg(inner) | ExprKind::PaletteIndex(inner) => self.live(inner),
+            ExprKind::Binary(_, left, right) => self.live(left) || self.live(right),
+            ExprKind::Call(_, args) => args.iter().any(|arg| self.live(arg)),
         }
     }
 
-    fn formula(&self, expr: &Expr) -> Result<Formula, String> {
-        match expr {
-            Expr::Number(value) => Ok(Formula::Lit(*value)),
-            Expr::Index => Err("i is only valid inside a family".to_string()),
-            Expr::PaletteIndex(_) => Err("a rule value cannot be a colour".to_string()),
-            Expr::Neg(inner) => Ok(Formula::Neg(Box::new(self.formula(inner)?))),
-            Expr::Binary(op, left, right) => Ok(Formula::Binary(
+    fn formula(&self, expr: &Expr) -> Result<Formula, Diagnostic> {
+        match &expr.kind {
+            ExprKind::Number(value) => Ok(Formula::Lit(*value)),
+            ExprKind::Index => Err(expr.diag("i is only valid inside a family")),
+            ExprKind::PaletteIndex(_) => Err(expr.diag("a rule value cannot be a colour")),
+            ExprKind::Neg(inner) => Ok(Formula::Neg(Box::new(self.formula(inner)?))),
+            ExprKind::Binary(op, left, right) => Ok(Formula::Binary(
                 *op,
                 Box::new(self.formula(left)?),
                 Box::new(self.formula(right)?),
             )),
-            Expr::Name(name) => {
+            ExprKind::Name(name) => {
                 if let Some(signal) = SignalId::from_name(name) {
                     return Ok(Formula::Signal(signal));
                 }
@@ -1608,31 +1594,36 @@ impl EvalCtx<'_> {
                 if name == "pi" {
                     return Ok(Formula::Lit(std::f64::consts::PI));
                 }
-                Err(format!("unknown name '{name}'"))
+                Err(self.unknown_name(expr, name))
             }
-            Expr::Call(name, args) => {
-                let args: Result<Vec<Formula>, String> =
+            ExprKind::Call(name, args) => {
+                let args: Result<Vec<Formula>, Diagnostic> =
                     args.iter().map(|arg| self.formula(arg)).collect();
                 let args = args?;
                 let probe = vec![0.0; args.len()];
-                crate::ir::call(name, &probe)
-                    .ok_or_else(|| format!("unknown function '{name}'"))?;
+                if crate::ir::call(name, &probe).is_none() {
+                    let mut diagnostic = expr.diag(format!("unknown function '{name}'"));
+                    if let Some(close) = nearest(name, FUNCTIONS) {
+                        diagnostic = diagnostic.with_help(format!("did you mean '{close}'?"));
+                    }
+                    return Err(diagnostic);
+                }
                 Ok(Formula::Call(name.clone(), args))
             }
         }
     }
 
-    fn color(&self, expr: &Expr) -> Result<Rgba, String> {
+    fn color(&self, expr: &Expr) -> Result<Rgba, Diagnostic> {
         Ok(self.ink(expr)?.rgba)
     }
 
-    fn ink(&self, expr: &Expr) -> Result<Ink, String> {
-        match expr {
-            Expr::PaletteIndex(inner) => {
+    fn ink(&self, expr: &Expr) -> Result<Ink, Diagnostic> {
+        match &expr.kind {
+            ExprKind::PaletteIndex(inner) => {
                 let pos = self.number(inner)?.clamp(0.0, 1.0);
                 Ok(Ink::sampled(pos, sample_palette(self.palette, pos)))
             }
-            _ => Err("colour must be written palette[0..1]".to_string()),
+            _ => Err(expr.diag("colour must be written palette[0..1]")),
         }
     }
 }
@@ -1659,33 +1650,33 @@ fn sample_palette(palette: &[Rgba], t: f64) -> Rgba {
     )
 }
 
-fn series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<Vec<f64>, String> {
+fn series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<Vec<f64>, Diagnostic> {
     (0..count).map(|i| ctx.at(i as f64).number(expr)).collect()
 }
 
-fn color_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<Vec<Rgba>, String> {
+fn color_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<Vec<Rgba>, Diagnostic> {
     (0..count).map(|i| ctx.at(i as f64).color(expr)).collect()
 }
 
-fn constant(expr: &Expr, ctx: &EvalCtx) -> Result<f64, String> {
+fn constant(expr: &Expr, ctx: &EvalCtx) -> Result<f64, Diagnostic> {
     let first = ctx.at(0.0).number(expr)?;
     let second = ctx.at(1.0).number(expr)?;
     if (first - second).abs() > 1e-12 {
-        return Err("this parameter must be constant (it varies with i)".to_string());
+        return Err(expr.diag("this parameter must be constant (it varies with i)"));
     }
     Ok(first)
 }
 
-fn affine_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<(f64, f64), String> {
+fn affine_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<(f64, f64), Diagnostic> {
     let a = ctx.at(0.0).number(expr)?;
     let b = ctx.at(1.0).number(expr)? - a;
     for i in 0..count {
         let expected = a + b * i as f64;
         let actual = ctx.at(i as f64).number(expr)?;
         if (actual - expected).abs() > 1e-9 * actual.abs().max(1.0) {
-            return Err(format!(
+            return Err(expr.diag(format!(
                 "radius must be linear in i for the analytic renderer (got {actual} at i={i}, expected {expected})"
-            ));
+            )));
         }
     }
     Ok((a, b))
@@ -1695,39 +1686,22 @@ fn affine_series(expr: &Expr, count: u32, ctx: &EvalCtx) -> Result<(f64, f64), S
 fn _assert_public_types(_: CmpOp) {}
 
 fn check_stars(layer: &ast::Layer, ctx: &EvalCtx) -> Result<StarTable, Vec<Diagnostic>> {
+    allowed(layer, "stars", &STAR_PARAMS)?;
     let mut errors = Vec::new();
 
-    for (name, _) in &layer.params {
-        if !STAR_PARAMS.contains(&name.as_str()) {
-            errors.push(Diagnostic::new(
-                layer.line,
-                layer.col,
-                format!(
-                    "unknown stars parameter '{name}' (expected one of {})",
-                    STAR_PARAMS.join(", ")
-                ),
-            ));
-        }
-    }
-    if !errors.is_empty() {
-        errors.sort_by_key(|e| (e.line, e.col));
-        return Err(errors);
-    }
-
     let mut table = StarTable::default();
-    for (name, expr) in &layer.params {
-        let (line, col) = (layer.line, layer.col);
+    for param in &layer.params {
+        let name = &param.name;
+        let expr = &param.value;
         match name.as_str() {
             "color" => match ctx.at(0.0).ink(expr) {
                 Ok(ink) => table.color = ink,
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
             field => match constant(expr, ctx) {
-                Ok(value) if value < 0.0 => errors.push(Diagnostic::new(
-                    line,
-                    col,
-                    format!("stars '{field}' cannot be negative"),
-                )),
+                Ok(value) if value < 0.0 => {
+                    errors.push(expr.diag(format!("stars '{field}' cannot be negative")))
+                }
                 Ok(value) => match field {
                     "count" => table.count = value,
                     "size" => table.size = value,
@@ -1735,24 +1709,20 @@ fn check_stars(layer: &ast::Layer, ctx: &EvalCtx) -> Result<StarTable, Vec<Diagn
                     "twinkle" => table.twinkle = value,
                     _ => unreachable!("validated above"),
                 },
-                Err(message) => errors.push(Diagnostic::new(line, col, message)),
+                Err(diagnostic) => errors.push(diagnostic),
             },
         }
     }
 
     if table.count < 1.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "stars count must be at least 1",
-        ));
+        errors.push(
+            layer
+                .param_span("count")
+                .diag("stars count must be at least 1"),
+        );
     }
     if table.size <= 0.0 {
-        errors.push(Diagnostic::new(
-            layer.line,
-            layer.col,
-            "stars size must be positive",
-        ));
+        errors.push(layer.param_span("size").diag("stars size must be positive"));
     }
     if !errors.is_empty() {
         errors.sort_by_key(|e| (e.line, e.col));

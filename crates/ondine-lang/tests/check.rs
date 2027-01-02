@@ -378,7 +378,11 @@ fn unknown_name_in_a_threshold_names_the_lets() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(text.contains("unknown signal or let 'warmth'"), "{text}");
-    assert!(text.contains("lets: heat"), "{text}");
+    let help = errors[0].help.as_deref().unwrap_or_default();
+    assert!(
+        help.contains("heat"),
+        "the help should name the let: {help}"
+    );
 }
 
 #[test]

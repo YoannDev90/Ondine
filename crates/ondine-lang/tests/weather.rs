@@ -75,11 +75,19 @@ fn lean_is_wind_and_reaches_the_layer_it_names() {
 }
 
 #[test]
-fn an_unknown_channel_names_lean_in_the_message() {
+fn an_unknown_channel_is_offered_the_closest_one() {
     let source = SCENE.replace("RULES", "on weather.wind > 0.4 { p.blow(0.6) }");
-    let error = check(&parse(&source).unwrap()).unwrap_err();
-    let text = format!("{:?}", error[0]);
-    assert!(text.contains("lean"), "{text}");
+    let errors = check(&parse(&source).unwrap()).unwrap_err();
+    assert!(
+        errors[0].message.contains("unknown channel 'blow'"),
+        "{:?}",
+        errors[0]
+    );
+    let help = errors[0].help.as_deref().unwrap_or_default();
+    assert!(
+        help.contains("glow"),
+        "a channel close to it is offered: {help}"
+    );
 }
 
 #[test]

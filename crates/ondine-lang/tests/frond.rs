@@ -143,9 +143,10 @@ scene "typo" {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(text.contains("hieght"), "{text}");
+    let help = errors[0].help.as_deref().unwrap_or_default();
     assert!(
-        text.contains("height"),
-        "the known names are listed: {text}"
+        help.contains("height"),
+        "the help should offer the right name: {help}"
     );
 }
 
