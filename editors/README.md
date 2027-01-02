@@ -58,7 +58,7 @@ The same split in all three editors:
 
 | Construct | Scope (TextMate) | Capture (tree-sitter) |
 | --- | --- | --- |
-| `scene`, `as`, `let`, `on`, `every` | `keyword.control.ond` | `@keyword` |
+| `scene`, `as`, `let`, `on`, `every`, `follows` | `keyword.control.ond` | `@keyword` |
 | `background`, `palette`, `center`, `finish`, `mirror`, `tile`, `kaleidoscope`, `polar` | `keyword.other.setting.ond` | `@keyword` |
 | `strands`, `filaments`, `stars`, … `surface` | `entity.name.type.layer.ond` | `@type` |
 | `pulse`, `tighten`, `glow`, `tint`, `lean`, `hold`, `release` | `support.function.action.ond` | `@function.builtin` |

@@ -122,7 +122,7 @@
     "keyword": {
       "patterns": [
         {
-          "match": "\\b(?:scene|as|let|on|every)\\b",
+          "match": "\\b(?:scene|as|let|on|every|follows)\\b",
           "name": "keyword.control.ond"
         }
       ]

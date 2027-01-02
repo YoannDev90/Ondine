@@ -513,3 +513,50 @@ scene "quiet" {
         x: (number)
         y: (number))))
   (comment))
+
+==================
+A palette that follows a value
+==================
+
+scene "harbour" {
+  background: #05080c
+  palette: [ #04121a, #2a6f8f ] follows mood
+  center: (0.5, 0.5)
+  stars as st { count: 40 }
+}
+
+let mood = 0.5 + 0.5 * cpu.load
+
+---
+
+(source_file
+  (scene_declaration
+    name: (string)
+    body: (block
+      (background_setting
+        value: (color))
+      (palette_setting
+        (color)
+        (color)
+        follows: (name
+          first: (identifier)))
+      (center_setting
+        x: (number)
+        y: (number))
+      (layer
+        kind: (layer_kind)
+        alias: (identifier)
+        body: (param_block
+          (param
+            name: (identifier)
+            value: (number))))))
+  (let_binding
+    name: (name
+      first: (identifier))
+    value: (binary_expression
+      left: (number)
+      right: (binary_expression
+        left: (number)
+        right: (name
+          first: (identifier)
+          rest: (identifier))))))

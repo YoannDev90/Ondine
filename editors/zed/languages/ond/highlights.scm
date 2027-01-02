@@ -23,6 +23,7 @@
   "finish"
   "background"
   "palette"
+  "follows"
   "center"
   "mirror"
   "tile"

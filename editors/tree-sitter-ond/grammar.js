@@ -81,6 +81,7 @@ module.exports = grammar({
       '[',
       optional(seq($.color, repeat(seq(',', $.color)), optional(','))),
       ']',
+      optional(seq('follows', field('follows', $._expression))),
     ),
 
     center_setting: $ => seq(
